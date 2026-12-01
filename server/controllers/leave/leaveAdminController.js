@@ -1,3 +1,5 @@
+import { isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
+import { attachManagerHrWorkflow } from '../../helpers/managerHrWorkflow.js';
 import Leave from "../../models/leave.model.js"
 import Employee from "../../models/employee.model.js";
 import { shouldScopeDataToManagedTeam } from '../../helpers/permissionService.js';
@@ -194,7 +196,7 @@ export const updateLeaveStatus = async (req, res) => {
             return res.status(404).json({ message: 'Leave application not found' });
         }
 
-        if (req.reportingApproval && leave.status !== 'pending') {
+        if (['approved', 'rejected'].includes(status) && leave.status !== 'pending') {
             return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
         }
 
@@ -245,6 +247,17 @@ export const updateLeaveStatus = async (req, res) => {
             }
         }
 
+        if (status === 'approved' && !isManager && !isHrEmployee(req) && !isAdminUser(req)) {
+            return res.status(403).json({ success: false, message: 'Final approval requires HR verification.' });
+        }
+
+        if (isManager && status === 'approved' && !leave.approvalInstanceId) {
+            await attachManagerHrWorkflow({
+                request: leave, model: Leave, entityType: 'Leave',
+                applicantId: leave.employee?._id || leave.employee,
+            });
+        }
+
         // ✅ SYNC WITH APPROVAL WORKFLOW (Manager → HR)
         const approverId = req.reportingApproval ? req.employee._id : req.user?._id || req.employee?._id;
         let workflowProcessed = false;
@@ -259,7 +272,7 @@ export const updateLeaveStatus = async (req, res) => {
                 const approvalInstance = await ApprovalInstance.findById(leave.approvalInstanceId);
                 if (approvalInstance && approvalInstance.status === 'In Progress') {
                     const currentStep = getCurrentPendingStep(approvalInstance);
-                    if (req.reportingApproval && currentStep?.stepNumber !== req.reportingApproval.stepNumber) {
+                    if (req.reportingApproval?.stepNumber != null && currentStep?.stepNumber !== req.reportingApproval.stepNumber) {
                         return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
                     }
                     if (currentStep) {
@@ -533,6 +546,7 @@ export const updateLeaveStatus = async (req, res) => {
         if (req.reportingApproval && error.name === 'DocumentNotFoundError') {
             return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
         }
+        if (error.statusCode === 409) return res.status(409).json({ success: false, message: error.message });
         res.status(500).json({ message: 'Error updating leave status', error: error.message });
     }
 };

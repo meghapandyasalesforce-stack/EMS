@@ -40,6 +40,7 @@ export const getCurrentPendingStep = (approvalInstance) => {
 };
 
 export const loadWorkflowStepDefinition = async (approvalInstance, currentStep) => {
+    if (currentStep?.approverType) return currentStep;
     if (!approvalInstance?.workflowId || currentStep?.stepNumber == null) {
         return null;
     }
@@ -123,7 +124,7 @@ export const buildWorkflowSummary = async (approvalInstanceId) => {
 
     const pendingStep = sortedSteps.find((s) => s.status === 'Pending') || null;
     const pendingApproverType = pendingStep
-        ? stepTypeByNumber.get(pendingStep.stepNumber) || null
+        ? pendingStep.approverType || stepTypeByNumber.get(pendingStep.stepNumber) || null
         : null;
 
     return {
@@ -151,7 +152,7 @@ export const buildWorkflowSummary = async (approvalInstanceId) => {
         steps: sortedSteps.map((s) => ({
             stepNumber: s.stepNumber,
             stepName: s.stepName || stepNameByNumber.get(s.stepNumber) || `Step ${s.stepNumber}`,
-            approverType: stepTypeByNumber.get(s.stepNumber) || null,
+            approverType: s.approverType || stepTypeByNumber.get(s.stepNumber) || null,
             approverName: s.approverName || null,
             status: s.status,
         })),
@@ -224,7 +225,7 @@ export const attachWorkflowSummariesToRequests = async (requests) => {
                               stepNameByNumber.get(pendingStep.stepNumber) ||
                               `Step ${pendingStep.stepNumber}`,
                           approverType:
-                              stepTypeByNumber.get(pendingStep.stepNumber) || null,
+                              pendingStep.approverType || stepTypeByNumber.get(pendingStep.stepNumber) || null,
                           approverName: pendingStep.approverName || null,
                           status: pendingStep.status,
                           escalated: Boolean(pendingStep.escalated),
@@ -236,7 +237,7 @@ export const attachWorkflowSummariesToRequests = async (requests) => {
                         s.stepName ||
                         stepNameByNumber.get(s.stepNumber) ||
                         `Step ${s.stepNumber}`,
-                    approverType: stepTypeByNumber.get(s.stepNumber) || null,
+                    approverType: s.approverType || stepTypeByNumber.get(s.stepNumber) || null,
                     approverName: s.approverName || null,
                     status: s.status,
                 })),
@@ -288,8 +289,7 @@ export const resolveRegularizationWorkflowAction = async ({
     const hrImmediateOverride =
         isHrEmployee(req) &&
         Boolean(approverType) &&
-        approverType !== 'HR' &&
-        !naturalActor;
+        approverType !== 'HR';
 
     if (earlyConfirmNeeded && !confirmEarlyApproval && !hrImmediateOverride) {
         const stepLabel = workflowStep?.stepName || approverType || 'current';
@@ -303,6 +303,9 @@ export const resolveRegularizationWorkflowAction = async ({
 
     const isManager =
         shouldScopeDataToManagedTeam(req);
+    if (isManager && approverType === 'HR' && !isHrEmployee(req)) {
+        throw Object.assign(new Error('This request is awaiting HR verification.'), { statusCode: 403 });
+    }
     const isManagerStep = approverType === 'Manager';
     const managerTeamOverride =
         isManager && employeeLinked && isManagerStep && Boolean(reviewerEmployeeId);

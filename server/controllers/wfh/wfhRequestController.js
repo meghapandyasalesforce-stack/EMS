@@ -1,4 +1,5 @@
 import { withWfhWriteLock } from '../../helpers/wfhWriteLock.js';
+import { isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
 import WfhRequest from "../../models/wfhRequest.model.js";
 import { shouldScopeDataToManagedTeam } from '../../helpers/permissionService.js';
 import Employee from "../../models/employee.model.js";
@@ -254,6 +255,7 @@ export const getAllWfhRequests = async (req, res) => {
         const statusFilter = String(status || '').trim();
         if (statusFilter === 'pending') {
             filter.status = { $in: ['pending', 'submitted'] };
+            if (isManager) filter.managerApprovedAt = null;
         } else if (statusFilter === 'approved' || statusFilter === 'rejected') {
             filter.status = statusFilter;
         }
@@ -388,6 +390,26 @@ export const reviewWfhRequest = withWfhWriteLock(async (req, res) => {
                     message: 'You can only review Work From Home requests from your team'
                 });
             }
+        }
+
+        if (isManager && wfhRequest.managerApprovedAt) {
+            return res.status(409).json({ success: false, message: 'This request is awaiting HR verification.' });
+        }
+
+        if (action === 'approve' && isManager) {
+            await req.assertWfhWriteLock?.();
+            const result = await WfhRequest.updateOne(
+                { _id: wfhRequest._id, organizationId, status: { $in: ['pending', 'submitted'] }, managerApprovedAt: null },
+                { $set: { managerApprovedAt: new Date(), managerApprovedBy: req.employee._id } }
+            );
+            if (!result.modifiedCount) {
+                return res.status(409).json({ success: false, message: 'The request has changed. Refresh and try again.' });
+            }
+            return res.json({ success: true, message: 'Manager approval recorded. Awaiting HR verification.' });
+        }
+
+        if (action === 'approve' && !isHrEmployee(req) && !isAdminUser(req)) {
+            return res.status(403).json({ success: false, message: 'Final approval requires HR verification.' });
         }
 
         if (action === 'approve') {

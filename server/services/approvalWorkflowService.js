@@ -250,7 +250,7 @@ export const initiateApproval = async ({
     workflowId = null,
     metadata = {},
     priority = 'Medium',
-    requireReviewWithoutWorkflow = false
+    instanceId = null
 }) => {
     try {
         // Find active workflow for entity type
@@ -270,9 +270,6 @@ export const initiateApproval = async ({
         }
 
         if (!workflow) {
-            if (requireReviewWithoutWorkflow) {
-                return { status: 'Pending', autoApproved: false, workflowId: null };
-            }
             // No workflow configured - auto approve
             logger.info('No workflow found, auto-approving', { entityType, entityId });
             return {
@@ -320,6 +317,7 @@ export const initiateApproval = async ({
 
         // Create approval instance
         const approvalInstance = await ApprovalInstance.create({
+            ...(instanceId && { _id: instanceId }),
             organizationId,
             workflowId: workflow._id,
             entityType,
@@ -356,6 +354,10 @@ export const initiateApproval = async ({
             workflowId: workflow._id
         };
     } catch (error) {
+        if (instanceId && error.code === 11000) {
+            const existing = await ApprovalInstance.findOne({ _id: instanceId, organizationId, entityId, entityType });
+            if (existing) return { status: existing.status, approvalInstanceId: existing._id, workflowId: existing.workflowId };
+        }
         logger.error('Error initiating approval', {
             error: error.message,
             entityType,
@@ -386,6 +388,29 @@ export const processApprovalAction = async ({
         };
         if (!skipApproverValidation) {
             stepFilter.approverId = approverId;
+        }
+
+        if (action === 'Approve') {
+            const pending = await ApprovalInstance.findOne({
+                _id: approvalInstanceId, status: 'In Progress',
+                entityType: { $in: ['Leave', 'AttendanceRegularization'] },
+                steps: { $elemMatch: stepFilter },
+            }).populate('workflowId', 'steps');
+            const definitions = pending?.workflowId?.steps || [];
+            const configuredType = (step) => step?.approverType || definitions.find((definition) => definition.stepNumber === step?.stepNumber)?.approverType;
+            const current = pending?.steps.find((step) => step.stepNumber === stepNumber);
+            if (configuredType(current) === 'Manager' && !pending.steps.some((step) =>
+                step.stepNumber > stepNumber && step.status === 'Pending' && configuredType(step) === 'HR'
+            )) {
+                // Repair older manager-only instances while preserving their approval history.
+                const hrStepNumber = Math.max(...pending.steps.map((step) => step.stepNumber)) + 1;
+                await ApprovalInstance.updateOne({
+                    _id: approvalInstanceId, status: 'In Progress',
+                    $and: [{ steps: { $elemMatch: stepFilter } }, { 'steps.stepNumber': { $ne: hrStepNumber } }],
+                }, {
+                    $push: { steps: { stepNumber: hrStepNumber, stepName: 'HR Verification', approverType: 'HR', status: 'Pending' } },
+                });
+            }
         }
 
         const now = new Date();
@@ -785,7 +810,7 @@ const processNextStep = async (approvalInstanceId) => {
         const nextStep = sortApprovalSteps(instance.steps).find((s) => s.status === 'Pending');
         if (!nextStep) return;
 
-        const workflowStep = workflow.steps.find(s => s.stepNumber === nextStep.stepNumber);
+        const workflowStep = workflow.steps.find(s => s.stepNumber === nextStep.stepNumber) || (nextStep.approverType && nextStep);
         if (!workflowStep) return;
 
         const timeoutHours = resolveStepTimeoutHours(workflowStep);
@@ -1505,9 +1530,9 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             const pendingStep = getFirstPendingStep(approval);
             if (!pendingStep) continue;
 
-            const pendingType = typeByNumber.get(pendingStep.stepNumber);
+            const pendingType = pendingStep.approverType || typeByNumber.get(pendingStep.stepNumber);
             // HR override is for steps that are not naturally HR's own turn
-            if (pendingType === 'HR') continue;
+            if (pendingType === 'HR' && !['Leave', 'AttendanceRegularization'].includes(approval.entityType)) continue;
 
             mapped.push({
                 ...approval,

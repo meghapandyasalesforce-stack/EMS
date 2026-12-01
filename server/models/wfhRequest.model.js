@@ -61,6 +61,8 @@ const wfhRequestSchema = new mongoose.Schema({
         enum: ['pending', 'submitted', 'approved', 'rejected', 'cancelled'],
         default: 'pending'
     },
+    managerApprovedAt: Date,
+    managerApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
     reviewedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Employee',

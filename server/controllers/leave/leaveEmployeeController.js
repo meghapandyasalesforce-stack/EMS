@@ -290,7 +290,7 @@ export const createLeave = async (req, res) => {
         
         // ✅ INTEGRATE APPROVAL WORKFLOW (Manager → HR)
         try {
-            await ensureDefaultLeaveWorkflow(organizationId);
+            const workflow = await ensureDefaultLeaveWorkflow(organizationId);
 
             const { initiateApproval } = await import('../../services/approvalWorkflowService.js');
             const approvalResult = await initiateApproval({
@@ -298,6 +298,7 @@ export const createLeave = async (req, res) => {
                 entityType: 'Leave',
                 entityId: leave._id,
                 requestedBy: employeeId,
+                workflowId: workflow._id,
                 metadata: {
                     leaveType,
                     duration,

@@ -165,6 +165,7 @@ const approvalInstanceSchema = new mongoose.Schema({
             required: true
         },
         stepName: String,
+        approverType: String,
         approverId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'Employee'

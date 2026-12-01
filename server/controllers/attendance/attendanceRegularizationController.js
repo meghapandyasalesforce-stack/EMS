@@ -7,6 +7,7 @@ import { parsePagination, sendPaginatedResponse, createPaginationMeta } from '..
 import { getManagerEmployeeIds, isEmployeeLinkedToManager, buildManagerRegularizationScopeFilter, canLineManagerAccessRegularization, isAssignedRegularizationApprover } from '../../helpers/managerHelper.js';
 import { harmonizeRegularizationRequestedTimes } from '../../helpers/attendanceRegularizationTimeHelper.js';
 import { ApprovalInstance } from '../../models/approvalWorkflow.model.js';
+import { ensureManagerHrWorkflow, attachManagerHrWorkflow } from '../../helpers/managerHrWorkflow.js';
 import { initiateApproval } from '../../services/approvalWorkflowService.js';
 import {
     applyRegularizationApproval,
@@ -21,6 +22,7 @@ import {
     attachWorkflowSummariesToRequests,
     sendRegularizationActionError,
     isAdminUser,
+    isHrEmployee,
 } from '../../helpers/regularizationWorkflowActionHelper.js';
 import { getRegularizationLimitSummary, isRegularizationInCurrentMonth } from '../../helpers/regularizationLimitHelper.js';
 import { sendRegularizationRequestNotification, sendRegularizationApprovalNotification, sendRegularizationRejectionNotification } from '../../helpers/attendanceRegularizationEmailHelper.js';
@@ -234,7 +236,6 @@ export const createRegularizationRequest = async (req, res) => {
             }).select('_id').lean();
         }
 
-        const hasReportingManager = Boolean(manager);
         if (!manager) {
             manager = await Employee.findOne({
                 organizationId,
@@ -283,14 +284,15 @@ export const createRegularizationRequest = async (req, res) => {
         await regularizationRequest.populate('employeeId', 'name lastName email employeeId department');
         await regularizationRequest.populate('managerId', 'name lastName email employeeId');
 
-        // Route through approval workflow when configured.
+        // Every request requires HR verification.
         try {
+            const workflow = await ensureManagerHrWorkflow(organizationId, 'AttendanceRegularization');
             const approvalResult = await initiateApproval({
                 organizationId,
                 entityType: 'AttendanceRegularization',
                 entityId: regularizationRequest._id,
                 requestedBy: employeeId,
-                requireReviewWithoutWorkflow: hasReportingManager,
+                workflowId: workflow._id,
                 metadata: {
                     attendanceDate,
                     regularizationType,
@@ -712,13 +714,24 @@ export const approveRegularization = async (req, res) => {
             });
         }
 
+        if (!isManager && !isHrEmployee(req) && !isAdminUser(req)) {
+            return res.status(403).json({ success: false, message: 'Final approval requires HR verification.' });
+        }
+
+        if (isManager && !regularizationRequest.approvalInstanceId) {
+            await attachManagerHrWorkflow({
+                request: regularizationRequest, model: AttendanceRegularization, entityType: 'AttendanceRegularization',
+                applicantId: regularizationRequest.employeeId?._id || regularizationRequest.employeeId,
+            });
+        }
+
         if (regularizationRequest.approvalInstanceId) {
             const approvalInstance = await ApprovalInstance.findById(regularizationRequest.approvalInstanceId);
 
             if (approvalInstance && approvalInstance.status === 'In Progress') {
                 const currentStep = getCurrentPendingStep(approvalInstance);
 
-                if (req.reportingApproval && currentStep?.stepNumber !== req.reportingApproval.stepNumber) {
+                if (req.reportingApproval?.stepNumber != null && currentStep?.stepNumber !== req.reportingApproval.stepNumber) {
                     return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
                 }
 

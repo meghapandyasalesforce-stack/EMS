@@ -1,4 +1,4 @@
-import { ApprovalWorkflow } from '../models/approvalWorkflow.model.js';
+import { ensureManagerHrWorkflow } from './managerHrWorkflow.js';
 import { shouldScopeDataToManagedTeam } from './permissionService.js';
 import {
     processApprovalAction,
@@ -18,51 +18,8 @@ import {
 } from './regularizationWorkflowActionHelper.js';
 import { assertApplicantApprovalAccess } from './functionalRolesHelper.js';
 
-const DEFAULT_LEAVE_WORKFLOW = {
-    name: 'Leave Approval — Manager then HR',
-    description:
-        'Leave requests are sent to the employee manager first, then to HR for final verification.',
-    entityType: 'Leave',
-    isActive: true,
-    steps: [
-        {
-            stepNumber: 1,
-            stepName: 'Manager Approval',
-            approverType: 'Manager',
-            isRequired: true,
-            timeoutHours: 72,
-        },
-        {
-            stepNumber: 2,
-            stepName: 'HR Verification',
-            approverType: 'HR',
-            isRequired: true,
-            timeoutHours: 72,
-        },
-    ],
-    autoApprove: { enabled: false },
-    escalation: { enabled: true, escalateAfterHours: 72, escalateTo: 'NextLevel' },
-};
-
-/** Ensure every org has an active Leave workflow: Manager → HR. */
-export const ensureDefaultLeaveWorkflow = async (organizationId) => {
-    if (!organizationId) return null;
-
-    let workflow = await ApprovalWorkflow.findOne({
-        organizationId,
-        entityType: 'Leave',
-        isActive: true,
-    });
-
-    if (workflow) return workflow;
-
-    workflow = await ApprovalWorkflow.create({
-        organizationId,
-        ...DEFAULT_LEAVE_WORKFLOW,
-    });
-
-    return workflow;
-};
+export const ensureDefaultLeaveWorkflow = (organizationId) =>
+    ensureManagerHrWorkflow(organizationId, 'Leave');
 
 export const attachWorkflowSummariesToLeaves = attachWorkflowSummariesToRequests;
 
@@ -191,9 +148,7 @@ export const resolveLeaveWorkflowAction = async ({
     const hrEarlyOverride =
         Boolean(approverType) &&
         approverType !== 'HR' &&
-        isHrEmployee(req) &&
-        !naturalActor &&
-        !isAssignedApprover;
+        isHrEmployee(req);
 
     if (hrEarlyOverride) {
         return {

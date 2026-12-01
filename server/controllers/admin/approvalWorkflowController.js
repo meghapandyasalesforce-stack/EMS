@@ -321,8 +321,13 @@ export const processApproval = asyncHandler(async (req, res) => {
         );
     }
 
-    // Additive HR override path: finalize without waiting for manager
-    if (hrOverride && isHrEmployee(req) && ['Approve', 'Reject'].includes(action)) {
+    if (String(protectedInstance.organizationId) !== String(getOrganizationId(req))) {
+        return sendError(res, 'Approval instance not found', 404);
+    }
+
+    const managerHrRequest = ['Leave', 'AttendanceRegularization'].includes(protectedInstance.entityType);
+    // HR can finalize these requests at either stage.
+    if ((hrOverride || managerHrRequest) && isHrEmployee(req) && ['Approve', 'Reject'].includes(action)) {
         const actor = req.employee;
         const performedByName = actor
             ? [actor.name, actor.lastName].filter(Boolean).join(' ').trim()

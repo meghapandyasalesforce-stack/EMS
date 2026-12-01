@@ -161,7 +161,8 @@ const normalizeWfh = (request) => {
     displayRole: employee.designation || employee.role || '',
     displayDepartment: employee.department || '',
     displayTitle: 'WFH Request',
-    displayDetails: [start && end ? `${start} – ${end}` : start || end, request.reason]
+    displayDetails: [start && end ? `${start} – ${end}` : start || end, request.reason,
+      request.managerApprovedAt && 'Awaiting HR verification']
       .filter(Boolean)
       .join(' · '),
     submittedAt: request.createdAt || request.submittedAt,

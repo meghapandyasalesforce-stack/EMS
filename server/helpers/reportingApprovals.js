@@ -52,12 +52,13 @@ async function getWorkflowInstances(organizationId, requests) {
 }
 
 function canReviewWorkflow(request, instances, employeeId, applicantId) {
+    if (request.managerApprovedAt) return false;
     if (!request.approvalInstanceId) return true;
     const instance = instances.get(String(request.approvalInstanceId));
     if (!instance || String(instance.entityId) !== String(request._id) ||
         String(instance.requestedBy) !== String(applicantId)) return false;
     const currentStep = getCurrentPendingStep(instance);
-    const step = instance.workflowId?.steps?.find(({ stepNumber }) => stepNumber === currentStep?.stepNumber);
+    const step = currentStep?.approverType ? currentStep : instance.workflowId?.steps?.find(({ stepNumber }) => stepNumber === currentStep?.stepNumber);
     return Boolean(step && (step.approverType === 'Manager' ||
         (step.approverType !== 'HR' && String(currentStep.approverId) === String(employeeId))));
 }
@@ -80,8 +81,9 @@ export async function getReportingApprovals(req, includeDetails) {
     const enabledTypes = Object.entries(approvalTypes).filter(([, { feature }]) => isFeatureEnabledForTenant(req.tenant, feature));
     await Promise.all(enabledTypes.map(async ([type, { model, employeeField, statuses, fields }]) => {
         const applicantIds = type === 'wfh' ? reportIds : reportIds.filter((id) => !hrIds.has(String(id)));
+        const managerStage = type === 'wfh' ? 'managerApprovedAt' : '';
         const pending = await model.find({ organizationId: filter.organizationId, [employeeField]: { $in: applicantIds }, status: { $in: statuses } })
-            .select(`${employeeField} approvalInstanceId status createdAt ${includeDetails ? fields : ''}`)
+            .select(`${employeeField} approvalInstanceId status createdAt ${managerStage} ${includeDetails ? fields : ''}`)
             .sort({ createdAt: -1 })
             .lean();
         const instances = await getWorkflowInstances(filter.organizationId, pending);
@@ -110,7 +112,7 @@ export const allowReportingDecision = (type) => async (req, res, next) => {
     }
     try {
         const request = await model.findOne({ _id: req.params.id, organizationId: filter.organizationId })
-            .select(`${employeeField} status approvalInstanceId`).lean();
+            .select(`${employeeField} status approvalInstanceId ${type === 'wfh' ? 'managerApprovedAt' : ''}`).lean();
         if (!request || String(request[employeeField]) === String(req.employee._id)) return deny();
         const [actorActive, report] = await Promise.all([
             actorIsActive(req, filter.organizationId),
