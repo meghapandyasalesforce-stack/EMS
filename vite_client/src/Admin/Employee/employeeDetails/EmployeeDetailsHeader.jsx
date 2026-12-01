@@ -14,6 +14,7 @@ import {
   FiDollarSign,
   FiDownload,
 } from 'react-icons/fi';
+import axios from '../../../utils/axios';
 import ProfilePicture from '../../../Shared/ProfilePicture';
 import { exportToCSV } from '../../../utils/exportUtils';
 import { getAdditionalProfileDetails } from './profileExport';
@@ -52,6 +53,38 @@ const EmployeeDetailsHeader = ({
   onDeleteClick,
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
+  const employeeId = employee._id;
+  const [leaveBalance, setLeaveBalance] = useState(null);
+
+  useEffect(() => {
+    if (!employeeId) return undefined;
+    let controller;
+
+    const loadLeaveBalance = async () => {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      try {
+        const { data } = await axios.get(`/v1/admin/leave-policy/balance/${employeeId}`, { signal });
+        const available = data?.balance?.leaveSummary?.totalAvailableLeave ?? data?.balance?.totalAvailableLeave;
+        if (!signal.aborted) setLeaveBalance({ employeeId, available });
+      } catch {
+        if (!signal.aborted) setLeaveBalance(null);
+      }
+    };
+
+    const onBalanceUpdated = (event) => {
+      if (String(event.detail?.employeeId) === String(employeeId)) loadLeaveBalance();
+    };
+
+    loadLeaveBalance();
+    window.addEventListener('leave-balance-updated', onBalanceUpdated);
+    return () => {
+      controller?.abort();
+      window.removeEventListener('leave-balance-updated', onBalanceUpdated);
+    };
+  }, [employeeId]);
+
   const moreRef = useRef(null);
 
   useEffect(() => {
@@ -83,6 +116,7 @@ const EmployeeDetailsHeader = ({
   const location = employee.workLocation || employee.location || employee.city || null;
   const attendance = getAttendanceRate(employee);
   const leaveAvailable =
+    (leaveBalance?.employeeId === employeeId ? leaveBalance?.available : undefined) ??
     employee.leaveAvailable ??
     employee.leaveBalance?.totalAvailable ??
     employee.totalLeaveBalance ??
