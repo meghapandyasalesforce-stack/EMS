@@ -1,20 +1,23 @@
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
+import { FiCalendar, FiCheck, FiChevronRight, FiClock, FiHome, FiInbox, FiX } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
-import { AtsBadge, AtsEmpty, AtsPage, AtsPageHeader } from '../../components/recruitment/atsUi';
+import { AtsEmpty, AtsPage, AtsPageHeader } from '../../components/recruitment/atsUi';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { getLeaveTypeDisplayName } from '../../constants/leaveConstants';
 import useReportingApprovals, { reportingApprovalsKey, reportingApprovalsUserId } from '../../Hooks/useReportingApprovals';
 
+import './ReportingPendingApprovals.css';
+
 const sections = [
-  { id: 'leave', title: 'Leave Requests' },
-  { id: 'wfh', title: 'WFH Requests' },
-  { id: 'regularization', title: 'Attendance Regularization Requests' },
+  { id: 'leave', title: 'Leave Requests', Icon: FiCalendar },
+  { id: 'wfh', title: 'WFH Requests', Icon: FiHome },
+  { id: 'regularization', title: 'Attendance Regularization', Icon: FiClock },
 ];
 
-const formatDay = (date) => date ? new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '';
+const formatDay = (date) => date ? new Date(date).toLocaleDateString(undefined, { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) : '';
 
 function requestDetails(type, request) {
   if (type === 'leave') {
@@ -67,7 +70,7 @@ export default function ReportingPendingApprovals() {
 
   const requests = data?.requests?.[tab] || [];
   return (
-    <AtsPage>
+    <AtsPage className="reporting-approvals">
       <AtsPageHeader title="Pending Approvals" />
       {isPending ? <LoadingSpinner message="Loading pending approvals…" /> : isError ? (
         <div role="alert">
@@ -75,57 +78,74 @@ export default function ReportingPendingApprovals() {
         </div>
       ) : !data?.hasDirectReports ? <AtsEmpty title="You have no active direct reports" /> : (
         <>
-          <div className="mb-4 flex flex-wrap gap-2" aria-label="Request category">
-            {sections.map(({ id, title }) => (
+          <div className="reporting-approvals__categories" role="group" aria-label="Request category">
+            {sections.map(({ id, title, Icon }) => (
               <button key={id} type="button" aria-pressed={tab === id} disabled={busy}
-                className={`cm-btn ${tab === id ? 'cm-btn--primary' : 'cm-btn--secondary'}`}
+                className="reporting-approvals__category"
                 onClick={() => { setTab(id); setRejectId(null); setReason(''); }}>
-                {title} ({data.requests[id].length})
+                <Icon aria-hidden="true" />
+                {title}
+                <span>{data.requests[id].length}</span>
               </button>
             ))}
           </div>
-          {requests.length === 0 ? <AtsEmpty title="No pending requests in this category" /> : (
-            <ul className="grid gap-3">
+          {requests.length === 0 ? <AtsEmpty icon={FiInbox} title="No pending requests in this category" /> : (
+            <ul className="reporting-approvals__list">
               {requests.map((request) => {
                 const [type, start, end] = requestDetails(tab, request);
                 const range = end && formatDay(end) !== formatDay(start)
                   ? `${formatDay(start)} – ${formatDay(end)}` : formatDay(start);
                 return (
-                  <li key={request._id} className="rounded-lg border border-slate-200 bg-white p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <h2 className="font-semibold">{[request.employee.name, request.employee.lastName].filter(Boolean).join(' ')}</h2>
-                        <p>{request.employee.employeeId}</p>
-                        <p className="capitalize">{type?.replaceAll('_', ' ')} · {range}</p>
-                        <p>Submitted {formatDay(request.createdAt)}</p>
+                  <li key={request._id} className="reporting-approvals__card">
+                    <div className="reporting-approvals__row">
+                      <div className="reporting-approvals__employee">
+                        <span className="reporting-approvals__avatar" aria-hidden="true">
+                          {[request.employee.name, request.employee.lastName].filter(Boolean).map((name) => name.trim().charAt(0)).join('').toUpperCase() || '—'}
+                        </span>
+                        <div>
+                          <h2>{[request.employee.name, request.employee.lastName].filter(Boolean).join(' ')}</h2>
+                          <p>{request.employee.employeeId}</p>
+                        </div>
                       </div>
-                      <AtsBadge tone="pending">{request.status === 'submitted' ? 'Submitted' : 'Pending'}</AtsBadge>
+                      <div className="reporting-approvals__request">
+                        <p>{type?.replaceAll('_', ' ')}</p>
+                        <p><FiCalendar aria-hidden="true" /> {range}</p>
+                      </div>
+                      <div className="reporting-approvals__submitted">
+                        <p>Submitted</p>
+                        <p>{formatDay(request.createdAt)}</p>
+                      </div>
+                      <span className="reporting-approvals__status">{request.status === 'submitted' ? 'Submitted' : 'Pending'}</span>
                     </div>
-                    <details className="my-3">
-                      <summary className="cursor-pointer font-medium">View Details</summary>
-                      <p className="mt-2 whitespace-pre-wrap">{request.reason}</p>
-                      {request.remarks && <p className="whitespace-pre-wrap">{request.remarks}</p>}
-                      {request.requestedClockIn && <p>Requested clock-in {new Date(request.requestedClockIn).toLocaleString()}</p>}
-                      {request.requestedClockOut && <p>Requested clock-out {new Date(request.requestedClockOut).toLocaleString()}</p>}
-                    </details>
-                    {rejectId === request._id ? (
-                      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); submit(request, 'reject'); }}>
-                        <label>Rejection reason
-                          <textarea className="block rounded border border-slate-300 p-2" required maxLength={500}
-                            value={reason} onChange={(event) => setReason(event.target.value)} />
-                        </label>
-                        <button className="cm-btn cm-btn--primary" disabled={busy || !reason.trim()}>Confirm rejection</button>
-                        <button type="button" className="cm-btn cm-btn--secondary" disabled={busy}
-                          onClick={() => { setRejectId(null); setReason(''); }}>Cancel</button>
-                      </form>
-                    ) : (
-                      <div className="flex gap-2">
-                        <button type="button" className="cm-btn cm-btn--primary" disabled={busy}
-                          onClick={() => submit(request, 'approve')}>Approve</button>
-                        <button type="button" className="cm-btn cm-btn--secondary" disabled={busy}
-                          onClick={() => { setRejectId(request._id); setReason(''); }}>Reject</button>
-                      </div>
-                    )}
+                    <div className="reporting-approvals__footer">
+                      <details className="reporting-approvals__details">
+                        <summary><FiChevronRight aria-hidden="true" /> View Details</summary>
+                        <div className="reporting-approvals__reason">
+                          <p>{request.reason}</p>
+                          {request.remarks && <p>{request.remarks}</p>}
+                          {request.requestedClockIn && <p>Requested clock-in {new Date(request.requestedClockIn).toLocaleString()}</p>}
+                          {request.requestedClockOut && <p>Requested clock-out {new Date(request.requestedClockOut).toLocaleString()}</p>}
+                        </div>
+                      </details>
+                      {rejectId === request._id ? (
+                        <form className="reporting-approvals__reject-form" onSubmit={(event) => { event.preventDefault(); submit(request, 'reject'); }}>
+                          <label>Rejection reason
+                            <textarea required maxLength={500}
+                              value={reason} onChange={(event) => setReason(event.target.value)} />
+                          </label>
+                          <button className="cm-btn cm-btn--primary" disabled={busy || !reason.trim()}>Confirm rejection</button>
+                          <button type="button" className="cm-btn cm-btn--secondary" disabled={busy}
+                            onClick={() => { setRejectId(null); setReason(''); }}>Cancel</button>
+                        </form>
+                      ) : (
+                        <div className="reporting-approvals__actions">
+                          <button type="button" className="cm-btn cm-btn--primary" disabled={busy}
+                            onClick={() => submit(request, 'approve')}><FiCheck aria-hidden="true" /> Approve</button>
+                          <button type="button" className="cm-btn cm-btn--secondary reporting-approvals__reject" disabled={busy}
+                            onClick={() => { setRejectId(request._id); setReason(''); }}><FiX aria-hidden="true" /> Reject</button>
+                        </div>
+                      )}
+                    </div>
                   </li>
                 );
               })}
