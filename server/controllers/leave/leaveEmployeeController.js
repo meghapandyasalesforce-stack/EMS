@@ -1,3 +1,4 @@
+import { checkEmployeeDayRequest } from '../../helpers/employeeDayRequestConflict.js';
 import Employee from "../../models/employee.model.js"
 import Leave from "../../models/leave.model.js"
 import logger from "../../helpers/logger.js";
@@ -229,6 +230,12 @@ export const createLeave = async (req, res) => {
             status: "pending"
         });
 
+        if (!(await checkEmployeeDayRequest(req, res, {
+            organizationId,
+            employeeId,
+            startDate: leave.startDate.toISOString().slice(0, 10),
+            endDate: leave.endDate.toISOString().slice(0, 10),
+        }))) return;
         await leave.save();
         
         // Log audit trail for leave creation
@@ -371,6 +378,9 @@ export const createLeave = async (req, res) => {
         );
 
     } catch (error) {
+        if (error.code === 'WFH_WRITE_LOCK_LOST') {
+            return res.status(409).json({ success: false, code: error.code, message: error.message });
+        }
         logger.error("Create Leave Error", { error: error.message, stack: error.stack });
         return sendInternalError(res, "Error submitting leave application", error);
     }

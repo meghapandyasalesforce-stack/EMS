@@ -1,3 +1,4 @@
+import { checkEmployeeDayRequest } from '../../helpers/employeeDayRequestConflict.js';
 import { withWfhWriteLock } from '../../helpers/wfhWriteLock.js';
 import { isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
 import WfhRequest from "../../models/wfhRequest.model.js";
@@ -120,7 +121,7 @@ export const createWfhRequest = withWfhWriteLock(async (req, res) => {
             return res.status(409).json({ success: false, code: 'WFH_REQUEST_CONFLICT', message: `You already have a pending or approved WFH request on: ${dates.join(', ')}. The entire request was not submitted.`, details: { dates, conflicts } });
         }
 
-        await req.assertWfhWriteLock?.();
+        if (!(await checkEmployeeDayRequest(req, res, { organizationId, employeeId: req.employee._id, startDate: fromDate, endDate: toDate }))) return;
         const wfhRequest = await WfhRequest.create({
             organizationId,
             employeeId: req.employee._id,

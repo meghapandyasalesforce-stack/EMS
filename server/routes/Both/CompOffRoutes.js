@@ -9,13 +9,15 @@ import {
 } from '../../controllers/compOff/compOffController.js';
 import isAuthenticated from '../../middlewares/isAuthenticated.js';
 
+import { withWfhWriteLock } from '../../helpers/wfhWriteLock.js';
+
 const router = express.Router();
 
 router.use(requireFeature(SAAS_FEATURES.ATTENDANCE));
 
 // Employee routes
 router.route('/request')
-    .post(isAuthenticated, createCompOffRequest)
+    .post(isAuthenticated, withWfhWriteLock(createCompOffRequest))
     .get(isAuthenticated, getMyCompOffRequests);
 
 router.route('/use/:id')

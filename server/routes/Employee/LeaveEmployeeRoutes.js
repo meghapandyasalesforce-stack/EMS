@@ -13,11 +13,13 @@ import {
 import isAuthenticated from "../../middlewares/isAuthenticated.js";
 import { readLimiter } from "../../middlewares/rateLimiter.js";
 
+import { withWfhWriteLock } from '../../helpers/wfhWriteLock.js';
+
 const router = express.Router();
 
 router.use(requireFeature(SAAS_FEATURES.LEAVE));
 
-router.route("/create-leave").post(isAuthenticated, createLeave);
+router.route("/create-leave").post(isAuthenticated, withWfhWriteLock(createLeave));
 
 router.route("/get-my-leaves").get(isAuthenticated, getMyLeaves);
 

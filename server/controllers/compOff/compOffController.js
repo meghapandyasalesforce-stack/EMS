@@ -1,3 +1,4 @@
+import { checkEmployeeDayRequest } from '../../helpers/employeeDayRequestConflict.js';
 import CompOff from '../../models/compOff.model.js';
 import Employee from '../../models/employee.model.js';
 import AttendanceRule from '../../models/attendanceRule.model.js';
@@ -170,6 +171,7 @@ export const createCompOffRequest = async (req, res) => {
             approvedAt: rule.autoApprove ? new Date() : undefined,
         });
 
+        if (!(await checkEmployeeDayRequest(req, res, { organizationId, employeeId, startDate: workDateKey }))) return;
         await compOff.save();
 
         if (compOff.status === 'approved') {
@@ -183,6 +185,9 @@ export const createCompOffRequest = async (req, res) => {
             201
         );
     } catch (error) {
+        if (error.code === 'WFH_WRITE_LOCK_LOST') {
+            return res.status(409).json({ success: false, code: error.code, message: error.message });
+        }
         logger.error('Create Comp-Off Request Error', {
             error: error.message,
             stack: error.stack
