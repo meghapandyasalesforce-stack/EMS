@@ -230,7 +230,9 @@ export default defineConfig(({ mode }) => {
   // This properly handles VITE_* prefixed variables in config files
   const env = loadEnv(mode, process.cwd(), '');
   
-  const proxyTarget = env.VITE_PROXY_TARGET || env.VITE_BACKEND_URL || 'http://localhost:10000';
+  const serverEnv = loadEnv(mode, path.resolve(__dirname, '../server'), 'PORT');
+  const backendPort = serverEnv.PORT || '10000';
+  const proxyTarget = env.VITE_PROXY_TARGET || env.VITE_BACKEND_URL || `http://127.0.0.1:${backendPort}`;
 
   return {
   // Suppress verbose logging for proxy errors
@@ -483,8 +485,13 @@ export default defineConfig(({ mode }) => {
         ws: false,
         timeout: 300000, // 5 minutes timeout
         configure: (proxy) => {
-          proxy.on('error', (_err, _req, _res) => {
-            // Silently ignore proxy connection errors
+          proxy.on('error', (_error, _request, response) => {
+            if (!response || response.headersSent || response.writableEnded) return;
+            response.writeHead(502, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+              success: false,
+              code: 'DEV_BACKEND_UNREACHABLE',
+              message: 'The EMS backend is unreachable. Start it and check the Vite proxy target.',
+            }));
           });
         },
       },

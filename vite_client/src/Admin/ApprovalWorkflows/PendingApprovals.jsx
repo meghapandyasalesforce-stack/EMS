@@ -238,6 +238,7 @@ const PendingApprovals = () => {
   const [delegateOptions, setDelegateOptions] = useState([]);
   const [busy, setBusy] = useState(false);
   const [searchParams] = useSearchParams();
+  const [loadError, setLoadError] = useState(null);
 
   useEffect(() => {
     if (searchParams.get('escalated') === '1') {
@@ -248,8 +249,9 @@ const PendingApprovals = () => {
   const fetchPendingApprovals = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       const [workflowRes, docsRes, docReqRes, wfhRes] = await Promise.all([
-        axios.get('/v1/admin/approvals/my-pending').catch(emptyCatch),
+        axios.get('/v1/admin/approvals/my-pending'),
         axios.get('/v1/admin/documents/pending', { withCredentials: true }).catch(emptyCatch),
         axios
           .get(`${BOTH_EMPLOYEE_DOCUMENT_REQUEST_ENDPOINT}/approvals`, { withCredentials: true })
@@ -291,8 +293,8 @@ const PendingApprovals = () => {
       ];
       setApprovals(merged);
       setSelectedIds([]);
-    } catch {
-      toast.error('Failed to fetch pending approvals');
+    } catch (error) {
+      setLoadError(error);
     } finally {
       setLoading(false);
     }
@@ -572,6 +574,23 @@ const PendingApprovals = () => {
       <AtsPage>
         <div className="flex min-h-[50vh] items-center justify-center">
           <LoadingSpinner message="Loading pending approvals…" />
+        </div>
+      </AtsPage>
+    );
+  }
+
+  if (loadError) {
+    const status = loadError.response?.status;
+    const requestId = loadError.response?.headers?.['x-request-id'];
+    return (
+      <AtsPage>
+        <h1 className="ats-page-title">Pending Approvals</h1>
+        <div role="alert">
+          <p>{loadError.response?.data?.code === 'DEV_BACKEND_UNREACHABLE'
+            ? 'The EMS backend is unreachable. Check that the server is running on the configured port.'
+            : `Could not load pending approvals${status ? ` (HTTP ${status})` : ''}.`}</p>
+          {requestId && <p className="mb-2 text-sm text-slate-600">Request ID {requestId}</p>}
+          <button type="button" className="cm-btn cm-btn--secondary" onClick={fetchPendingApprovals}>Retry</button>
         </div>
       </AtsPage>
     );

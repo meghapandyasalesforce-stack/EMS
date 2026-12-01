@@ -69,6 +69,7 @@ export default function ReportingPendingApprovals() {
   };
 
   const requests = data?.requests?.[tab] || [];
+  const backendUnreachable = error?.response?.data?.code === 'DEV_BACKEND_UNREACHABLE';
   const failedStatus = error?.response?.status;
   const requestId = error?.response?.headers?.['x-request-id'];
   return (
@@ -76,7 +77,9 @@ export default function ReportingPendingApprovals() {
       <AtsPageHeader title="Pending Approvals" />
       {isPending ? <LoadingSpinner message="Loading pending approvals…" /> : isError ? (
         <div role="alert">
-          <p>Could not load pending approvals{failedStatus ? ` (HTTP ${failedStatus})` : ''}.</p>
+          <p>{backendUnreachable
+            ? 'The EMS backend is unreachable. Check that the server is running on the configured port.'
+            : `Could not load pending approvals${failedStatus ? ` (HTTP ${failedStatus})` : ''}.`}</p>
           {requestId && <p className="mb-2 text-sm text-slate-600">Request ID {requestId}</p>}
           <button type="button" className="cm-btn cm-btn--secondary" disabled={isFetching} onClick={() => refetch()}>
             {isFetching ? 'Retrying…' : 'Retry'}

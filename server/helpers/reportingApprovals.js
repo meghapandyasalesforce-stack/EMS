@@ -42,11 +42,11 @@ async function actorIsActive(req, organizationId) {
 }
 
 async function getWorkflowInstances(organizationId, requests) {
-    const ids = requests.map((request) => request.approvalInstanceId).filter(Boolean);
+    const ids = requests.map((request) => request.approvalInstanceId).filter((id) => mongoose.isObjectIdOrHexString(id));
     if (!ids.length) return new Map();
     const instances = await ApprovalInstance.find({ _id: { $in: ids }, organizationId, status: 'In Progress' })
         .select('workflowId steps requestedBy entityId')
-        .populate('workflowId', 'steps.stepNumber steps.approverType')
+        .populate({ path: 'workflowId', select: 'steps.stepNumber steps.approverType', skipInvalidIds: true })
         .lean();
     return new Map(instances.map((instance) => [String(instance._id), instance]));
 }

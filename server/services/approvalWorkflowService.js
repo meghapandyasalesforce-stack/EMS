@@ -1437,11 +1437,8 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             'steps.status': 'Pending',
             status: 'In Progress',
         })
-            .populate('requestedBy', 'name email')
-            .populate(
-                'workflowId',
-                'name steps.stepNumber steps.stepName steps.approverType escalation'
-            )
+            .populate({ path: 'requestedBy', select: 'name email', skipInvalidIds: true })
+            .populate({ path: 'workflowId', select: 'name steps.stepNumber steps.stepName steps.approverType escalation', skipInvalidIds: true })
             .sort({ createdAt: -1 })
             .lean();
 
@@ -1481,11 +1478,8 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             'steps.escalated': true,
             'steps.status': 'Pending',
         })
-            .populate('requestedBy', 'name email')
-            .populate(
-                'workflowId',
-                'name steps.stepNumber steps.stepName steps.approverType escalation'
-            )
+            .populate({ path: 'requestedBy', select: 'name email', skipInvalidIds: true })
+            .populate({ path: 'workflowId', select: 'name steps.stepNumber steps.stepName steps.approverType escalation', skipInvalidIds: true })
             .sort({ createdAt: -1 })
             .lean();
 
@@ -1513,11 +1507,8 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             status: 'In Progress',
             'steps.status': 'Pending',
         })
-            .populate('requestedBy', 'name email')
-            .populate(
-                'workflowId',
-                'name steps.stepNumber steps.stepName steps.approverType escalation'
-            )
+            .populate({ path: 'requestedBy', select: 'name email', skipInvalidIds: true })
+            .populate({ path: 'workflowId', select: 'name steps.stepNumber steps.stepName steps.approverType escalation', skipInvalidIds: true })
             .sort({ createdAt: -1 })
             .lean();
 
@@ -1549,7 +1540,7 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
         return mapped;
     } catch (error) {
         logger.error('Error getting pending approvals', { error: error.message });
-        return [];
+        throw error;
     }
 };
 
