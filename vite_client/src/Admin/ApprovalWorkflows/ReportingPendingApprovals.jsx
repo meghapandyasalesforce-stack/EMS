@@ -107,6 +107,9 @@ export default function ReportingPendingApprovals() {
                           <p>{request.employee.employeeId}</p>
                         </div>
                       </div>
+                      <span className="reporting-approvals__status">{request.status === 'submitted' ? 'Submitted' : 'Pending'}</span>
+                    </div>
+                    <div className="reporting-approvals__metadata">
                       <div className="reporting-approvals__request">
                         <p>{type?.replaceAll('_', ' ')}</p>
                         <p><FiCalendar aria-hidden="true" /> {range}</p>
@@ -115,7 +118,6 @@ export default function ReportingPendingApprovals() {
                         <p>Submitted</p>
                         <p>{formatDay(request.createdAt)}</p>
                       </div>
-                      <span className="reporting-approvals__status">{request.status === 'submitted' ? 'Submitted' : 'Pending'}</span>
                     </div>
                     <div className="reporting-approvals__footer">
                       <details className="reporting-approvals__details">
