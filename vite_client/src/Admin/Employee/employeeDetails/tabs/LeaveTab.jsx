@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiClock, FiEdit2, FiLayers } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import axios from '../../../../utils/axios';
@@ -9,6 +9,7 @@ import {
   LeaveBalanceCard,
   LeavePeriodDropdowns,
   getDisplayLeaveBalances,
+  getDisplayedHrAdjustment,
 } from '../widgets/LeaveBalancesWidget';
 import {
   getLeaveSummary,
@@ -555,24 +556,28 @@ const LeaveTab = ({ employeeId }) => {
     return MONTHS;
   }, [viewYear, currentYear, currentMonth]);
 
+  const balanceRequest = useRef(0);
   const loadBalance = useCallback(async () => {
     if (!employeeId) return;
+    const request = ++balanceRequest.current;
     try {
       setLoading(true);
       const res = await axios.get(`/v1/admin/leave-policy/balance/${employeeId}`, {
         params: { year: viewYear, month: viewMonth },
       });
+      if (request !== balanceRequest.current) return;
       const nextBalance = res.data?.balance || null;
       setBalance(nextBalance);
       setCanAdjust(Boolean(res.data?.canAdjust));
     } catch (err) {
+      if (request !== balanceRequest.current) return;
       setBalance(null);
       setCanAdjust(false);
       const msg = err.response?.data?.message;
       if (err.response?.status === 403) toast.error(msg);
       else if (err.response?.status >= 400) toast.error(msg || 'Could not load leave balance');
     } finally {
-      setLoading(false);
+      if (request === balanceRequest.current) setLoading(false);
     }
   }, [employeeId, viewYear, viewMonth]);
 
@@ -611,14 +616,6 @@ const LeaveTab = ({ employeeId }) => {
       setViewMonth(currentMonth);
     }
   }, [viewYear, viewMonth, currentYear, currentMonth]);
-
-  const leaveSummary = useMemo(() => getLeaveSummary(balance), [balance]);
-
-  const refreshAll = async () => {
-    await loadBalance();
-    await loadAudit();
-    window.dispatchEvent(new CustomEvent('leave-balance-updated', { detail: { employeeId } }));
-  };
 
   const openEditModal = () => {
     const nextForms = {};
@@ -765,7 +762,6 @@ const LeaveTab = ({ employeeId }) => {
 
     setSavingAdjust(true);
     try {
-      let latestBalance = null;
       let totalLopDays = 0;
       let usedFutureMonths = false;
       for (const lt of changedTypes) {
@@ -822,13 +818,11 @@ const LeaveTab = ({ employeeId }) => {
           };
         }
 
-        const res = await axios.patch(
+        await axios.patch(
           `/v1/admin/leave-policy/balance/${employeeId}/adjust`,
           payload
         );
-        latestBalance = res.data?.balance || latestBalance;
       }
-      if (latestBalance) setBalance(latestBalance);
       setAdjustOpen(false);
       const baseMsg =
         changedTypes.length === 1
@@ -838,7 +832,7 @@ const LeaveTab = ({ employeeId }) => {
       if (totalLopDays > 0) detail = ` ${fmtDays(totalLopDays)} day(s) applied as LOP.`;
       else if (usedFutureMonths) detail = ' Future months re-budgeted for excess.';
       toast.success(`${baseMsg}.${detail}`);
-      await refreshAll();
+      window.dispatchEvent(new CustomEvent('leave-balance-updated', { detail: { employeeId } }));
     } catch (err) {
       toast.error(err.response?.data?.message || 'Adjustment failed');
     } finally {
@@ -850,6 +844,19 @@ const LeaveTab = ({ employeeId }) => {
     () => getDisplayLeaveBalances(balance, policyLeaveTypes),
     [balance, policyLeaveTypes]
   );
+
+  const leaveSummary = useMemo(() => {
+    const summary = getLeaveSummary(balance);
+    return {
+      ...summary,
+      totalAvailableLeave: displayBalances.reduce(
+        (total, row) => total + (Number(row.availableDays ?? row.available) || 0), 0
+      ),
+      manualAdjustment: displayBalances.reduce(
+        (total, row) => total + getDisplayedHrAdjustment(row), 0
+      ),
+    };
+  }, [balance, displayBalances]);
 
   const visibleActivity = showAllActivity ? auditLog : auditLog.slice(0, ACTIVITY_PREVIEW_COUNT);
   const hasMoreActivity = auditLog.length > ACTIVITY_PREVIEW_COUNT;

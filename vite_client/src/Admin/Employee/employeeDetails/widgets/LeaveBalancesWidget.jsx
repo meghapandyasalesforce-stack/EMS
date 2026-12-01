@@ -141,6 +141,13 @@ export const getDisplayLeaveBalances = (balance, policyLeaveTypes = []) => {
   return rows.length > 0 ? rows : [];
 };
 
+// The balance API already includes these adjustments in the available amount.
+export const getDisplayedHrAdjustment = (row) => {
+  const stock = Number(row.manualStock ?? row.manualOverride?.manualStock ?? row.manualAdjustment) || 0;
+  const debit = Number(row.manualDebit ?? row.manualOverride?.manualDebit) || 0;
+  return stock - debit;
+};
+
 export const LeaveBalanceCard = ({
   typeBalance,
   policyLeaveTypes,
@@ -166,7 +173,7 @@ export const LeaveBalanceCard = ({
   const currentMonthAccrual = Number(
     typeBalance.currentMonthAccrual ?? typeBalance.earnedThisMonth ?? monthlyAccrual
   );
-  const manualAdjustment = Number(typeBalance.manualAdjustment ?? typeBalance.manualStock ?? 0);
+  const manualAdjustment = getDisplayedHrAdjustment(typeBalance);
   const takeable = getTakeableDaysThisMonth(typeBalance);
   const frozen =
     typeBalance.probationFrozenBalance != null
@@ -177,10 +184,9 @@ export const LeaveBalanceCard = ({
     probationAccrualActive && typeBalance.allowLeaveDuringProbation === false;
   if (compact) {
     const TypeIcon = leaveTypeIcon(typeBalance.leaveType);
-    const entitlementLabel =
-      annualEntitlement > 0
-        ? `of ${fmtDays(annualEntitlement)} days available`
-        : 'days available';
+    const entitlementLabel = annualEntitlement > 0
+      ? `Yearly policy entitlement: ${fmtDays(annualEntitlement)} days`
+      : 'days available';
 
     return (
       <div className={`leave-balance-card ${className}`.trim()}>
