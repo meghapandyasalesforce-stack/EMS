@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FiClock, FiEdit2, FiLayers } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import axios from '../../../../utils/axios';
@@ -206,17 +207,17 @@ const ManualAdjustModal = ({
   const { min: dateMin, max: dateMax } = monthDateBounds(viewYear, viewMonth);
   const futureMonthsLeft = Math.max(0, 12 - viewMonth);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl bg-white shadow-2xl">
-        <div className="border-b px-6 py-4">
-          <h3 className="text-lg font-semibold text-slate-900">Balance Adjustment</h3>
+  return createPortal(
+    <div className="fixed inset-0 z-[10060] grid grid-rows-[minmax(0,1fr)] place-items-center bg-slate-900/50 px-4 pb-4 pt-[calc(var(--ui-topbar-height,3.5rem)+1rem)]">
+      <div role="dialog" aria-modal="true" aria-labelledby="leave-adjustment-title" className="flex max-h-full min-h-0 w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="shrink-0 border-b px-6 py-4">
+          <h3 id="leave-adjustment-title" className="text-lg font-semibold text-slate-900">Balance Adjustment</h3>
           <p className="mt-1 text-sm text-slate-500">
             Add raises available. Reduce takes from this month first (policy, then imported stock).
             Extra days: choose LOP this month, or re-budget future months.
           </p>
         </div>
-        <div className="overflow-y-auto px-6 py-4">
+        <div className="min-h-0 overflow-y-auto px-6 py-4">
           {leaveTypes.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">
               No leave types found on this policy.
@@ -497,7 +498,7 @@ const ManualAdjustModal = ({
             />
           </label>
         </div>
-        <div className="flex justify-end gap-2 border-t px-6 py-4">
+        <div className="flex shrink-0 justify-end gap-2 border-t px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border px-4 py-2 text-sm">
             Cancel
           </button>
@@ -511,7 +512,8 @@ const ManualAdjustModal = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
