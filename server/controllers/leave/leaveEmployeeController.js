@@ -233,8 +233,9 @@ export const createLeave = async (req, res) => {
         if (!(await checkEmployeeDayRequest(req, res, {
             organizationId,
             employeeId,
-            startDate: leave.startDate.toISOString().slice(0, 10),
-            endDate: leave.endDate.toISOString().slice(0, 10),
+            startDate: leave.startDate,
+            endDate: leave.endDate,
+            leaveDates: true,
         }))) return;
         await leave.save();
         

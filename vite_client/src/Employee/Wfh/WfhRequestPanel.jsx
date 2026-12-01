@@ -199,7 +199,7 @@ const WfhRequestPanel = () => {
       fetchMyRequests();
     } catch (error) {
       const response = error?.response?.data;
-      if (['WFH_HR_SCHEDULE_CONFLICT', 'WFH_REQUEST_CONFLICT'].includes(response?.code)) {
+      if (['WFH_HR_SCHEDULE_CONFLICT', 'WFH_REQUEST_CONFLICT', 'EMPLOYEE_DAY_REQUEST_CONFLICT'].includes(response?.code)) {
         setDateWarning(response.message);
       } else {
         toast.error(response?.message || 'Failed to submit Work From Home request');

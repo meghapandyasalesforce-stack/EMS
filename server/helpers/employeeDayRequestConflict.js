@@ -1,11 +1,26 @@
 import CompOff from '../models/compOff.model.js';
 import Leave from '../models/leave.model.js';
 import WfhRequest from '../models/wfhRequest.model.js';
+import { getEffectiveTimezone } from './organizationTimezoneService.js';
+import { getDateKeyInTimezone, getStartOfDayInTimezone } from './timezoneHelper.js';
 import { parseLocalDate, toDateKey } from './wfhCalendarHelper.js';
 
-export async function findEmployeeDayRequestConflict({ organizationId, employeeId, startDate, endDate = startDate }) {
-    const from = toDateKey(startDate);
-    const to = toDateKey(endDate);
+const DAY_MS = 86_400_000;
+
+function leaveDateKey(date, timezone) {
+    const iso = date.toISOString();
+    // Date-only leave is stored at UTC midnight. Older submissions may store local midnight.
+    if (!iso.endsWith('T00:00:00.000Z') &&
+        getStartOfDayInTimezone(date, timezone).getTime() === date.getTime()) {
+        return getDateKeyInTimezone(date, timezone);
+    }
+    return iso.slice(0, 10);
+}
+
+export async function findEmployeeDayRequestConflict({ organizationId, employeeId, startDate, endDate = startDate, leaveDates = false }) {
+    const timezone = await getEffectiveTimezone(organizationId);
+    const from = leaveDates ? leaveDateKey(startDate, timezone) : toDateKey(startDate);
+    const to = leaveDates ? leaveDateKey(endDate, timezone) : toDateKey(endDate);
     if (!from || !to || from > to) return null;
 
     const utcStart = new Date(`${from}T00:00:00.000Z`);
@@ -15,11 +30,12 @@ export async function findEmployeeDayRequestConflict({ organizationId, employeeI
     localEnd.setHours(23, 59, 59, 999);
     const active = { $in: ['pending', 'approved'] };
 
-    const [leave, wfh, compOff] = await Promise.all([
-        Leave.findOne({
+    const [leaves, wfh, compOff] = await Promise.all([
+        Leave.find({
             organizationId, employee: employeeId, status: active,
-            startDate: { $lte: utcEnd }, endDate: { $gte: utcStart },
-        }).select('leaveType').lean(),
+            startDate: { $lte: new Date(utcEnd.getTime() + DAY_MS) },
+            endDate: { $gte: new Date(utcStart.getTime() - DAY_MS) },
+        }).select('leaveType startDate endDate').lean(),
         WfhRequest.exists({
             organizationId, employeeId, status: { $in: ['pending', 'submitted', 'approved'] },
             wfhDate: { $lte: localEnd },
@@ -37,14 +53,17 @@ export async function findEmployeeDayRequestConflict({ organizationId, employeeI
         }),
     ]);
 
+    const leave = leaves.find((row) =>
+        leaveDateKey(row.startDate, timezone) <= to && leaveDateKey(row.endDate, timezone) >= from
+    );
     if (leave) return leave.leaveType === 'compensatory' ? 'Comp-Off leave' : 'Leave';
     if (wfh) return 'WFH';
     if (compOff) return 'Comp-Off';
     return null;
 }
 
-export async function checkEmployeeDayRequest(req, res, { organizationId, employeeId, startDate, endDate }) {
-    const conflict = await findEmployeeDayRequestConflict({ organizationId, employeeId, startDate, endDate });
+export async function checkEmployeeDayRequest(req, res, dates) {
+    const conflict = await findEmployeeDayRequestConflict(dates);
     if (conflict) {
         res.status(409).json({
             success: false,
