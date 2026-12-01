@@ -15,15 +15,20 @@ import isAuthenticated from '../../middlewares/isAuthenticated.js';
 import { requireAnyPermission } from '../../middlewares/requirePermission.js';
 import { PERMISSIONS } from '../../config/permissions.constants.js';
 
-const requireRegularizationApprover = requireAnyPermission(
+import { allowReportingDecision } from '../../helpers/reportingApprovals.js';
+
+const regularizationApprover = (fallback) => requireAnyPermission(
     [
         PERMISSIONS.ATTENDANCE_REGULARIZATION_APPROVE,
         PERMISSIONS.ATTENDANCE_VIEW_TEAM,
         PERMISSIONS.ATTENDANCE_VIEW_ALL,
         PERMISSIONS.EMPLOYEE_VIEW_ALL,
     ],
-    { message: 'Access restricted to managers, HR, and admins only' }
+    { message: 'Access restricted to managers, HR, and admins only', fallback }
 );
+
+const requireRegularizationApprover = regularizationApprover();
+const requireRegularizationDecision = regularizationApprover(allowReportingDecision('regularization'));
 
 const router = express.Router();
 
@@ -48,10 +53,10 @@ router.route("/manager/requests")
 // Manager approve/reject routes.
 // Requests raised by HR staff are additionally narrowed to the org admin in the controller.
 router.route("/manager/approve/:id")
-    .patch(requireRegularizationApprover, approveRegularization);
+    .patch(requireRegularizationDecision, approveRegularization);
 
 router.route("/manager/reject/:id")
-    .patch(requireRegularizationApprover, rejectRegularization);
+    .patch(requireRegularizationDecision, rejectRegularization);
 
 export default router;
 

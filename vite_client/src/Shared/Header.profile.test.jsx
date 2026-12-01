@@ -1,10 +1,17 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
 import { Provider } from 'react-redux';
 import { MemoryRouter, useLocation } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import axios from '../utils/axios';
 import Header from './Header';
+
+vi.mock('../utils/axios', async (importOriginal) => ({
+  ...await importOriginal(),
+  default: { get: vi.fn() },
+}));
 
 vi.mock('../context/store', () => ({ persistor: { purge: vi.fn() } }));
 vi.mock('../components/NotificationDropdown', () => ({ default: () => null }));
@@ -14,7 +21,7 @@ vi.mock('../Hooks/useDocumentModeSettings', () => ({ default: () => ({ ready: tr
 function Location() {
   return <output data-testid="location">{useLocation().pathname}</output>;
 }
-function renderHeader(role, width = 1366, path = '/dashboard-employee', { activePortal, availablePortals } = {}) {
+function renderHeader(role, width = 1366, path = '/dashboard-employee', { activePortal, availablePortals, reportingCounts = { hasDirectReports: false } } = {}) {
   window.innerWidth = width;
   const portalByRole = {
     admin: { activePortal: 'admin', availablePortals: [{ id: 'admin' }, { id: 'hr_manager' }, { id: 'employee' }] },
@@ -37,7 +44,9 @@ function renderHeader(role, width = 1366, path = '/dashboard-employee', { active
     employeeDetails: { employee: null },
   };
   const store = configureStore({ reducer: () => state });
-  return render(<Provider store={store}><MemoryRouter initialEntries={[path]}><Header /><Location /></MemoryRouter></Provider>);
+  axios.get.mockResolvedValue({ data: reportingCounts });
+  const queryClient = new QueryClient();
+  return render(<QueryClientProvider client={queryClient}><Provider store={store}><MemoryRouter initialEntries={[path]}><Header /><Location /></MemoryRouter></Provider></QueryClientProvider>);
 }
 
 describe('desktop Profile navigation', () => {
@@ -147,5 +156,23 @@ describe('Employee reference navigation', () => {
     fireEvent.click(within(menu).getByRole('button', { name: 'Calendar', exact: true }));
     expect(screen.getByTestId('location')).toHaveTextContent('/employee/calendar');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('Employee pending approvals navigation', () => {
+  it('hides the item when the employee has no active direct reports', async () => {
+    renderHeader('employee');
+    await waitFor(() => expect(axios.get).toHaveBeenCalledWith(
+      '/v1/employee/pending-approvals/counts', expect.any(Object)
+    ));
+    expect(screen.queryByRole('button', { name: /pending approvals/i })).not.toBeInTheDocument();
+  });
+
+  it('shows the request count and opens the approvals route in the Employee portal', async () => {
+    renderHeader('employee', 1366, '/dashboard-employee', {
+      reportingCounts: { hasDirectReports: true, totalPendingCount: 4 },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pending Approvals 4' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/admin/pending-approvals');
   });
 });

@@ -9,6 +9,7 @@ import { sendSuccess, sendError, sendNotFound, sendInternalError } from '../../h
 import { addOrganizationFilter, getOrganizationId } from '../../helpers/organizationHelper.js';
 import { parsePagination, sendPaginatedResponse } from '../../helpers/paginationHelper.js';
 import { buildManagerMatchQuery } from '../../helpers/managerHelper.js';
+import { getReportingApprovals } from '../../helpers/reportingApprovals.js';
 import asyncHandler from '../../helpers/asyncHandler.js';
 
 /**
@@ -141,3 +142,11 @@ export const getCurrentEmployee = asyncHandler(async (req, res) => {
     }
 });
 
+
+export const getMyPendingApprovalCounts = asyncHandler(async (req, res) => {
+    res.json({ success: true, ...await getReportingApprovals(req, false) });
+});
+
+export const getMyPendingApprovals = asyncHandler(async (req, res) => {
+    res.json({ success: true, ...await getReportingApprovals(req, true) });
+});

@@ -1,5 +1,6 @@
 import express from 'express';
-import { getEmployees, getCurrentEmployee } from '../../controllers/employee/employeeController.js';
+import { getEmployees, getCurrentEmployee, getMyPendingApprovalCounts, getMyPendingApprovals } from '../../controllers/employee/employeeController.js';
+import { requireActiveSubscription, requireTenantContext } from '../../middlewares/tenantMiddleware.js';
 import isAuthenticated from '../../middlewares/isAuthenticated.js';
 import { employeeListLimiter } from '../../middlewares/endpointRateLimiters.js';
 
@@ -13,6 +14,9 @@ router.route('/')
 // Get current employee's own information
 router.route('/me')
     .get(isAuthenticated, getCurrentEmployee);
+
+router.get('/pending-approvals/counts', isAuthenticated, requireTenantContext, requireActiveSubscription, getMyPendingApprovalCounts);
+router.get('/pending-approvals', isAuthenticated, requireTenantContext, requireActiveSubscription, getMyPendingApprovals);
 
 export default router;
 

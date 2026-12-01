@@ -69,7 +69,8 @@ export async function applyRegularizationApproval({
     regularizationRequest,
     organizationId,
     reviewerId = null,
-    managerResponse = 'Approved'
+    managerResponse = 'Approved',
+    requirePending = false
 }) {
     if (!regularizationRequest) {
         throw new Error('Regularization request is required');
@@ -82,7 +83,9 @@ export async function applyRegularizationApproval({
         regularizationRequest.reviewedBy = reviewerId;
     }
 
+    if (requirePending) regularizationRequest.$where = { status: 'pending' };
     await regularizationRequest.save();
+    if (requirePending) delete regularizationRequest.$where;
 
     const attendanceDate = new Date(regularizationRequest.attendanceDate);
     const dayContext = await getAttendanceDayContext(organizationId, attendanceDate);
@@ -166,7 +169,8 @@ export async function applyRegularizationApproval({
 export async function applyRegularizationRejection({
     regularizationRequest,
     reviewerId = null,
-    rejectionReason = 'Rejected'
+    rejectionReason = 'Rejected',
+    requirePending = false
 }) {
     if (!regularizationRequest) {
         throw new Error('Regularization request is required');
@@ -179,6 +183,7 @@ export async function applyRegularizationRejection({
         regularizationRequest.reviewedBy = reviewerId;
     }
 
+    if (requirePending) regularizationRequest.$where = { status: 'pending' };
     await regularizationRequest.save();
 
     logger.info('Attendance regularization rejected', {

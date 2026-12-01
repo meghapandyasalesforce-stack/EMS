@@ -7,6 +7,9 @@ import isAdminOrManagerOrHRAuthenticated from "../../middlewares/isAdminOrManage
 import { leaveLimiter } from "../../middlewares/endpointRateLimiters.js";
 import { writeLimiter, readLimiter } from "../../middlewares/rateLimiter.js";
 
+import { managerHrOrExecutiveGate } from '../../middlewares/requirePermission.js';
+import { allowReportingDecision } from '../../helpers/reportingApprovals.js';
+
 const router = express.Router();
 
 router.use(requireFeature(SAAS_FEATURES.LEAVE));
@@ -21,7 +24,7 @@ router.route("/get-all-leaves")
 // Managers approve their team; HR can approve as fallback.
 // Leave raised by HR staff is narrowed to the org admin in the controller.
 router.route("/update-leave-status/:id")
-    .put(isAdminOrManagerOrHRAuthenticated, writeLimiter, updateLeaveStatus);
+    .put(managerHrOrExecutiveGate(allowReportingDecision('leave')), writeLimiter, updateLeaveStatus);
 
 router.route("/:id/document/download")
     .get(isAdminOrManagerOrHRAuthenticated, readLimiter, downloadLeaveDocument);

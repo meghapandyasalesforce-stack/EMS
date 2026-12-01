@@ -75,6 +75,7 @@ const SidebarNavList = ({
                   {item.icon}
                 </span>
                 <span className="hrms-sidebar-nav__label">{item.name}</span>
+                {item.badge != null && <span className="ml-auto rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-800">{item.badge}</span>}
               </button>
             </li>
           );
@@ -133,6 +134,7 @@ const SidebarNavList = ({
                           {child.icon}
                         </span>
                         <span className="hrms-sidebar-nav__label">{child.name}</span>
+                        {child.badge != null && <span className="ml-auto rounded-full bg-slate-100 px-2 text-xs font-semibold text-slate-800">{child.badge}</span>}
                       </button>
                     </li>
                   );

@@ -219,6 +219,7 @@ export const hasAllPermissions = (authContext, permissionList = []) => {
  */
 export const shouldScopeDataToManagedTeam = (req) => {
   if (!req?.employee?._id) return false;
+  if (req.reportingApproval) return true;
 
   const ctx = req.authContext;
   if (ctx) {

@@ -21,6 +21,7 @@ const ProtectedRoute = ({
   redirectTo,
   orgOwnerOnly = false,
   requiredFeature,
+  accessFallback,
 }) => {
   const location = useLocation();
   const user = useSelector((state) => state.auth.user);
@@ -101,7 +102,7 @@ const ProtectedRoute = ({
     );
   }
 
-  if (!hasAccess) {
+  if (!hasAccess && !accessFallback) {
     const targetRedirect =
       redirectTo != null && redirectTo !== '' && redirectTo !== '/dashboard'
         ? redirectTo
@@ -118,6 +119,8 @@ const ProtectedRoute = ({
       />
     );
   }
+
+  if (!hasAccess) return accessFallback;
 
   return <InitialDashboardRedirect>{children}</InitialDashboardRedirect>;
 };

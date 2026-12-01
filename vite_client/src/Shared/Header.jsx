@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate, Link, useLocation } from "react-router-dom";
-import { FaEnvelope, FaUserCircle, FaBars, FaTimes } from "react-icons/fa";
+import { FaEnvelope, FaUserCircle, FaBars, FaTimes, FaClock } from "react-icons/fa";
 import { useSelector, useDispatch } from "react-redux";
 import { logoutUser, setAvailablePortals, setActivePortal, clearPortals } from "../context/Auth/authSlice";
 import { clearEmployeeDetails } from "../context/employeeDetailsSlice";
@@ -19,6 +19,7 @@ import ProfileDropdown from '../components/ProfileDropdown';
 import SidebarNavList from '../components/SidebarNavList';
 import ProfilePicture from './ProfilePicture';
 import MePortalShell from '../components/me/MePortalShell';
+import useReportingApprovals, { reportingApprovalsUserId } from '../Hooks/useReportingApprovals';
 import useDocumentModeSettings from '../Hooks/useDocumentModeSettings';
 import { mergeSessionProfile } from '../utils/profileUtils';
 import { clearOrgAdminCredentials } from '../utils/orgAdminCredentials';
@@ -149,6 +150,11 @@ const Header = () => {
     const saasFeatures = useSelector((state) => state.auth.saasFeatures) || {};
     const documentModes = useDocumentModeSettings();
 
+    const { data: reportingApprovals, isError: reportingApprovalsUnavailable } = useReportingApprovals(
+        effectivePortal === 'employee' && sessionValidated && !permissionFlags.isOrgOwner
+            ? reportingApprovalsUserId(user) : null
+    );
+
     const navItems = useMemo(() => {
         const items = getNavigationItems(
             user,
@@ -158,6 +164,14 @@ const Header = () => {
             effectivePortal,
             saasFeatures
         );
+        if (!reportingApprovalsUnavailable && reportingApprovals?.hasDirectReports && !items.some(({ path }) => path === '/admin/pending-approvals')) {
+            items.push({
+                path: '/admin/pending-approvals',
+                name: 'Pending Approvals',
+                badge: reportingApprovals.totalPendingCount,
+                icon: <FaClock />,
+            });
+        }
         if (!documentModes.ready) return items;
         const requestsOn = documentModes.enableDocumentRequests;
         const selfServiceOn = documentModes.enableSelfServiceDocuments;
@@ -167,7 +181,7 @@ const Header = () => {
             if (item.path === '/admin/document-management') return requestsOn || selfServiceOn;
             return true;
         });
-    }, [user, employee, permissions, permissionFlags, effectivePortal, saasFeatures, documentModes]);
+    }, [user, employee, permissions, permissionFlags, effectivePortal, saasFeatures, documentModes, reportingApprovals, reportingApprovalsUnavailable]);
 
     // Own-profile nav on desktop only: omit on Admin portal; last item on HR / Me / other workspaces.
     const desktopNavItems = useMemo(() => {

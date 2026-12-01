@@ -249,7 +249,8 @@ export const initiateApproval = async ({
     requestedBy,
     workflowId = null,
     metadata = {},
-    priority = 'Medium'
+    priority = 'Medium',
+    requireReviewWithoutWorkflow = false
 }) => {
     try {
         // Find active workflow for entity type
@@ -269,6 +270,9 @@ export const initiateApproval = async ({
         }
 
         if (!workflow) {
+            if (requireReviewWithoutWorkflow) {
+                return { status: 'Pending', autoApproved: false, workflowId: null };
+            }
             // No workflow configured - auto approve
             logger.info('No workflow found, auto-approving', { entityType, entityId });
             return {

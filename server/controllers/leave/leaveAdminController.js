@@ -194,6 +194,10 @@ export const updateLeaveStatus = async (req, res) => {
             return res.status(404).json({ message: 'Leave application not found' });
         }
 
+        if (req.reportingApproval && leave.status !== 'pending') {
+            return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
+        }
+
         // Leave raised by HR staff bypasses the manager → HR chain: org admin decides.
         try {
             await assertApplicantApprovalAccess(
@@ -242,7 +246,7 @@ export const updateLeaveStatus = async (req, res) => {
         }
 
         // ✅ SYNC WITH APPROVAL WORKFLOW (Manager → HR)
-        const approverId = req.user?._id || req.employee?._id;
+        const approverId = req.reportingApproval ? req.employee._id : req.user?._id || req.employee?._id;
         let workflowProcessed = false;
         let workflowStillInProgress = false;
         let workflowError = false;
@@ -255,6 +259,9 @@ export const updateLeaveStatus = async (req, res) => {
                 const approvalInstance = await ApprovalInstance.findById(leave.approvalInstanceId);
                 if (approvalInstance && approvalInstance.status === 'In Progress') {
                     const currentStep = getCurrentPendingStep(approvalInstance);
+                    if (req.reportingApproval && currentStep?.stepNumber !== req.reportingApproval.stepNumber) {
+                        return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
+                    }
                     if (currentStep) {
                         await executeLeaveWorkflowAction({
                             req,
@@ -299,6 +306,10 @@ export const updateLeaveStatus = async (req, res) => {
             }
         }
         
+        if (req.reportingApproval && leave.approvalInstanceId && !workflowProcessed) {
+            return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
+        }
+
         // Direct status update only when no workflow, or workflow already finished
         if (shouldApplyDirectLeaveStatusUpdate({
             hasApprovalInstance: Boolean(leave.approvalInstanceId),
@@ -327,6 +338,7 @@ export const updateLeaveStatus = async (req, res) => {
             }
         }
 
+        if (req.reportingApproval && !workflowProcessed) leave.$where = { status: 'pending' };
         await leave.save();
         
         // Send email notification to employee (non-blocking)
@@ -518,6 +530,9 @@ export const updateLeaveStatus = async (req, res) => {
         res.json({ success: true, message: responseMessage, leave, workflowStillInProgress });
     } catch (error) {
         logger.error('Update Leave Status Error', { error: error.message, stack: error.stack, leaveId: req.params.id });
+        if (req.reportingApproval && error.name === 'DocumentNotFoundError') {
+            return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
+        }
         res.status(500).json({ message: 'Error updating leave status', error: error.message });
     }
 };

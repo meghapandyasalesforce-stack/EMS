@@ -81,13 +81,14 @@ export const attachAuthContext = async (req, res, next) => {
 };
 
 export const requireAnyPermission = (permissionList, options = {}) => {
-  const { message = 'Access denied', code = 'INSUFFICIENT_PERMISSIONS' } = options;
+  const { message = 'Access denied', code = 'INSUFFICIENT_PERMISSIONS', fallback } = options;
   return [
     attachAuthContext,
     (req, res, next) => {
       if (hasAnyPermission(req.authContext, permissionList)) {
         return next();
       }
+      if (fallback && req.employee) return fallback(req, res, next);
       logger.warn('Permission denied', {
         path: req.path,
         required: permissionList,
@@ -199,7 +200,7 @@ export const requireHrOrExecutive = requireLegacyAccess('HR_OR_EXECUTIVE', {
 });
 
 /** Former isAdminOrManagerOrHR — people-manager / HR / exec (not pure project managers). */
-export const requireManagerHrOrExecutive = composeMiddleware([
+export const managerHrOrExecutiveGate = (fallback) => composeMiddleware([
   attachAuthContext,
   (req, res, next) => {
     const ctx = req.authContext;
@@ -213,6 +214,7 @@ export const requireManagerHrOrExecutive = composeMiddleware([
       !ctx?.isPayrollAdmin;
 
     if (isPureProjectManager) {
+      if (fallback && req.employee) return fallback(req, res, next);
       return res.status(403).json({
         success: false,
         message: 'Access restricted to admins, HR personnel, managers, and executives only',
@@ -224,6 +226,7 @@ export const requireManagerHrOrExecutive = composeMiddleware([
       return next();
     }
 
+    if (fallback && req.employee) return fallback(req, res, next);
     logger.warn('Permission denied', {
       path: req.path,
       required: LEGACY_ACCESS.MANAGER_HR_OR_EXEC,
@@ -237,6 +240,8 @@ export const requireManagerHrOrExecutive = composeMiddleware([
     });
   },
 ]);
+
+export const requireManagerHrOrExecutive = managerHrOrExecutiveGate();
 
 /**
  * Project workspace + org/team employee directory for assignment.

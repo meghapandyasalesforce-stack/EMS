@@ -225,14 +225,16 @@ export const createRegularizationRequest = async (req, res) => {
 
         // Prefer explicit reporting line (managerId), then department/org heuristics
         let manager = null;
-        if (employee.managerId) {
+        if (employee.managerId && String(employee.managerId) !== String(employeeId)) {
             manager = await Employee.findOne({
                 _id: employee.managerId,
                 organizationId,
-                status: 'active'
+                status: 'active',
+                active: { $ne: false }
             }).select('_id').lean();
         }
 
+        const hasReportingManager = Boolean(manager);
         if (!manager) {
             manager = await Employee.findOne({
                 organizationId,
@@ -288,6 +290,7 @@ export const createRegularizationRequest = async (req, res) => {
                 entityType: 'AttendanceRegularization',
                 entityId: regularizationRequest._id,
                 requestedBy: employeeId,
+                requireReviewWithoutWorkflow: hasReportingManager,
                 metadata: {
                     attendanceDate,
                     regularizationType,
@@ -715,6 +718,10 @@ export const approveRegularization = async (req, res) => {
             if (approvalInstance && approvalInstance.status === 'In Progress') {
                 const currentStep = getCurrentPendingStep(approvalInstance);
 
+                if (req.reportingApproval && currentStep?.stepNumber !== req.reportingApproval.stepNumber) {
+                    return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
+                }
+
                 if (!currentStep) {
                     return res.status(400).json({
                         success: false,
@@ -819,11 +826,15 @@ export const approveRegularization = async (req, res) => {
             }
         }
 
+        if (req.reportingApproval && regularizationRequest.approvalInstanceId) {
+            return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
+        }
         const updatedRequest = await applyRegularizationApproval({
             regularizationRequest,
             organizationId,
             reviewerId: reviewerEmployeeId,
-            managerResponse: req.body.managerResponse || 'Approved'
+            managerResponse: req.body.managerResponse || 'Approved',
+            requirePending: Boolean(req.reportingApproval),
         });
 
         // Send push notification to employee (non-blocking)
@@ -890,6 +901,9 @@ export const approveRegularization = async (req, res) => {
             stack: error.stack,
             requestId: req.params.id
         });
+        if (req.reportingApproval && error.name === 'DocumentNotFoundError') {
+            return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
+        }
         return sendRegularizationActionError(
             res,
             error,
@@ -992,6 +1006,10 @@ export const rejectRegularization = async (req, res) => {
             if (approvalInstance && approvalInstance.status === 'In Progress') {
                 const currentStep = getCurrentPendingStep(approvalInstance);
 
+                if (req.reportingApproval && currentStep?.stepNumber !== req.reportingApproval.stepNumber) {
+                    return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
+                }
+
                 if (!currentStep) {
                     return res.status(400).json({
                         success: false,
@@ -1080,10 +1098,14 @@ export const rejectRegularization = async (req, res) => {
             }
         }
 
+        if (req.reportingApproval && regularizationRequest.approvalInstanceId) {
+            return res.status(409).json({ success: false, message: 'The pending approval step has changed.' });
+        }
         const updatedRequest = await applyRegularizationRejection({
             regularizationRequest,
             reviewerId: reviewerEmployeeId,
-            rejectionReason
+            rejectionReason,
+            requirePending: Boolean(req.reportingApproval),
         });
 
         // Send push notification to employee (non-blocking)
@@ -1151,6 +1173,9 @@ export const rejectRegularization = async (req, res) => {
             stack: error.stack,
             requestId: req.params.id
         });
+        if (req.reportingApproval && error.name === 'DocumentNotFoundError') {
+            return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
+        }
         return sendRegularizationActionError(
             res,
             error,
