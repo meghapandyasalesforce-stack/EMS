@@ -47,7 +47,7 @@ export default function ReportingPendingApprovals() {
   const user = useSelector((state) => state.auth.user);
   const userId = reportingApprovalsUserId(user);
   const queryClient = useQueryClient();
-  const { data, isPending, isError, refetch } = useReportingApprovals(userId, true);
+  const { data, error, isPending, isError, isFetching, refetch } = useReportingApprovals(userId, true);
   const [tab, setTab] = useState('leave');
   const [busy, setBusy] = useState(false);
   const [rejectId, setRejectId] = useState(null);
@@ -69,12 +69,18 @@ export default function ReportingPendingApprovals() {
   };
 
   const requests = data?.requests?.[tab] || [];
+  const failedStatus = error?.response?.status;
+  const requestId = error?.response?.headers?.['x-request-id'];
   return (
     <AtsPage className="reporting-approvals">
       <AtsPageHeader title="Pending Approvals" />
       {isPending ? <LoadingSpinner message="Loading pending approvals…" /> : isError ? (
         <div role="alert">
-          Could not load pending approvals. <button className="cm-btn cm-btn--secondary" onClick={() => refetch()}>Retry</button>
+          <p>Could not load pending approvals{failedStatus ? ` (HTTP ${failedStatus})` : ''}.</p>
+          {requestId && <p className="mb-2 text-sm text-slate-600">Request ID {requestId}</p>}
+          <button type="button" className="cm-btn cm-btn--secondary" disabled={isFetching} onClick={() => refetch()}>
+            {isFetching ? 'Retrying…' : 'Retry'}
+          </button>
         </div>
       ) : !data?.hasDirectReports ? <AtsEmpty title="You have no active direct reports" /> : (
         <>

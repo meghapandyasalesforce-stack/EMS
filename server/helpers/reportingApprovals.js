@@ -58,7 +58,7 @@ function canReviewWorkflow(request, instances, employeeId, applicantId) {
     if (!instance || String(instance.entityId) !== String(request._id) ||
         String(instance.requestedBy) !== String(applicantId)) return false;
     const currentStep = getCurrentPendingStep(instance);
-    const step = currentStep?.approverType ? currentStep : instance.workflowId?.steps?.find(({ stepNumber }) => stepNumber === currentStep?.stepNumber);
+    const step = currentStep?.approverType ? currentStep : instance.workflowId?.steps?.find((definition) => definition && definition.stepNumber === currentStep?.stepNumber);
     return Boolean(step && (step.approverType === 'Manager' ||
         (step.approverType !== 'HR' && String(currentStep.approverId) === String(employeeId))));
 }

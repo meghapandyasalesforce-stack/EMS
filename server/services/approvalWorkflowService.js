@@ -40,7 +40,7 @@ const resolveStepTimeoutHours = (workflowStep) => {
 
 /** Sorted instance steps by stepNumber. */
 export const sortApprovalSteps = (steps = []) =>
-    [...steps].sort((a, b) => (a.stepNumber || 0) - (b.stepNumber || 0));
+    steps.filter((step) => Number.isFinite(step?.stepNumber)).sort((a, b) => a.stepNumber - b.stepNumber);
 
 /** First pending step in workflow order. */
 export const getFirstPendingStep = (instance) => {
@@ -397,13 +397,14 @@ export const processApprovalAction = async ({
                 steps: { $elemMatch: stepFilter },
             }).populate('workflowId', 'steps');
             const definitions = pending?.workflowId?.steps || [];
-            const configuredType = (step) => step?.approverType || definitions.find((definition) => definition.stepNumber === step?.stepNumber)?.approverType;
-            const current = pending?.steps.find((step) => step.stepNumber === stepNumber);
-            if (configuredType(current) === 'Manager' && !pending.steps.some((step) =>
+            const configuredType = (step) => step?.approverType || definitions.find((definition) => definition?.stepNumber === step?.stepNumber)?.approverType;
+            const pendingSteps = sortApprovalSteps(pending?.steps);
+            const current = pendingSteps.find((step) => step.stepNumber === stepNumber);
+            if (configuredType(current) === 'Manager' && !pendingSteps.some((step) =>
                 step.stepNumber > stepNumber && step.status === 'Pending' && configuredType(step) === 'HR'
             )) {
                 // Repair older manager-only instances while preserving their approval history.
-                const hrStepNumber = Math.max(...pending.steps.map((step) => step.stepNumber)) + 1;
+                const hrStepNumber = pendingSteps.at(-1).stepNumber + 1;
                 await ApprovalInstance.updateOne({
                     _id: approvalInstanceId, status: 'In Progress',
                     $and: [{ steps: { $elemMatch: stepFilter } }, { 'steps.stepNumber': { $ne: hrStepNumber } }],
@@ -438,7 +439,7 @@ export const processApprovalAction = async ({
             if (latest.status !== 'In Progress') {
                 throw buildAlreadyProcessedError();
             }
-            const latestStep = latest.steps.find((s) => s.stepNumber === stepNumber);
+            const latestStep = latest.steps.find((s) => s?.stepNumber === stepNumber);
             if (!latestStep) {
                 throw new Error('Step not found');
             }
@@ -455,7 +456,7 @@ export const processApprovalAction = async ({
             throw buildAlreadyProcessedError();
         }
 
-        const step = instance.steps.find((s) => s.stepNumber === stepNumber);
+        const step = instance.steps.find((s) => s?.stepNumber === stepNumber);
         await pushAuditEvent(approvalInstanceId, {
             action: action === 'Approve' ? 'step_approved' : 'step_rejected',
             actorId: performedByEmployeeId || approverId || step?.approverId,
@@ -590,7 +591,7 @@ export const adminBypassApprovalInstance = async ({
     const now = new Date();
     const bypassComment = String(comments || '').trim() || 'Approved by admin (all steps)';
 
-    for (const step of instance.steps) {
+    for (const step of sortApprovalSteps(instance.steps)) {
         if (step.status === 'Pending') {
             step.status = 'Approved';
             step.action = 'Approve';
@@ -649,7 +650,7 @@ export const hrOverrideFinalizeApproval = async ({
     }
 
     const now = new Date();
-    const pendingSteps = instance.steps.filter((s) => s.status === 'Pending');
+    const pendingSteps = instance.steps.filter((s) => s?.status === 'Pending');
     if (pendingSteps.length === 0) {
         throw buildAlreadyProcessedError();
     }
@@ -658,7 +659,7 @@ export const hrOverrideFinalizeApproval = async ({
         .select('steps.stepNumber steps.approverType')
         .lean();
     const typeByNumber = new Map(
-        (workflow?.steps || []).map((s) => [s.stepNumber, s.approverType])
+        (workflow?.steps || []).filter(Boolean).map((s) => [s.stepNumber, s.approverType])
     );
     const skippedManager = pendingSteps.some(
         (s) => typeByNumber.get(s.stepNumber) === 'Manager'
@@ -678,7 +679,7 @@ export const hrOverrideFinalizeApproval = async ({
 
     const primary = pendingSteps[0];
     const primaryIndex = instance.steps.findIndex(
-        (step) => step.stepNumber === primary.stepNumber && step.status === 'Pending'
+        (step) => step?.stepNumber === primary.stepNumber && step.status === 'Pending'
     );
     if (primaryIndex === -1) {
         throw buildAlreadyProcessedError();
@@ -729,7 +730,7 @@ export const hrOverrideFinalizeApproval = async ({
 
     pendingSteps.slice(1).forEach((step) => {
         const idx = instance.steps.findIndex(
-            (candidate) => candidate.stepNumber === step.stepNumber && candidate.status === 'Pending'
+            (candidate) => candidate?.stepNumber === step.stepNumber && candidate.status === 'Pending'
         );
         if (idx >= 0) {
             updateSet[`steps.${idx}.status`] = 'Skipped';
@@ -810,7 +811,7 @@ const processNextStep = async (approvalInstanceId) => {
         const nextStep = sortApprovalSteps(instance.steps).find((s) => s.status === 'Pending');
         if (!nextStep) return;
 
-        const workflowStep = workflow.steps.find(s => s.stepNumber === nextStep.stepNumber) || (nextStep.approverType && nextStep);
+        const workflowStep = workflow.steps.find(s => s?.stepNumber === nextStep.stepNumber) || (nextStep.approverType && nextStep);
         if (!workflowStep) return;
 
         const timeoutHours = resolveStepTimeoutHours(workflowStep);
@@ -960,7 +961,7 @@ const determineApprover = async (step, requestedBy, organizationId) => {
 const checkAllStepsApproved = (instance) => {
     const workflow = instance.workflowId; // Would need to fetch workflow
     // For now, check if all non-skipped steps are approved
-    const requiredSteps = instance.steps.filter(s => s.status !== 'Skipped');
+    const requiredSteps = sortApprovalSteps(instance.steps).filter((s) => s.status !== 'Skipped');
     return requiredSteps.every(s => s.status === 'Approved');
 };
 
@@ -1070,7 +1071,7 @@ const updateEntityStatus = async (instance) => {
                     leave.status = 'approved';
                     leave.approvedBy =
                         instance.hrOverride?.by ||
-                        instance.steps.find((s) => s.status === 'Approved')?.approverId ||
+                        instance.steps.find((s) => s?.status === 'Approved')?.approverId ||
                         instance.steps[instance.steps.length - 1]?.approverId;
                     leave.approvedAt = new Date();
                 } else if (instance.status === 'Rejected') {
@@ -1525,7 +1526,7 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
 
             const workflowSteps = approval.workflowId?.steps || [];
             const typeByNumber = new Map(
-                workflowSteps.map((s) => [s.stepNumber, s.approverType])
+                workflowSteps.filter(Boolean).map((s) => [s.stepNumber, s.approverType])
             );
             const pendingStep = getFirstPendingStep(approval);
             if (!pendingStep) continue;
@@ -1590,7 +1591,7 @@ export const cancelApprovalInstance = async ({
         instance.rejectedBy = cancelledBy;
     }
 
-    for (const step of instance.steps) {
+    for (const step of sortApprovalSteps(instance.steps)) {
         if (step.status === 'Pending') {
             step.status = 'Skipped';
         }

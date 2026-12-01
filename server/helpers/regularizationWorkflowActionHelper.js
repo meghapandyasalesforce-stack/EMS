@@ -1,6 +1,8 @@
 import { ApprovalWorkflow, ApprovalInstance } from '../models/approvalWorkflow.model.js';
 import { shouldScopeDataToManagedTeam } from './permissionService.js';
 import {
+    getFirstPendingStep,
+    sortApprovalSteps,
     processApprovalAction,
     adminBypassApprovalInstance,
     hrOverrideFinalizeApproval,
@@ -31,13 +33,7 @@ export const isHrEmployee = (req) =>
 /**
  * First pending step in workflow order.
  */
-export const getCurrentPendingStep = (approvalInstance) => {
-    if (!approvalInstance?.steps?.length) return null;
-    const sorted = [...approvalInstance.steps].sort(
-        (a, b) => (a.stepNumber || 0) - (b.stepNumber || 0)
-    );
-    return sorted.find((step) => step.status === 'Pending') || null;
-};
+export const getCurrentPendingStep = getFirstPendingStep;
 
 export const loadWorkflowStepDefinition = async (approvalInstance, currentStep) => {
     if (currentStep?.approverType) return currentStep;
@@ -47,7 +43,7 @@ export const loadWorkflowStepDefinition = async (approvalInstance, currentStep) 
     const workflow = await ApprovalWorkflow.findById(approvalInstance.workflowId)
         .select('steps.stepNumber steps.stepName steps.approverType')
         .lean();
-    return workflow?.steps?.find((s) => s.stepNumber === currentStep.stepNumber) || null;
+    return workflow?.steps?.find((s) => s?.stepNumber === currentStep.stepNumber) || null;
 };
 
 /**
@@ -112,15 +108,13 @@ export const buildWorkflowSummary = async (approvalInstanceId) => {
         : null;
 
     const stepTypeByNumber = new Map(
-        (workflow?.steps || []).map((s) => [s.stepNumber, s.approverType])
+        (workflow?.steps || []).filter(Boolean).map((s) => [s.stepNumber, s.approverType])
     );
     const stepNameByNumber = new Map(
-        (workflow?.steps || []).map((s) => [s.stepNumber, s.stepName])
+        (workflow?.steps || []).filter(Boolean).map((s) => [s.stepNumber, s.stepName])
     );
 
-    const sortedSteps = [...(instance.steps || [])].sort(
-        (a, b) => (a.stepNumber || 0) - (b.stepNumber || 0)
-    );
+    const sortedSteps = sortApprovalSteps(instance.steps);
 
     const pendingStep = sortedSteps.find((s) => s.status === 'Pending') || null;
     const pendingApproverType = pendingStep
@@ -195,15 +189,13 @@ export const attachWorkflowSummariesToRequests = async (requests) => {
             ? workflowMap.get(String(instance.workflowId))
             : null;
         const stepTypeByNumber = new Map(
-            (workflow?.steps || []).map((s) => [s.stepNumber, s.approverType])
+            (workflow?.steps || []).filter(Boolean).map((s) => [s.stepNumber, s.approverType])
         );
         const stepNameByNumber = new Map(
-            (workflow?.steps || []).map((s) => [s.stepNumber, s.stepName])
+            (workflow?.steps || []).filter(Boolean).map((s) => [s.stepNumber, s.stepName])
         );
 
-        const sortedSteps = [...(instance.steps || [])].sort(
-            (a, b) => (a.stepNumber || 0) - (b.stepNumber || 0)
-        );
+        const sortedSteps = sortApprovalSteps(instance.steps);
         const pendingStep = sortedSteps.find((s) => s.status === 'Pending') || null;
 
         return {
