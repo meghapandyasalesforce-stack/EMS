@@ -100,6 +100,7 @@ const CalendarManagement = () => {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showWfhModal, setShowWfhModal] = useState(false);
+  const [wfhError, setWfhError] = useState('');
   const [wfhSaving, setWfhSaving] = useState(false);
   const [wfhForm, setWfhForm] = useState({
     dateFrom: '',
@@ -591,11 +592,13 @@ const CalendarManagement = () => {
     setEmployeeSearch('');
     setEmployeeResults([]);
     setWfhDepartment('');
+    setWfhError('');
     setShowWfhModal(true);
     loadWfhDepartments();
   };
 
   const handleWfhDatesChange = (nextFrom, nextTo) => {
+    setWfhError('');
     const existing = applyExistingWfhToForm(nextFrom, nextTo);
     setWfhForm((prev) => ({
       ...prev,
@@ -647,17 +650,18 @@ const CalendarManagement = () => {
 
   const handleEnableWfh = async (e) => {
     e.preventDefault();
+    setWfhError('');
     if (!wfhForm.dateFrom || !wfhForm.dateTo) {
-      toast.error('Please select a date range');
+      setWfhError('Please select a date range');
       return;
     }
     if (wfhForm.dateTo < wfhForm.dateFrom) {
-      toast.error('End date cannot be before start date');
+      setWfhError('End date cannot be before start date');
       return;
     }
     const exclusionIds = [...new Set((wfhForm.excludedEmployeeIds || []).map(String).filter(Boolean))];
     if (wfhForm.employeeAccess === 'only_these' && !exclusionIds.length) {
-      toast.error('Select at least one employee or department for this WFH schedule');
+      setWfhError('Select at least one employee or department for this WFH schedule');
       return;
     }
     try {
@@ -679,7 +683,7 @@ const CalendarManagement = () => {
       setShowWfhModal(false);
       fetchCalendar();
     } catch (error) {
-      toast.error(getValidationMessage(error, 'Failed to save WFH'));
+      setWfhError(getValidationMessage(error, 'Failed to save WFH'));
     } finally {
       setWfhSaving(false);
     }
@@ -691,6 +695,7 @@ const CalendarManagement = () => {
       return;
     }
     try {
+      setWfhError('');
       setWfhSaving(true);
       // Prefer explicit date keys so contiguous enabled days in view are cleared even if
       // From/To were edited oddly; fall back to the form range.
@@ -711,7 +716,7 @@ const CalendarManagement = () => {
       setShowWfhModal(false);
       fetchCalendar();
     } catch (error) {
-      toast.error(getValidationMessage(error, 'Failed to disable WFH'));
+      setWfhError(getValidationMessage(error, 'Failed to disable WFH'));
     } finally {
       setWfhSaving(false);
     }
@@ -1245,6 +1250,7 @@ const CalendarManagement = () => {
           hasExisting={rangeHasExistingWfh || originalWfhDates.length > 0}
           existingRangeLabel={existingWfhInRange.label}
           onClose={() => setShowWfhModal(false)}
+          errorMessage={wfhError}
           saving={wfhSaving}
         />
       )}
@@ -1276,6 +1282,7 @@ const WfhAvailabilityModal = ({
   hasExisting,
   existingRangeLabel,
   onClose,
+  errorMessage,
   saving,
 }) => {
   const selectedIds = new Set((formData.excludedEmployeeIds || []).map(String));
@@ -1480,6 +1487,11 @@ const WfhAvailabilityModal = ({
               </div>
             </div>
 
+            {errorMessage && (
+              <p role="alert" className="mx-4 my-2 shrink-0 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                {errorMessage}
+              </p>
+            )}
             <div className="wfh-modal__footer">
               {onDisable ? (
                 <button

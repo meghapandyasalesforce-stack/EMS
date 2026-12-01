@@ -9,7 +9,6 @@ import {
 } from "@testing-library/react";
 import CalendarManagement from "./CalendarManagement";
 import axios from "../../utils/axios";
-import { toast } from "react-toastify";
 vi.mock("../../utils/axios", () => ({
   default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }));
@@ -82,10 +81,16 @@ describe("HR WFH calendar coverage", () => {
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Schedule WFH", exact: true }),
     );
-    expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining("Select at least one"),
-    );
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Select at least one");
     expect(axios.post).not.toHaveBeenCalled();
+  });
+  it("shows scheduling conflicts inside the open WFH dialog", async () => {
+    const message = "WFH requests conflict on this date. Resolve or cancel those requests first.";
+    axios.post.mockRejectedValueOnce({ response: { status: 409, data: { message } } });
+    render(<CalendarManagement />);
+    const dialog = await open();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Schedule WFH", exact: true }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(message);
   });
   it("uses the existing department roster picker for targeted assignments", async () => {
     render(<CalendarManagement />);
