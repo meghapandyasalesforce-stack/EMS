@@ -27,7 +27,7 @@ import {
     FaCheckCircle,
     FaArrowRight,
 } from 'react-icons/fa';
-import { FiCalendar, FiClock, FiFileText, FiFolder, FiHeadphones } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiFileText, FiFolder } from 'react-icons/fi';
 import Todo from './Todo';
 import AttendanceBox from '../Attendance/AttendanceBox';
 import NotificationFeed from './NotificationFeed';
@@ -1214,13 +1214,6 @@ function DashboardEmployee() {
                                     className="text-left font-medium text-[#0E9370] hover:text-[#00694F]"
                                 >
                                     <FaRegFileAlt aria-hidden="true" /> Company policies
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => navigate('/helpdesk')}
-                                    className="text-left font-medium text-[#0E9370] hover:text-[#00694F]"
-                                >
-                                    <FiHeadphones aria-hidden="true" /> Support desk
                                 </button>
                             </div>
                         </div>
