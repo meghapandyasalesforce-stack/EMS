@@ -659,6 +659,7 @@
 /* Board / table layout */
 .ann-ui__board {
   padding: 1rem 1.1rem 1.15rem;
+  container: announcement-board / inline-size;
 }
 
 .ann-ui__board-toolbar {
@@ -709,15 +710,21 @@
 
 .ann-ui__mobile-list {
   display: none;
-  flex-direction: column;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 0.65rem;
 }
 
 .ann-ui__mobile-card {
+  min-width: 0;
   border: 1px solid var(--ann-line);
   border-radius: 0.75rem;
   background: #fff;
   padding: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.ann-ui__mobile-card .ann-ui__date {
+  white-space: normal;
 }
 
 .ann-ui__mobile-actions {
@@ -736,15 +743,18 @@
   background: #fff;
 }
 
-@media (max-width: 767px) {
+/* Switch layouts before the table's minimum width plus its border stops fitting. */
+@container announcement-board (width < calc(56rem + 2px)) {
   .ann-ui__mobile-list {
-    display: flex;
+    display: grid;
   }
 
   .ann-ui__table-wrap--desktop {
     display: none;
   }
+}
 
+@media (max-width: 767px) {
   .ann-ui__board-toolbar {
     flex-direction: column;
     align-items: stretch;
@@ -792,6 +802,7 @@
   border-bottom: 1px solid #f1f5f9;
   font-size: 0.8125rem;
   color: #334155;
+  overflow-wrap: anywhere;
 }
 
 .ann-ui__table tbody tr:last-child td {
@@ -995,7 +1006,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   color: #334155;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .ann-ui__menu-wrap {

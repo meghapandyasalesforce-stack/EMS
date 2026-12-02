@@ -278,7 +278,7 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
 
       {showEmpty ? emptyState : null}
 
-      {/* Mobile cards */}
+      {/* Cards for panels too narrow to show the full table */}
       {!showEmpty && !(loading && items.length === 0) ? (
       <div className="ann-ui__mobile-list">
           {items.map((row) => {
@@ -343,12 +343,12 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
                       <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8" onClick={() => onEditDraft?.(row)}>
                         <FiEdit2 /> Edit
                       </button>
-                      <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8" onClick={() => handlePublish(row)}>
+                      <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8" disabled={busyId === row._id} onClick={() => handlePublish(row)}>
                         <FiSend /> Send
                       </button>
                     </>
                   )}
-                  <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8 text-red-600" onClick={() => handleDelete(row)}>
+                  <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8 text-red-600" aria-label="Delete announcement" disabled={busyId === row._id} onClick={() => handleDelete(row)}>
                     <FiTrash2 />
                   </button>
                 </div>
