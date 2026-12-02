@@ -359,7 +359,7 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
       ) : null}
 
       {items.length > 0 && (
-        <p className="ann-ui__table-scroll-hint">Swipe or scroll sideways to see more announcement details.</p>
+        <p className="ann-ui__table-scroll-hint">Swipe or scroll sideways to see all columns.</p>
       )}
       {!showEmpty && !(loading && items.length === 0) ? (
       <div
@@ -376,7 +376,7 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
               <th>Sent / scheduled</th>
               <th>Read / reach</th>
               <th>Author</th>
-              <th className="ann-ui__status-column">Status</th>
+              <th>Status</th>
               <th className="ann-ui__th-actions">Actions</th>
             </tr>
           </thead>
@@ -447,7 +447,7 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
                         <span className="ann-ui__author-name">{author}</span>
                       </div>
                     </td>
-                    <td className="ann-ui__status-column">
+                    <td>
                       <span className={`ann-ui__badge ${badge.cls}`}>{badge.label}</span>
                     </td>
                     <td className="ann-ui__td-actions">

@@ -757,11 +757,9 @@
 }
 
 .ann-ui__table {
-  --ann-actions-width: 4.5rem;
   width: 100%;
   min-width: 56rem;
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
   background: #fff;
 }
 
@@ -831,31 +829,9 @@
   background: #f8fafc;
 }
 
-/* Pin the final columns even when content makes the table wider than its minimum. */
-.ann-ui__table :is(.ann-ui__status-column, .ann-ui__th-actions, .ann-ui__td-actions) {
-  position: sticky;
-  z-index: 1;
-  background: #fff;
-}
-
-.ann-ui__table thead :is(.ann-ui__status-column, .ann-ui__th-actions),
-.ann-ui__table tbody tr:hover :is(.ann-ui__status-column, .ann-ui__td-actions) {
-  background: #f8fafc;
-}
-
-.ann-ui__table .ann-ui__status-column {
-  right: var(--ann-actions-width);
-  box-shadow: -1px 0 0 #e2e8f0;
-  white-space: nowrap;
-}
-
-.ann-ui__table :is(.ann-ui__th-actions, .ann-ui__td-actions) {
-  right: 0;
-  box-sizing: border-box;
-  width: var(--ann-actions-width);
-  min-width: var(--ann-actions-width);
-  max-width: var(--ann-actions-width);
-  padding-inline: 0.65rem;
+.ann-ui__th-actions,
+.ann-ui__td-actions {
+  width: 3rem;
   text-align: right;
 }
 
