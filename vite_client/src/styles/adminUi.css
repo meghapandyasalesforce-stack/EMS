@@ -649,35 +649,35 @@
   border-right-color: var(--ui-outline) !important;
   color: #374151 !important;
 }
+/*
+ * Desktop top bar must sit ABOVE page content but BELOW overlays/drawers/modals
+ * (ui-drawer 90–91, ui-modal 92–93, hr-ov-* 80–82). Keep z-index at 40 — not
+ * 10040 — so side panels are not clipped. Page canvas must not use isolation.
+ * Height must clear avatar (2.25rem) + notification badge offset.
+ */
 .ui-shell-topbar {
   display: none;
+  position: fixed;
+  top: 0;
+  left: var(--ui-sidebar-width);
+  right: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  height: var(--ui-topbar-height);
+  min-height: var(--ui-topbar-height);
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-space-3);
+  padding: 0.5rem var(--ui-space-5);
+  overflow: visible;
+  background: var(--ui-neutral-elevated);
+  border-bottom: 1px solid var(--ui-outline);
+  box-shadow: var(--ui-shadow-sm);
+  font-family: var(--ui-font);
 }
 @media (min-width: 1024px) {
-  /*
-   * Desktop top bar must sit ABOVE page content but BELOW overlays/drawers/modals
-   * (ui-drawer 90–91, ui-modal 92–93, hr-ov-* 80–82). Keep z-index at 40 — not
-   * 10040 — so side panels are not clipped. Page canvas must not use isolation.
-   * Height must clear avatar (2.25rem) + notification badge offset.
-   */
   .ui-shell-topbar {
     display: flex;
-    position: fixed;
-    top: 0;
-    left: var(--ui-sidebar-width);
-    right: 0;
-    z-index: 40;
-    box-sizing: border-box;
-    height: var(--ui-topbar-height);
-    min-height: var(--ui-topbar-height);
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--ui-space-3);
-    padding: 0.5rem var(--ui-space-5);
-    overflow: visible;
-    background: var(--ui-neutral-elevated);
-    border-bottom: 1px solid var(--ui-outline);
-    box-shadow: var(--ui-shadow-sm);
-    font-family: var(--ui-font);
   }
   .app-main-column {
     padding-top: var(--ui-topbar-height);

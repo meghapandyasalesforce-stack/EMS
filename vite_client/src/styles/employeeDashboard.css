@@ -199,10 +199,6 @@
   #root .role-dashboard--employee .role-dashboard__layout { grid-template-columns: minmax(0,1fr); }
   #root .role-dashboard--employee .employee-dash__kpi { flex-direction: row; }
 }
-@container employee-home (min-width: 640px) and (max-width: 960px) {
-  #root .role-dashboard--employee .role-dashboard__layout > aside { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; }
-  #root .role-dashboard--employee .role-dashboard__layout > aside > * { margin: 0; }
-}
 @container employee-home (max-width: 639px) {
   #root .role-dashboard--employee .role-dashboard__kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
   #root .role-dashboard--employee .employee-dash__health { grid-template-columns: minmax(0,1fr); }
