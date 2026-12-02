@@ -26,55 +26,53 @@ export default function OrgChartLevelsView({ employees, positionLevelsFromApi = 
 
   return (
     <div className="levels-view space-y-3">
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+      <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-800">
+          <FiLayers aria-hidden="true" />
+        </span>
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold text-slate-900">Position levels</h2>
-          <p className="truncate text-xs text-slate-500">
-            Levels describe roles · managers define reporting connections
-          </p>
+          <h2 className="text-base font-semibold text-slate-900">Position levels</h2>
+          <p className="text-sm text-slate-600">Employee counts by position level</p>
         </div>
-        <FiLayers className="hidden h-7 w-7 shrink-0 text-emerald-300 sm:block" aria-hidden="true" />
       </div>
 
-      <div className="level-grid grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3" aria-label="Position level counts">
         {displayLevels.map((level) => {
           const count = counts.get(level) || 0;
           const isStandard = STANDARD_LEVELS.includes(level);
           return (
-            <div
+            <li
               key={level}
-              className="level-card rounded-lg border border-slate-200 bg-white px-3 py-2.5 shadow-sm"
+              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3"
             >
-              <strong className="block text-sm font-semibold text-slate-900">{level}</strong>
-              <small className="mt-0.5 block text-xs text-slate-500">
+              <div className="min-w-0">
+                <strong className="block break-words text-sm font-semibold text-slate-900">{level}</strong>
+                {!isStandard && <small className="text-xs text-slate-600">Custom</small>}
+              </div>
+              <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium tabular-nums ${count ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>
                 {count} {count === 1 ? 'person' : 'people'}
-                {!isStandard ? ' · custom' : ''}
-              </small>
-            </div>
+              </span>
+            </li>
           );
         })}
         {apiExtras.map((level) => (
-          <div
+          <li
             key={`api-${level}`}
-            className="level-card rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2.5"
+            className="flex items-center justify-between gap-2 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3"
           >
-            <strong className="block text-sm font-semibold text-slate-700">{level}</strong>
-            <small className="mt-0.5 block text-xs text-slate-500">0 people · catalog</small>
-          </div>
+            <div className="min-w-0">
+              <strong className="block break-words text-sm font-semibold text-slate-700">{level}</strong>
+              <small className="text-xs text-slate-600">Catalog</small>
+            </div>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600">0 people</span>
+          </li>
         ))}
-      </div>
+      </ul>
 
       <div className="flex gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950 sm:text-sm">
         <FiInfo className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <div>
-          <strong className="font-semibold">Levels are flexible; reporting lines are explicit.</strong>
-          <p className="mt-0.5">
-            A Senior can report to a Lead or a Manager. Department managers report to the
-            organization Admin root. CTO and CFO can both report under Admin (or CEO-level
-            leadership) via managerId position levels do not create the tree by themselves.
-            Custom designations such as Trainee or Senior Manager are preserved from your existing
-            records and org structure catalog.
-          </p>
+          <p>Position levels describe roles. Assigned managers determine who reports to whom in the chart.</p>
         </div>
       </div>
     </div>
