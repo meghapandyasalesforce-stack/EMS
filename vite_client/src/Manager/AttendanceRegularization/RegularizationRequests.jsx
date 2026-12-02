@@ -681,7 +681,7 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                 }}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
               >
-                <option value="all">All statuses</option>
+                <option value="all">Any status</option>
                 <option value="pending">Pending</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
