@@ -79,10 +79,14 @@
 .employee-dash__health-cell--purple .employee-dash__metric-icon { background: #eeedff; color: #625bff; }
 .employee-dash__health-cell--blue .employee-dash__metric-icon { background: #e4f6ff; color: #009be5; }
 .employee-dash__health-cell--orange .employee-dash__metric-icon { background: #fff3e2; color: #ff8a00; }
+.employee-dash__activity,
 .employee-dash__quick-access {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: var(--rd-gap);
+}
+.employee-dash__activity {
+  align-items: start;
 }
 .role-dashboard--employee .employee-dash__quick-actions {
   padding: 1rem;
