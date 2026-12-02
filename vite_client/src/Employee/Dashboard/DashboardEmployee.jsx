@@ -958,6 +958,44 @@ function DashboardEmployee() {
                                 <NotificationFeed />
                             </div>
                         </section>
+                        <div className="employee-dash__quick-access">
+                            <div className="role-dashboard__card rounded-2xl border bg-white p-3 shadow-sm sm:p-5" style={{ borderColor: WS.border }}>
+                                <h3 className="text-sm font-semibold text-slate-900">Quick Links</h3>
+                                <div className="employee-dash__links mt-3 grid text-sm">
+                                    <button type="button" onClick={() => navigate('/employee-payroll')} className="employee-dash__link">
+                                        <FaRegFileAlt aria-hidden="true" /> My Payroll
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/employee/documents-id')}
+                                        className="employee-dash__link"
+                                    >
+                                        <FaFolderOpen className="text-[#0E9370]" /> Documents &amp; ID
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => navigate('/employee/policies')}
+                                        className="text-left font-medium text-[#0E9370] hover:text-[#00694F]"
+                                    >
+                                        <FaRegFileAlt aria-hidden="true" /> Company policies
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Quick actions */}
+                            <div className="employee-dash__quick-actions">
+                                <h2 className="mb-3 text-sm font-semibold text-slate-800">Quick actions</h2>
+                                <div className="grid">
+                                    {quickAction('Apply leave', <FaCalendarAlt className="h-6 w-6" />, () =>
+                                        navigate('/employee/leave-attendance')
+                                    )}
+                                    {quickAction('Regularization', <FaClock className="h-6 w-6" />, () =>
+                                        navigate('/my-attendance-regularization')
+                                    )}
+                                    {quickAction('Daily report', <FaChartBar className="h-6 w-6" />, () => navigate('/daily-report'))}
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     {/* Right rail — celebrations first so they stay above the fold */}
@@ -1194,43 +1232,6 @@ function DashboardEmployee() {
                                     )}
                                 </div>
                             </section>
-
-                        <div className="role-dashboard__card rounded-2xl border bg-white p-3 shadow-sm sm:p-5" style={{ borderColor: WS.border }}>
-                            <h3 className="text-sm font-semibold text-slate-900">Quick Links</h3>
-                            <div className="employee-dash__links mt-3 grid grid-cols-2 gap-2 text-sm">
-                                <button type="button" onClick={() => navigate('/employee-payroll')} className="employee-dash__link">
-                                    <FaRegFileAlt aria-hidden="true" /> My Payroll
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => navigate('/employee/documents-id')}
-                                    className="employee-dash__link"
-                                >
-                                    <FaFolderOpen className="text-[#0E9370]" /> Documents &amp; ID
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => navigate('/employee/policies')}
-                                    className="text-left font-medium text-[#0E9370] hover:text-[#00694F]"
-                                >
-                                    <FaRegFileAlt aria-hidden="true" /> Company policies
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Quick actions */}
-                        <div className="employee-dash__quick-actions">
-                            <h2 className="mb-3 text-sm font-semibold text-slate-800">Quick actions</h2>
-                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                {quickAction('Apply leave', <FaCalendarAlt className="h-6 w-6" />, () =>
-                                    navigate('/employee/leave-attendance')
-                                )}
-                                {quickAction('Regularization', <FaClock className="h-6 w-6" />, () =>
-                                    navigate('/my-attendance-regularization')
-                                )}
-                                {quickAction('Daily report', <FaChartBar className="h-6 w-6" />, () => navigate('/daily-report'))}
-                            </div>
-                        </div>
 
                         {/* Personal shortcuts */}
                         <div className="employee-dash__shortcuts role-dashboard__card rounded-2xl border bg-white p-3 shadow-sm sm:p-5" style={{ borderColor: WS.border }}>
