@@ -222,20 +222,29 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
   return (
     <section className="ann-ui__card ann-ui__board !mb-0">
       <div className="ann-ui__board-toolbar">
-        <div className="ann-ui__search">
-          <FiSearch className="ann-ui__search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search announcements…"
-            aria-label="Search announcements"
-          />
+        <div className="ann-ui__board-search-row">
+          <div className="ann-ui__search">
+            <FiSearch className="ann-ui__search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search announcements…"
+              aria-label="Search announcements"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={load}
+            disabled={loading}
+            className="ann-ui__btn ann-ui__btn--ghost ann-ui__board-refresh"
+            aria-label="Refresh announcements"
+            title="Refresh announcements"
+          >
+            <FiRefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+          </button>
         </div>
-        <select className="ann-ui__select" defaultValue="all" aria-label="Audience filter" disabled>
-          <option value="all">All audiences</option>
-        </select>
-        <div className="ann-ui__tabs ann-ui__tabs--status">
+        <div className="ann-ui__tabs ann-ui__tabs--status" role="group" aria-label="Announcement status">
           {[
             { id: 'all', label: 'All', count: counts.total },
             { id: 'sent', label: 'Sent', count: counts.sent },
@@ -254,10 +263,6 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
             </button>
           ))}
         </div>
-        <button type="button" onClick={load} disabled={loading} className="ann-ui__btn ann-ui__btn--ghost">
-          <FiRefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </button>
       </div>
 
       {error ? (
