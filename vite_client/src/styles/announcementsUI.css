@@ -835,6 +835,40 @@
   text-align: right;
 }
 
+@media (min-width: 768px) {
+  @container announcement-board (width < calc(56rem + 2px)) {
+    .ann-ui__table {
+      --ann-actions-width: 4.5rem;
+    }
+
+    .ann-ui__table :is(.ann-ui__status-column, .ann-ui__th-actions, .ann-ui__td-actions) {
+      position: sticky;
+      z-index: 1;
+      background: #fff;
+    }
+
+    .ann-ui__table thead :is(.ann-ui__status-column, .ann-ui__th-actions),
+    .ann-ui__table tbody tr:hover :is(.ann-ui__status-column, .ann-ui__td-actions) {
+      background: #f8fafc;
+    }
+
+    .ann-ui__table .ann-ui__status-column {
+      right: var(--ann-actions-width);
+      box-shadow: -1px 0 0 #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .ann-ui__table :is(.ann-ui__th-actions, .ann-ui__td-actions) {
+      right: 0;
+      box-sizing: border-box;
+      width: var(--ann-actions-width);
+      min-width: var(--ann-actions-width);
+      max-width: var(--ann-actions-width);
+      padding-inline: 0.65rem;
+    }
+  }
+}
+
 .ann-ui__table-empty {
   padding: 2.75rem 1rem !important;
   text-align: center;
