@@ -1,6 +1,8 @@
 import React from 'react';
 
-const ReportDataTable = ({ title, subtitle, columns, rows, footer, actions, compactCards = false }) => (
+const ReportDataTable = ({
+    title, subtitle, columns, rows, footer, actions, compactCards: showCompactCards = false,
+}) => (
     <div className="@container/report min-w-0 w-full rounded-xl border border-slate-100 bg-white shadow-sm overflow-hidden">
         {(title || actions) && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-3 py-4 sm:px-5">
@@ -11,7 +13,7 @@ const ReportDataTable = ({ title, subtitle, columns, rows, footer, actions, comp
                 {actions}
             </div>
         )}
-        <div className={`w-full max-w-full overflow-x-auto overscroll-x-contain -mx-1 px-1 sm:mx-0 sm:px-0 ${compactCards ? 'hidden @min-[760px]/report:block' : ''}`}>
+        <div className={`w-full max-w-full overflow-x-auto overscroll-x-contain -mx-1 px-1 sm:mx-0 sm:px-0 ${showCompactCards ? 'hidden @min-[760px]/report:block' : ''}`}>
             <table className="w-full min-w-[640px] text-left text-sm">
                 <thead>
                     <tr className="border-b border-slate-100 bg-slate-50/80">
@@ -46,7 +48,7 @@ const ReportDataTable = ({ title, subtitle, columns, rows, footer, actions, comp
                 </tbody>
             </table>
         </div>
-        {compactCards && (
+        {showCompactCards && (
             <div className="@min-[760px]/report:hidden">
                 {rows.length ? (
                     <ul className="divide-y divide-slate-100">
