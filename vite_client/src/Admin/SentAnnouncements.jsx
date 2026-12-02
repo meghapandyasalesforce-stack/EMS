@@ -278,7 +278,7 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
 
       {showEmpty ? emptyState : null}
 
-      {/* Cards for panels too narrow to show the full table */}
+      {/* Mobile cards */}
       {!showEmpty && !(loading && items.length === 0) ? (
       <div className="ann-ui__mobile-list">
           {items.map((row) => {
@@ -343,12 +343,12 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
                       <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8" onClick={() => onEditDraft?.(row)}>
                         <FiEdit2 /> Edit
                       </button>
-                      <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8" disabled={busyId === row._id} onClick={() => handlePublish(row)}>
+                      <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8" onClick={() => handlePublish(row)}>
                         <FiSend /> Send
                       </button>
                     </>
                   )}
-                  <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8 text-red-600" aria-label="Delete announcement" disabled={busyId === row._id} onClick={() => handleDelete(row)}>
+                  <button type="button" className="ann-ui__btn ann-ui__btn--ghost !h-8 text-red-600" onClick={() => handleDelete(row)}>
                     <FiTrash2 />
                   </button>
                 </div>
@@ -358,8 +358,16 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
       </div>
       ) : null}
 
+      {items.length > 0 && (
+        <p className="ann-ui__table-scroll-hint">Swipe or scroll sideways to see all columns.</p>
+      )}
       {!showEmpty && !(loading && items.length === 0) ? (
-      <div className="ann-ui__table-wrap ann-ui__table-wrap--desktop">
+      <div
+        className="ann-ui__table-wrap ann-ui__table-wrap--desktop"
+        role="region"
+        aria-label="Announcements table"
+        tabIndex={0}
+      >
         <table className="ann-ui__table">
           <thead>
             <tr>
