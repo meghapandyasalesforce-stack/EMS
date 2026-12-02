@@ -525,9 +525,8 @@ export function EmployeeQuickViewModal({ open, employee, onClose, onEditFull }) 
 
     const name = [employee?.name, employee?.lastName].filter(Boolean).join(' ') || employee?.email || 'Employee';
     const status = employee?.status || 'Active';
-    const role = employee?.jobTitle || employee?.position || '—';
-    const dept = employee?.department || '—';
-    const empId = employee?.employeeId || employee?.empId || employee?._id?.toString?.()?.slice(-6) || '—';
+    const role = [employee.jobTitle || employee.position, employee.department].filter(Boolean).join(' · ');
+    const empId = employee?.employeeId || employee?.empId || employee?._id?.toString?.()?.slice(-6);
     const location = employee?.workLocation || employee?.location || employee?.campus || '—';
     const manager =
         employee?.reportingManager?.name ||
@@ -540,11 +539,8 @@ export function EmployeeQuickViewModal({ open, employee, onClose, onEditFull }) 
 
     return (
         <ModalShell
-            wide
-            eyebrow="Talent dossier"
             title="Employee Quick View"
             onClose={onClose}
-            footerSpread
             footer={
                 <>
                     <button type="button" className="hr-ov-btn hr-ov-btn--ghost" onClick={onClose}>
@@ -556,58 +552,50 @@ export function EmployeeQuickViewModal({ open, employee, onClose, onEditFull }) 
                 </>
             }
         >
-            <div className="mb-4 flex items-center gap-3 rounded-xl bg-[#0E2B3D] p-4 text-white">
-                <span className="hr-ov-avatar">{initials(name)}</span>
+            <div className="flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800" aria-hidden="true">
+                    {initials(name)}
+                </span>
                 <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <p className="truncate text-base font-bold">{name}</p>
-                        <span className="hr-ov-tag hr-ov-tag--ok">{status}</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="min-w-0 break-words text-lg font-semibold leading-tight text-slate-900">{name}</h3>
+                        <span className={`hr-ov-tag capitalize ${String(status).toLowerCase() === 'active' ? 'hr-ov-tag--ok' : 'bg-slate-200 text-slate-700'}`}>{status}</span>
                     </div>
-                    <p className="mt-0.5 text-sm text-white/75">
-                        {role} • {dept}
-                    </p>
-                    <p className="mt-0.5 font-mono text-xs text-white/55">
-                        {empId} • {location}
-                    </p>
+                    {role && <p className="mt-1 break-words text-sm text-slate-700">{role}</p>}
+                    {empId && <p className="mt-1 break-words text-xs text-slate-600">{empId}</p>}
                 </div>
             </div>
 
-            <div className="hr-ov-metric-grid">
-                <div className="hr-ov-metric">
-                    <p className="hr-ov-metric__label">Email</p>
-                    <p className="hr-ov-metric__value truncate">{employee?.email || '—'}</p>
-                </div>
-                <div className="hr-ov-metric">
-                    <p className="hr-ov-metric__label">Phone</p>
-                    <p className="hr-ov-metric__value">{employee?.phone || employee?.mobile || '—'}</p>
-                </div>
-                <div className="hr-ov-metric">
-                    <p className="hr-ov-metric__label">Joined</p>
-                    <p className="hr-ov-metric__value">{joining}</p>
-                </div>
-                <div className="hr-ov-metric">
-                    <p className="hr-ov-metric__label">Leave balance</p>
-                    <p className="hr-ov-metric__value" style={{ color: '#0E9370' }}>
-                        {employee?.leaveBalance ?? employee?.availableLeaves ?? '—'}
-                    </p>
-                </div>
-            </div>
+            <section className="mt-5">
+                <h3 className="mb-2 text-sm font-semibold text-slate-900">Contact and employment</h3>
+                <dl className="grid gap-x-5 gap-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 min-[480px]:grid-cols-2">
+                    {[
+                        ['Email', employee.email || '—'],
+                        ['Phone', employee.phone || employee.mobile || '—'],
+                        ['Joined', joining],
+                        ['Leave balance', employee.leaveBalance ?? employee.availableLeaves ?? '—'],
+                    ].map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                            <dt className="text-xs font-medium text-slate-600">{label}</dt>
+                            <dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </section>
 
-            <p className="mb-2 mt-4 text-[0.6875rem] font-semibold uppercase tracking-wider text-[#666666]">
-                Reporting &amp; allocation
-            </p>
-            <div className="rounded-xl bg-[#F0F3FF] p-3">
-                <div className="hr-ov-grid-2 text-sm">
-                    <div>
-                        <p className="text-xs text-[#666666]">Direct reporting lead</p>
-                        <p className="font-semibold text-[#111C2D]">{manager}</p>
+            <section className="mt-5">
+                <h3 className="mb-2 text-sm font-semibold text-slate-900">Reporting &amp; allocation</h3>
+                <dl className="grid gap-x-5 gap-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 min-[480px]:grid-cols-2">
+                    <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-600">Direct reporting lead</dt>
+                        <dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{manager}</dd>
                     </div>
-                    <div>
-                        <p className="text-xs text-[#666666]">Work location</p>
-                        <p className="font-semibold text-[#111C2D]">{location}</p>
+                    <div className="min-w-0">
+                        <dt className="text-xs font-medium text-slate-600">Work location</dt>
+                        <dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{location}</dd>
                     </div>
-                </div>
-            </div>
+                </dl>
+            </section>
         </ModalShell>
     );
 }
