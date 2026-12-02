@@ -1189,40 +1189,38 @@ function DashboardEmployee() {
                         </div>
                     </aside>
                 </div>
-                <div className="employee-dash__activity">
-                    {/* Personal tasks */}
-                    <div className="employee-dash__tasks">
-                        <section
-                            className="role-dashboard__card role-dashboard__card--flush rounded-2xl border bg-white shadow-sm"
-                            style={{ borderColor: WS.border }}
-                        >
-                            <div className="border-b border-slate-100 px-3 py-3 sm:px-5 sm:py-4">
-                                <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-                                    <FaTasks className="text-[#0E9370]" />
-                                    My tasks
-                                </h3>
-                            </div>
-                            <div className="p-3 sm:p-5">
-                                <Todo variant="workspace" />
-                            </div>
-                        </section>
-                    </div>
-
-                    {/* Announcements */}
+                {/* Personal tasks */}
+                <div className="employee-dash__tasks">
                     <section
                         className="role-dashboard__card role-dashboard__card--flush rounded-2xl border bg-white shadow-sm"
                         style={{ borderColor: WS.border }}
                     >
-                        <div
-                            className="flex items-center gap-2 border-b border-slate-100 px-3 py-3 sm:px-5 sm:py-4"
-                            style={{ background: `linear-gradient(90deg, ${WS.forest} 0%, #0a5c45 100%)` }}
-                        >
-                            <FaBell className="text-white" />
-                            <h3 className="text-base font-semibold text-white">Announcements</h3>
+                        <div className="border-b border-slate-100 px-3 py-3 sm:px-5 sm:py-4">
+                            <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+                                <FaTasks className="text-[#0E9370]" />
+                                My tasks
+                            </h3>
                         </div>
-                        <NotificationFeed />
+                        <div className="p-3 sm:p-5">
+                            <Todo variant="workspace" />
+                        </div>
                     </section>
                 </div>
+
+                {/* Announcements */}
+                <section
+                    className="role-dashboard__card role-dashboard__card--flush rounded-2xl border bg-white shadow-sm"
+                    style={{ borderColor: WS.border }}
+                >
+                    <div
+                        className="flex items-center gap-2 border-b border-slate-100 px-3 py-3 sm:px-5 sm:py-4"
+                        style={{ background: `linear-gradient(90deg, ${WS.forest} 0%, #0a5c45 100%)` }}
+                    >
+                        <FaBell className="text-white" />
+                        <h3 className="text-base font-semibold text-white">Announcements</h3>
+                    </div>
+                    <NotificationFeed />
+                </section>
                 <div className="employee-dash__quick-access">
                     <div className="role-dashboard__card rounded-2xl border bg-white p-3 shadow-sm sm:p-5" style={{ borderColor: WS.border }}>
                         <h3 className="text-sm font-semibold text-slate-900">Quick Links</h3>

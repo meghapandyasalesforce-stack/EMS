@@ -134,7 +134,7 @@ const Todo = ({ variant = 'default' }) => {
 
   return (
     <div className="w-full">
-      <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:gap-0">
+      <div className={`flex flex-col gap-2 sm:flex-row sm:gap-0 ${workspace ? 'mb-3' : 'mb-6'}`}>
         <input
           type="text"
           value={inputValue}
@@ -159,7 +159,9 @@ const Todo = ({ variant = 'default' }) => {
       
       {/* Todo List */}
       <ul className="space-y-3">
-        {todos.length === 0 ? (
+        {todos.length === 0 && workspace ? (
+          <li className="text-sm text-slate-600">No tasks yet</li>
+        ) : todos.length === 0 ? (
           <li className="text-center text-gray-500 py-8 border-2 border-dashed border-gray-200 rounded-xl bg-[#F8F9FB]">
             <div className="text-lg font-medium mb-2">All caught up!</div>
             <div className="text-sm">Add a task when you need a reminder.</div>
