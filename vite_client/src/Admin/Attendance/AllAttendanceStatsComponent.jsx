@@ -760,14 +760,6 @@ const AllAttendanceStatsComponent = () => {
     stackTotal: m.present + m.late + m.absent + m.wfh + m.leave,
   }));
 
-  if (team.loading && !team.records?.length) {
-    return (
-      <div className="min-h-[40vh] flex items-center justify-center text-slate-500">
-        Loading attendance history…
-      </div>
-    );
-  }
-
   const errMsg = team.error?.message || team.error?.data?.message;
 
   if (showEmployeeDetails && !employeeDetails) {
@@ -1121,7 +1113,9 @@ const AllAttendanceStatsComponent = () => {
             </table>
           </div>
 
-          {!team.records?.length && !team.loading ? (
+          {team.loading && !team.records?.length ? (
+            <p role="status" className="px-4 py-8 text-center text-sm text-slate-500">Loading attendance history…</p>
+          ) : !team.records?.length ? (
             <div className="attendance-history-empty attendance-history-records-empty"><span><FiSearch /></span><strong>No matching attendance records</strong><p>Adjust the filters above to find your team’s attendance.</p></div>
           ) : null}
 

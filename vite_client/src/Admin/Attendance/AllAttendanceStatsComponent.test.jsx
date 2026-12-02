@@ -1,6 +1,7 @@
 ﻿import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 const mocks = vi.hoisted(() => ({ state: {}, dispatch: vi.fn(), navigate: vi.fn(), history: vi.fn((payload) => ({ type: 'history', payload })), details: vi.fn((payload) => ({ type: 'details', payload })), get: vi.fn(), write: vi.fn(), sheet: vi.fn(), toastError: vi.fn() }));
 vi.mock('react-redux', () => ({ useSelector: (fn) => fn(mocks.state), useDispatch: () => mocks.dispatch }));
@@ -21,6 +22,32 @@ async function openHistory() { const view = render(<Attendance />); fireEvent.cl
 beforeEach(() => { vi.clearAllMocks(); mocks.state = { timezone: { timezone: 'UTC' }, attendance: { teamAttendanceHistory: { loading: false, records: [record], total: 50, page: 1, limit: 25, kpis: {}, dailyTrend: [], memberBreakdown: [] } } }; mocks.get.mockImplementation(async (url) => url.endsWith('all-employee-list') ? { data: { employees: [employee] } } : { data: { records: [record], total: 1 } }); mocks.sheet.mockReturnValue({}); });
 
 describe('Attendance history UI behavior', () => {
+  it('keeps the search focused across repeated Backspace edits and empty-result requests', async () => {
+    const view = await openHistory();
+    const user = userEvent.setup();
+    const search = screen.getByRole('searchbox', { name: 'Search attendance history' });
+    const team = mocks.state.attendance.teamAttendanceHistory;
+    await user.type(search, 'surajw');
+
+    for (const value of ['suraj', 'sura', 'sur']) {
+      await user.keyboard('{Backspace}');
+      expect(search).toHaveValue(value);
+      await waitFor(() => expect(mocks.history).toHaveBeenLastCalledWith(
+        expect.objectContaining({ search: value }),
+      ));
+      team.records = [];
+      team.loading = true;
+      view.rerender(<Attendance />);
+      expect(screen.getByRole('status')).toHaveTextContent('Loading attendance history');
+      expect(search).toHaveFocus();
+
+      team.loading = false;
+      view.rerender(<Attendance />);
+      expect(screen.getByText('No matching attendance records')).toBeInTheDocument();
+      expect(search).toHaveFocus();
+    }
+  });
+
   it('sends search, department and every status option to the existing history request', async () => {
     await openHistory();
     fireEvent.change(screen.getByLabelText('Search attendance history'), { target: { value: 'Test' } });
