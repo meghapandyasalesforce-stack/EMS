@@ -366,7 +366,7 @@ const Header = () => {
                         </button>
 
                         <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3">
-                            <NotificationDropdown />
+                            <NotificationDropdown onDarkBackground />
 
                             <div
                                 className={

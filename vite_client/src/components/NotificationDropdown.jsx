@@ -53,7 +53,7 @@ const notificationDisplayText = (n) => {
         .trim() || 'Notification';
 };
 
-const NotificationDropdown = () => {
+const NotificationDropdown = ({ onDarkBackground = false }) => {
     const dispatch = useDispatch();
     const [isOpen, setIsOpen] = useState(false);
     const closeDropdown = useCallback(() => setIsOpen(false), []);
@@ -353,7 +353,9 @@ const NotificationDropdown = () => {
                         dispatch(fetchUnreadCount());
                     }
                 }}
-                className="relative p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors"
+                className={`relative rounded-lg p-2 transition-colors ${onDarkBackground
+                    ? 'text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white'
+                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'}`}
                 aria-label="Notifications"
                 aria-expanded={isOpen}
                 data-hrms-popup-trigger
