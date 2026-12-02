@@ -1251,10 +1251,10 @@ canvas {
   }
 
   /*
-   * Legacy tables without .cm-table-wrap — do not target .cm-table (onboarding HR tables).
-   * Those scroll inside .cm-table-wrap; forcing display:block on the table breaks columns.
+   * Legacy tables without their own scroll wrapper. Wrapped tables keep native table
+   * layout so column sizing and pinned cells work inside their scroll containers.
    */
-  .main-scroll-area table:not(.cm-table):not(.leave-requests-table):not(.hr-docs-table):not(.learning-enrollments-table):not(.wf-table) {
+  .main-scroll-area table:not(.cm-table):not(.leave-requests-table):not(.hr-docs-table):not(.learning-enrollments-table):not(.wf-table):not(.ann-ui__table) {
     display: block;
     width: 100%;
     max-width: 100%;
