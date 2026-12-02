@@ -225,6 +225,7 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
         <div className="ann-ui__search">
           <FiSearch className="ann-ui__search-icon" aria-hidden="true" />
           <input
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search announcements…"
@@ -244,6 +245,7 @@ const SentAnnouncements = ({ refreshKey = 0, onCountsChange, onEditDraft, onNew 
             <button
               key={tab.id}
               type="button"
+              aria-pressed={statusTab === tab.id}
               className={`ann-ui__tab${statusTab === tab.id ? ' is-active' : ''}`}
               onClick={() => { setStatusTab(tab.id); setPage(1); }}
             >

@@ -738,10 +738,34 @@
     align-items: stretch;
   }
 
+  .ann-ui__board-toolbar .ann-ui__search {
+    flex: none;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .ann-ui__board-toolbar > .ann-ui__btn {
+    align-self: flex-end;
+  }
+
   .ann-ui__tabs--status {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    margin-left: 0;
+  }
+
+  .ann-ui__tabs--status .ann-ui__tab {
+    justify-content: center;
+    flex-wrap: wrap;
+    min-height: 2.75rem;
+    padding-inline: 0.3rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .ann-ui__tabs--status {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
