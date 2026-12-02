@@ -21,6 +21,11 @@ import { PERMISSIONS } from '../../utils/permissions';
 import EmployeeMemberAvatar from './EmployeeMemberAvatar';
 import '../../styles/directoryUI.css';
 
+const PRESENT_STATUSES = new Set(['present', 'onbreak', 'half-day', 'loggedout']);
+const isPresentToday = (attendance) => PRESENT_STATUSES.has(String(attendance?.status || '').toLowerCase());
+const isInactiveEmployee = (employee) =>
+  employee?.active === false || ['inactive', 'suspended', 'terminated'].includes(String(employee?.status || '').toLowerCase());
+
 function downloadRosterCsv(rows, filename) {
   const headers = ['Employee ID', 'Name', 'Job Title', 'Department', 'Email', 'Status'];
   const escape = (value) => {
@@ -59,6 +64,7 @@ const EmployeesPage = () => {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [activeFilter, setActiveFilter] = useState('all');
+  const [liveStatus, setLiveStatus] = useState('loading');
   const [todayStatusMap, setTodayStatusMap] = useState({});
   const [onLeaveTodayMap, setOnLeaveTodayMap] = useState({});
   const [exportOpen, setExportOpen] = useState(false);
@@ -93,6 +99,7 @@ const EmployeesPage = () => {
   useEffect(() => {
     let stale = false;
     const fetchLiveTeamSignals = async () => {
+      setLiveStatus(previous => previous === 'ready' ? previous : 'loading');
       try {
         const [attendanceRes, leavesRes] = await Promise.all([
           axios.get('/v1/both/attendance/today-status', { withCredentials: true }),
@@ -129,10 +136,12 @@ const EmployeesPage = () => {
           }
         });
         setOnLeaveTodayMap(nextOnLeaveMap);
+        setLiveStatus('ready');
       } catch (_) {
         if (!stale) {
           setTodayStatusMap({});
           setOnLeaveTodayMap({});
+          setLiveStatus('error');
         }
       }
     };
@@ -165,10 +174,6 @@ const EmployeesPage = () => {
     return list.filter((emp) => {
       const empId = String(emp?._id || '');
       const attendance = todayStatusMap[empId];
-      const statusText = String(attendance?.status || emp?.status || '').toLowerCase();
-      const employmentStatus = String(emp?.status || '').toLowerCase();
-      const isTerminated = employmentStatus === 'terminated';
-      const isInactive = emp?.active === false || employmentStatus === 'inactive' || employmentStatus === 'suspended';
       const departmentText = String(emp?.department || '').toLowerCase();
       const titleText = String(emp?.jobTitle || '').toLowerCase();
       const roleText = `${departmentText} ${titleText}`.toLowerCase();
@@ -176,8 +181,8 @@ const EmployeesPage = () => {
       const onLeaveToday = !!onLeaveTodayMap[empId];
       const probationStatus = String(emp?.probation?.status || '').trim();
 
-      if (isInactive || isTerminated) return false;
-      if (activeFilter === 'present') return !onLeaveToday && statusText !== 'absent' && statusText !== 'inactive';
+      if (isInactiveEmployee(emp)) return false;
+      if (activeFilter === 'present') return !onLeaveToday && isPresentToday(attendance);
       if (activeFilter === 'leave') return onLeaveToday;
       if (activeFilter === 'remote') return workLocationText.includes('remote') || roleText.includes('remote') || roleText.includes('wfh');
       if (activeFilter === 'probation') return probationStatus === 'Active' || probationStatus === 'Extended';
@@ -190,14 +195,14 @@ const EmployeesPage = () => {
     let onLeave = 0;
     let present = 0;
     list.forEach((emp) => {
+      if (isInactiveEmployee(emp)) return;
       const empId = String(emp?._id || '');
       if (onLeaveTodayMap[empId]) {
         onLeave += 1;
         return;
       }
       const attendance = todayStatusMap[empId];
-      const statusText = String(attendance?.status || emp?.status || '').toLowerCase();
-      if (statusText !== 'absent' && statusText !== 'inactive') present += 1;
+      if (isPresentToday(attendance)) present += 1;
     });
     return { onLeave, present };
   }, [employees, todayStatusMap, onLeaveTodayMap]);
@@ -252,41 +257,32 @@ const EmployeesPage = () => {
   const rowMeta = (row) => {
     const empId = String(row?._id || '');
     const attendance = todayStatusMap[empId];
-    const statusText = String(attendance?.status || row?.status || 'active').toLowerCase();
-    const employmentStatus = String(row?.status || '').toLowerCase();
-    const onLeave = !!onLeaveTodayMap[empId];
-    const isTerminated = employmentStatus === 'terminated';
-    const isInactive = row?.active === false || employmentStatus === 'inactive' || employmentStatus === 'suspended';
-    const statusPill = isTerminated
-      ? 'TERMINATED'
-      : isInactive
-        ? 'INACTIVE'
-        : onLeave
-          ? 'ON LEAVE'
-          : statusText === 'absent'
-            ? 'ABSENT'
-            : 'ACTIVE';
-    const statusClass = isTerminated
-      ? 'text-slate-700 bg-slate-200'
-      : isInactive
-        ? 'text-rose-700 bg-rose-100'
-        : onLeave
-          ? 'text-amber-700 bg-amber-100'
-          : statusText === 'absent'
-            ? 'text-slate-700 bg-slate-100'
-            : 'text-emerald-700 bg-emerald-100';
-    const todayValue = isTerminated
-      ? 'Terminated'
-      : isInactive
-        ? 'Inactive'
-        : onLeave
-          ? 'Out of Office'
-          : attendance?.clockIn
-            ? new Date(attendance.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : statusText === 'absent'
-              ? '--:--'
-              : 'Present';
-    return { statusPill, statusClass, todayValue };
+    const neutralClass = 'text-slate-700 bg-slate-100';
+    if (String(row?.status || '').toLowerCase() === 'terminated') {
+      return { statusPill: 'TERMINATED', statusClass: 'text-slate-700 bg-slate-200', todayValue: 'Terminated' };
+    }
+    if (isInactiveEmployee(row)) {
+      return { statusPill: 'INACTIVE', statusClass: 'text-rose-700 bg-rose-100', todayValue: 'Inactive' };
+    }
+    if (liveStatus === 'loading') {
+      return { statusPill: 'LOADING', statusClass: neutralClass, todayValue: '—' };
+    }
+    if (onLeaveTodayMap[empId]) {
+      return { statusPill: 'ON LEAVE', statusClass: 'text-amber-700 bg-amber-100', todayValue: 'Out of Office' };
+    }
+    if (String(attendance?.status || '').toLowerCase() === 'absent') {
+      return { statusPill: 'ABSENT', statusClass: neutralClass, todayValue: '--:--' };
+    }
+    if (!isPresentToday(attendance)) {
+      return { statusPill: 'UNAVAILABLE', statusClass: neutralClass, todayValue: '—' };
+    }
+    return {
+      statusPill: 'ACTIVE',
+      statusClass: 'text-emerald-700 bg-emerald-100',
+      todayValue: attendance.clockIn
+        ? new Date(attendance.clockIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Present',
+    };
   };
 
   const exportMenu = (
@@ -337,10 +333,10 @@ const EmployeesPage = () => {
                 Total Headcount: <strong>{teamCount.toLocaleString()}</strong>
               </div>
               <div className="emp-directory__stat">
-                Active Today: <strong className="is-primary">{liveCounts.present.toLocaleString()}</strong>
+                Active Today: <strong className="is-primary">{liveStatus === 'ready' ? liveCounts.present.toLocaleString() : '—'}</strong>
               </div>
               <div className="emp-directory__stat">
-                On Leave: <strong className="is-secondary">{liveCounts.onLeave.toLocaleString()}</strong>
+                On Leave: <strong className="is-secondary">{liveStatus === 'ready' ? liveCounts.onLeave.toLocaleString() : '—'}</strong>
               </div>
             </div>
             <div className="emp-directory__actions">
@@ -367,6 +363,12 @@ const EmployeesPage = () => {
 
         {status === 'loading' && !isInitialLoading && (
           <div className="text-xs text-[var(--dir-outline)] mb-3">Updating results...</div>
+        )}
+
+        {liveStatus !== 'ready' && (
+          <p role="status" className="text-sm text-slate-600">
+            {liveStatus === 'loading' ? 'Loading today’s attendance…' : 'Today’s attendance is unavailable.'}
+          </p>
         )}
 
         <div className="emp-directory__roster">
@@ -399,6 +401,7 @@ const EmployeesPage = () => {
                     type="button"
                     onClick={() => setActiveFilter(pill.id)}
                     aria-pressed={activeFilter === pill.id}
+                    disabled={liveStatus !== 'ready' && (pill.id === 'present' || pill.id === 'leave')}
                     className={`emp-directory__pill${activeFilter === pill.id ? ' is-active' : ''}`}
                   >
                     {pill.label}
