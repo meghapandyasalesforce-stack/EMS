@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import axios from '../../utils/axios';
-import { FiPlus, FiChevronRight } from 'react-icons/fi';
+import { FiPlus, FiChevronRight, FiUser } from 'react-icons/fi';
 import ErrorBoundary from '../../components/ErrorBoundary';
 import {
   ModalShell, LeaveDrawer, ApprovalsDrawer, EmployeeQuickViewModal,
@@ -124,14 +124,38 @@ export default function AdminDashboardOverlays({ overlay, onClose, onChanged, em
   );
   const Workflow = { attendance: Attendance, payroll: Payroll, addEmployee: AddEmployee, helpdesk: Helpdesk, calendar: Calendar }[kind];
   return (
-    <ModalShell wide title={TITLES[kind] || 'Dashboard details'} eyebrow="Admin workspace" onClose={requestClose}>
+    <ModalShell wide={kind !== 'employees'} title={TITLES[kind] || 'Dashboard details'} eyebrow={kind === 'employees' ? undefined : 'Admin workspace'} onClose={requestClose}>
       {loading ? <p role="status" className="hr-ov-empty">Loading details…</p> : error ? <div role="alert"><p>{error}</p><button className="hr-ov-btn hr-ov-btn--primary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div> : Workflow ? (
         <ErrorBoundary><Suspense fallback={<p role="status" className="hr-ov-empty">Loading…</p>}><div className="admin-dashboard-workflow"><Workflow /></div></Suspense></ErrorBoundary>
       ) : kind === 'employees' ? (
-        <div className="space-y-2">
-          {employees.length === 0 ? <p className="hr-ov-empty">No employees found.</p> : employees.map(employee => <button type="button" className="admin-dash__list-row" key={employee._id || employee.id} onClick={() => onEmployee(employee)}><span><strong>{employee.name} {employee.lastName}</strong><small>{employee.position || employee.jobTitle} · {employee.department}</small></span><span>View →</span></button>)}
-          <p className="text-sm text-slate-500">Showing the employees loaded by the existing dashboard roster.</p>
-        </div>
+        employees.length === 0 ? <p className="hr-ov-empty">No employees found.</p> : (
+          <ul aria-label="Employees" className="divide-y divide-slate-200 rounded-xl border border-slate-200">
+            {employees.map(employee => {
+              const name = [employee.name, employee.lastName].filter(Boolean).join(' ') || 'Employee';
+              const details = [employee.position || employee.jobTitle, employee.department].filter(Boolean).join(' · ');
+              return (
+                <li key={employee._id || employee.id} className="first:[&>button]:rounded-t-xl last:[&>button]:rounded-b-xl">
+                  <button
+                    type="button"
+                    onClick={() => onEmployee(employee)}
+                    className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-3 py-3 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-700 sm:gap-3 sm:px-4"
+                  >
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-600" aria-hidden="true">
+                      <FiUser />
+                    </span>
+                    <span className="min-w-0">
+                      <strong className="block break-words text-sm font-semibold text-slate-900">{name}</strong>
+                      {details && <span className="mt-0.5 block break-words text-xs text-slate-600">{details}</span>}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-800">
+                      View <FiChevronRight aria-hidden="true" />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )
       ) : kind === 'leave' ? <div className="space-y-2">{(overlay.leave ? [overlay.leave] : leaves.filter(leave => String(leave.status).toLowerCase() === 'pending')).map(leave => <div className="admin-dash__list-row" key={leave._id}><span>{leave.employeeName || leave.employee?.name || 'Employee'}</span><span>{leave.leaveType} · {leave.totalDays || leave.numberOfDays || 1} day(s)</span></div>)}<p className="text-sm text-slate-500">Approval actions require leave approval permission.</p></div> : null}
     </ModalShell>
   );
