@@ -944,7 +944,7 @@ function DashboardEmployee() {
 
                         {/* Announcements */}
                         <section
-                            className="employee-dash__announcements role-dashboard__card role-dashboard__card--flush rounded-2xl border bg-white shadow-sm"
+                            className="role-dashboard__card role-dashboard__card--flush rounded-2xl border bg-white shadow-sm"
                             style={{ borderColor: WS.border }}
                         >
                             <div
@@ -954,9 +954,7 @@ function DashboardEmployee() {
                                 <FaBell className="text-white" />
                                 <h3 className="text-base font-semibold text-white">Announcements</h3>
                             </div>
-                            <div className="min-h-[140px] p-3 sm:min-h-[160px] sm:p-4">
-                                <NotificationFeed />
-                            </div>
+                            <NotificationFeed />
                         </section>
                         <div className="employee-dash__quick-access">
                             <div className="role-dashboard__card rounded-2xl border bg-white p-3 shadow-sm sm:p-5" style={{ borderColor: WS.border }}>

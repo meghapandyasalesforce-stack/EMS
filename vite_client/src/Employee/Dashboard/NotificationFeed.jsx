@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   addNotification,
@@ -17,19 +17,15 @@ const getId = (n) => String(n?._id || n?.id || '');
 const isImportant = (n) =>
   n?.priority === 'high' || n?.metadata?.important === true || n?.metadata?.priority === 'high';
 
-const displayText = (n) => {
-  const titled = String(n?.metadata?.title || '').replace(/\s+/g, ' ').trim();
-  if (titled) return titled;
-  return String(n?.message || '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-};
+const plainText = (value) => String(value || '')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/\s+/g, ' ')
+  .trim();
 
 const NotificationFeed = () => {
   const dispatch = useDispatch();
   const allNotifications = useSelector((state) => state.notifications.notifications || []);
-  const [visibleNotifications, setVisibleNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [recentIds, setRecentIds] = useState(new Set());
   const [markingIds, setMarkingIds] = useState(new Set());
 
@@ -55,7 +51,9 @@ const NotificationFeed = () => {
         const forCard = list.filter(isAnnouncementCard);
         if (forCard.length) dispatch(addNotification(forCard));
       } catch {
-        // non-fatal: SSE may still deliver broadcasts
+        // SSE may still deliver broadcasts.
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -126,71 +124,66 @@ const NotificationFeed = () => {
     }
   };
 
-  // Only unread announcements / broadcasts stay on the dashboard card
-  useEffect(() => {
-    const freshVisible = allNotifications
-      .filter((n) => isAnnouncementCard(n) && isUnread(n))
-      .sort((a, b) => {
-        const imp = Number(isImportant(b)) - Number(isImportant(a));
-        if (imp !== 0) return imp;
-        return new Date(b.createdAt) - new Date(a.createdAt);
-      });
-    setVisibleNotifications(freshVisible);
-  }, [allNotifications]);
+  const visibleNotifications = useMemo(() => allNotifications
+    .filter((note) => isAnnouncementCard(note) && isUnread(note))
+    .sort((a, b) => {
+      const priority = Number(isImportant(b)) - Number(isImportant(a));
+      return priority || new Date(b.createdAt) - new Date(a.createdAt);
+    }), [allNotifications]);
+
+  if (!visibleNotifications.length) {
+    return (
+      <p className="px-4 py-3 text-sm text-slate-600" role="status">
+        {loading ? 'Loading announcements…' : 'No unread announcements'}
+      </p>
+    );
+  }
 
   return (
-    <div className="p-6">
-      {visibleNotifications.length === 0 ? (
-        <div className="text-center py-8">
-          <div className="text-gray-400 mb-2">
-            <svg className="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-5 5v-5zM4.5 19.5a3 3 0 01-3-3V6a3 3 0 013-3h9a3 3 0 013 3v10.5a3 3 0 01-3 3h-9z" />
-            </svg>
-          </div>
-          <p className="text-gray-600 font-medium">No announcements yet</p>
-          <p className="text-sm text-gray-500">Check back later for updates</p>
-        </div>
-      ) : (
-        <ul className="space-y-3 max-h-80 overflow-y-auto">
-          {visibleNotifications.map((note) => {
-            const id = getId(note);
-            const isMarking = markingIds.has(id);
-            return (
-              <li
-                key={id}
-                className={`border rounded-lg p-4 flex justify-between items-start transition-all duration-300 hover:shadow-md ${
-                  recentIds.has(id)
-                    ? 'bg-gradient-to-r from-red-50 to-pink-50 border-red-300 shadow-lg'
-                    : isImportant(note)
-                      ? 'bg-red-50/60 border-red-200 hover:border-red-300'
-                      : 'bg-white border-gray-200 hover:border-theme-secondary'
-                }`}
-              >
-                <div className="flex-1 min-w-0">
-                  {isImportant(note) ? (
-                    <span className="mb-1.5 inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-red-700">
-                      Important
-                    </span>
-                  ) : null}
-                  <p className="text-gray-800 font-medium mb-2">{displayText(note) || note.message}</p>
-                  <span className="text-sm text-gray-500">
-                    {note.createdAt ? new Date(note.createdAt).toLocaleString() : ''}
+    <ul
+      aria-label="Unread announcements"
+      tabIndex={0}
+      className="max-h-80 divide-y divide-slate-100 overflow-y-auto overscroll-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-600"
+    >
+      {visibleNotifications.map((note) => {
+        const id = getId(note);
+        const isMarking = markingIds.has(id);
+        const important = isImportant(note);
+        const message = plainText(note.message);
+        const title = plainText(note.metadata?.title) || message || 'Announcement';
+        const tone = important ? 'bg-amber-50' : recentIds.has(id) ? 'bg-emerald-50' : '';
+        return (
+          <li key={id} className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 px-4 py-3 ${tone}`}>
+            <div className="min-w-0 flex-[1_1_13rem]">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <p className="min-w-0 break-words text-sm font-semibold text-slate-900">{title}</p>
+                {important && (
+                  <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+                    Important
                   </span>
-                </div>
-                <button
-                  type="button"
-                  disabled={isMarking}
-                  onClick={() => handleRead(id)}
-                  className="ml-4 bg-gradient-to-r from-green-500 to-[var(--color-primary)] text-white px-3 py-2 rounded-lg hover:from-green-600 hover:to-green-700 transition-all duration-200 text-sm font-medium shadow-sm hover:shadow-md disabled:opacity-60"
-                >
-                  {isMarking ? 'Marking…' : 'Mark as Read'}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
+                )}
+              </div>
+              {message && message !== title && (
+                <p className="mt-1 break-words text-sm text-slate-700">{message}</p>
+              )}
+              {note.createdAt && (
+                <time className="mt-1 block text-xs text-slate-600" dateTime={note.createdAt}>
+                  {new Date(note.createdAt).toLocaleString()}
+                </time>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={isMarking}
+              onClick={() => handleRead(id)}
+              className="shrink-0 rounded-md border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-60"
+            >
+              {isMarking ? 'Marking…' : 'Mark as read'}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 };
 

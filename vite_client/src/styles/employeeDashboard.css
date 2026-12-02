@@ -188,9 +188,6 @@
 #root .role-dashboard--employee .employee-dash__project-link > svg { flex: 0 0 12px; }
 #root .role-dashboard--employee .employee-dash__links button,
 #root .role-dashboard--employee .employee-dash__shortcuts button { line-height: 1.45; }
-#root .role-dashboard--employee .employee-dash__announcements > div:last-child { min-height: 0; padding: 12px; }
-#root .role-dashboard--employee .employee-dash__announcements > div:last-child > div { padding: 8px; }
-#root .role-dashboard--employee .employee-dash__announcements .text-center.py-8 { padding-block: 24px; }
 #root .role-dashboard--employee .employee-dash__attendance > div:first-child > .relative > .flex:not(.absolute) { flex-wrap: wrap; }
 #root .role-dashboard--employee .employee-dash__attendance [aria-label='Work location'] { max-width: 100%; }
 @container employee-home (max-width: 1100px) {
