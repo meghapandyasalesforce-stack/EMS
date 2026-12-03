@@ -19,6 +19,24 @@ import {
     applyTaxRegimeChangeRejection
 } from './taxRegimeChangeWorkflowService.js';
 
+export const MANAGER_APPROVAL_MESSAGE = 'Your request has been approved by your manager and is now pending HR verification.';
+export const HR_APPROVAL_MESSAGE = 'Your request has been finally approved by HR.';
+
+export async function notifyEmployeeApprovalStage({ organizationId, entityType, entityId, employeeId, final = false }) {
+    try {
+        await sendNotification({
+            userId: employeeId,
+            organizationId,
+            title: final ? 'Approved by HR' : 'Pending HR Verification',
+            message: final ? HR_APPROVAL_MESSAGE : MANAGER_APPROVAL_MESSAGE,
+            type: final ? 'approval_approved' : entityType === 'Leave' ? 'leave_manager_approved' : 'approval_request',
+            metadata: { entityType, entityId, status: final ? 'approved' : 'pending' },
+        });
+    } catch (error) {
+        logger.warn('Failed to notify employee of approval stage', { entityType, entityId, error: error.message });
+    }
+}
+
 const normalizeText = (value = '') => String(value).trim().toLowerCase();
 
 const formatEmployeeName = (employee) =>
@@ -105,11 +123,10 @@ const notifyHrOverrideStakeholders = async ({
     const title = action === 'Approve' ? 'Approved by HR' : 'Rejected by HR';
 
     const adminIds = await findOrgAdminEmployeeIds(instance.organizationId);
-    const recipientIds = uniqueEmployeeIds([
-        instance.requestedBy,
-        managerApproverId,
-        ...adminIds,
-    ]);
+    const requesterAlreadyNotified = action === 'Approve' &&
+        ['Leave', 'AttendanceRegularization'].includes(instance.entityType);
+    const recipientIds = uniqueEmployeeIds([instance.requestedBy, managerApproverId, ...adminIds])
+        .filter((id) => !requesterAlreadyNotified || String(id) !== String(instance.requestedBy));
 
     const metadata = {
         approvalInstanceId: instance._id,
@@ -390,6 +407,7 @@ export const processApprovalAction = async ({
             stepFilter.approverId = approverId;
         }
 
+        let approvalStepType;
         if (action === 'Approve') {
             const pending = await ApprovalInstance.findOne({
                 _id: approvalInstanceId, status: 'In Progress',
@@ -400,7 +418,8 @@ export const processApprovalAction = async ({
             const configuredType = (step) => step?.approverType || definitions.find((definition) => definition?.stepNumber === step?.stepNumber)?.approverType;
             const pendingSteps = sortApprovalSteps(pending?.steps);
             const current = pendingSteps.find((step) => step.stepNumber === stepNumber);
-            if (configuredType(current) === 'Manager' && !pendingSteps.some((step) =>
+            approvalStepType = configuredType(current);
+            if (approvalStepType === 'Manager' && !pendingSteps.some((step) =>
                 step.stepNumber > stepNumber && step.status === 'Pending' && configuredType(step) === 'HR'
             )) {
                 // Repair older manager-only instances while preserving their approval history.
@@ -494,10 +513,11 @@ export const processApprovalAction = async ({
             await instance.save();
 
             // ✅ UPDATE ENTITY STATUS (Leave, Expense, etc.)
-            await updateEntityStatus(instance);
+            const hrVerified = approvalStepType === 'HR';
+            const entityUpdated = await updateEntityStatus(instance, { hrVerified });
 
-            if (instance.entityType !== 'Leave') {
-                await notifyRequester(instance, 'approved');
+            if (instance.entityType !== 'Leave' && (instance.entityType !== 'AttendanceRegularization' || entityUpdated)) {
+                await notifyRequester(instance, 'approved', '', hrVerified);
             }
 
             return {
@@ -511,31 +531,6 @@ export const processApprovalAction = async ({
         instance.slaEscalated = false;
         instance.slaEscalatedAt = undefined;
         await instance.save();
-
-        // Send intermediate approval notification for leave (e.g., manager approved, pending HR)
-        if (instance.entityType === 'Leave') {
-            try {
-                const Leave = (await import('../models/leave.model.js')).default;
-                const leave = await Leave.findById(instance.entityId);
-                if (leave) {
-                    const requesterEmployee = await Employee.findById(leave.employee)
-                        .select('_id name lastName managerId manager functionalRoles department position jobTitle')
-                        .lean();
-
-                    await notify({
-                        type: 'leave_manager_approved',
-                        organizationId: leave.organizationId,
-                        data: { leave, employee: requesterEmployee, requesterOnly: true }
-                    });
-                }
-            } catch (notifError) {
-                logger.warn('Failed to send intermediate leave approval notification', {
-                    error: notifError.message,
-                    approvalInstanceId,
-                    stepNumber
-                });
-            }
-        }
 
         await processNextStep(approvalInstanceId);
 
@@ -613,8 +608,8 @@ export const adminBypassApprovalInstance = async ({
     });
     await instance.save();
 
-    await updateEntityStatus(instance);
-    if (instance.entityType !== 'Leave') {
+    const entityUpdated = await updateEntityStatus(instance);
+    if (instance.entityType !== 'Leave' && (instance.entityType !== 'AttendanceRegularization' || entityUpdated)) {
         await notifyRequester(instance, 'approved');
     }
 
@@ -771,7 +766,11 @@ export const hrOverrideFinalizeApproval = async ({
         });
     }
 
-    await updateEntityStatus(updated);
+    const hrVerified = !metadata?.timeoutEscalation || metadata.overrideRole === 'HR';
+    const entityUpdated = await updateEntityStatus(updated, { hrVerified });
+    if (action === 'Approve' && updated.entityType === 'AttendanceRegularization' && entityUpdated) {
+        await notifyRequester(updated, 'approved', '', hrVerified);
+    }
 
     const managerStep = pendingSteps.find(
         (step) => typeByNumber.get(step.stepNumber) === 'Manager' && step.approverId
@@ -1019,6 +1018,12 @@ const notifyApprover = async (instance, step, workflowStep, definitions) => {
             instance.steps.some((prior) => prior.stepNumber < step.stepNumber && prior.status === 'Approved' &&
                 (prior.approverType || definitions.find((definition) => definition?.stepNumber === prior.stepNumber)?.approverType) === 'Manager');
         if (isManagerHandoff) {
+            await notifyEmployeeApprovalStage({
+                organizationId: instance.organizationId,
+                entityType: instance.entityType,
+                entityId: instance.entityId,
+                employeeId: instance.requestedBy,
+            });
             const [requester, fallbackApprover] = await Promise.all([
                 Employee.findById(instance.requestedBy),
                 step.approverId ? Employee.findById(step.approverId) : null,
@@ -1106,7 +1111,7 @@ const notifyApprover = async (instance, step, workflowStep, definitions) => {
 /**
  * Update entity status when workflow completes
  */
-const updateEntityStatus = async (instance) => {
+const updateEntityStatus = async (instance, { hrVerified = false } = {}) => {
     try {
         if (instance.entityType === 'Leave') {
             const Leave = (await import('../models/leave.model.js')).default;
@@ -1169,6 +1174,7 @@ const updateEntityStatus = async (instance) => {
                     await notify({
                         type: 'leave_approved',
                         organizationId: leave.organizationId,
+                        ...(hrVerified ? { message: HR_APPROVAL_MESSAGE } : {}),
                         data: { leave, employee: requesterEmployee }
                     });
                 }
@@ -1201,6 +1207,7 @@ const updateEntityStatus = async (instance) => {
                         reviewerId: instance.steps[instance.steps.length - 1]?.approverId || instance.rejectedBy || null,
                         managerResponse: 'Approved through workflow'
                     });
+                    return true;
                 } else if (instance.status === 'Rejected') {
                     await applyRegularizationRejection({
                         regularizationRequest,
@@ -1246,13 +1253,13 @@ const updateEntityStatus = async (instance) => {
 /**
  * Notify requester
  */
-const notifyRequester = async (instance, status, reason = '') => {
+const notifyRequester = async (instance, status, reason = '', hrVerified = false) => {
     try {
         await sendNotification({
             userId: instance.requestedBy,
             title: `Approval ${status === 'approved' ? 'Approved' : 'Rejected'}: ${instance.entityType}`,
             message: status === 'approved'
-                ? `Your ${instance.entityType} request has been approved.`
+                ? (hrVerified ? HR_APPROVAL_MESSAGE : `Your ${instance.entityType} request has been approved.`)
                 : `Your ${instance.entityType} request has been rejected. ${reason}`,
             type: `approval_${status}`,
             priority: 'medium',

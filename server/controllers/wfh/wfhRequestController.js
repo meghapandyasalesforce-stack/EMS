@@ -1,4 +1,4 @@
-import { notifyHrVerification } from '../../services/approvalWorkflowService.js';
+import { notifyEmployeeApprovalStage, notifyHrVerification } from '../../services/approvalWorkflowService.js';
 import { checkEmployeeDayRequest } from '../../helpers/employeeDayRequestConflict.js';
 import { withWfhWriteLock } from '../../helpers/wfhWriteLock.js';
 import { isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
@@ -422,6 +422,9 @@ export const reviewWfhRequest = withWfhWriteLock(async (req, res) => {
             if (!result.modifiedCount) {
                 return res.status(409).json({ success: false, message: 'The request has changed. Refresh and try again.' });
             }
+            runInBackground('wfh-manager-approved-employee', () => notifyEmployeeApprovalStage({
+                organizationId, entityType: 'WFH', entityId: wfhRequest._id, employeeId: wfhRequest.employeeId,
+            }));
             runInBackground('wfh-hr-verification', async () => {
                 const requester = await Employee.findById(wfhRequest.employeeId).select('name lastName').lean();
                 await notifyHrVerification({ organizationId, entityType: 'WFH', entityId: wfhRequest._id, requester });
@@ -454,6 +457,12 @@ export const reviewWfhRequest = withWfhWriteLock(async (req, res) => {
         await req.assertWfhWriteLock?.();
         const result = await WfhRequest.updateOne({ _id: wfhRequest._id, organizationId, status: { $in: ['pending', 'submitted'] } }, { $set: { status: wfhRequest.status, reviewedBy: wfhRequest.reviewedBy, reviewerName: wfhRequest.reviewerName, reviewNote: wfhRequest.reviewNote, reviewedAt: wfhRequest.reviewedAt } });
         if (!result.modifiedCount) return res.status(409).json({ success: false, message: 'This request was already reviewed or cancelled. Refresh and try again.' });
+
+        if (action === 'approve' && isHrEmployee(req)) {
+            runInBackground('wfh-hr-approved-employee', () => notifyEmployeeApprovalStage({
+                organizationId, entityType: 'WFH', entityId: wfhRequest._id, employeeId: wfhRequest.employeeId, final: true,
+            }));
+        }
 
         // Notify the employee after the decision without delaying the API response.
         runInBackground('wfh-review-email', async () => {

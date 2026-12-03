@@ -8,7 +8,7 @@ import { getManagerEmployeeIds, isEmployeeLinkedToManager, buildManagerRegulariz
 import { harmonizeRegularizationRequestedTimes } from '../../helpers/attendanceRegularizationTimeHelper.js';
 import { ApprovalInstance } from '../../models/approvalWorkflow.model.js';
 import { ensureManagerHrWorkflow, attachManagerHrWorkflow } from '../../helpers/managerHrWorkflow.js';
-import { initiateApproval } from '../../services/approvalWorkflowService.js';
+import { HR_APPROVAL_MESSAGE, initiateApproval } from '../../services/approvalWorkflowService.js';
 import {
     applyRegularizationApproval,
     applyRegularizationRejection,
@@ -779,34 +779,6 @@ export const approveRegularization = async (req, res) => {
                     .populate('managerId', 'name lastName email employeeId')
                     .populate('reviewedBy', 'name lastName email employeeId');
 
-                // Send push notification for final approval (non-blocking)
-                if (updatedRequest?.status === 'approved') {
-                    const employeeIdForNotification = updatedRequest.employeeId?._id || updatedRequest.employeeId;
-                    if (employeeIdForNotification) {
-                        setImmediate(async () => {
-                            try {
-                                const employeeForNotification = await Employee.findById(employeeIdForNotification).lean();
-                                if (employeeForNotification) {
-                                    await notify({
-                                        type: 'attendance_regularization_approved',
-                                        organizationId,
-                                        data: {
-                                            regularization: updatedRequest,
-                                            employee: employeeForNotification
-                                        }
-                                    });
-                                }
-                            } catch (notificationError) {
-                                logger.error('Failed to send regularization approval push notification (workflow)', {
-                                    requestId: updatedRequest._id,
-                                    employeeId: employeeIdForNotification,
-                                    error: notificationError.message
-                                });
-                            }
-                        });
-                    }
-                }
-
                 // Send email notification for final approval (non-blocking)
                 if (updatedRequest?.status === 'approved') {
                     const employeeIdForNotification = updatedRequest.employeeId?._id || updatedRequest.employeeId;
@@ -868,6 +840,7 @@ export const approveRegularization = async (req, res) => {
                         await notify({
                             type: 'attendance_regularization_approved',
                             organizationId,
+                            ...(isHrEmployee(req) ? { message: HR_APPROVAL_MESSAGE } : {}),
                             data: {
                                 regularization: updatedRequest,
                                 employee: employeeForNotification

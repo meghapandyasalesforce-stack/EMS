@@ -1,3 +1,4 @@
+import { HR_APPROVAL_MESSAGE } from '../../services/approvalWorkflowService.js';
 import { findPendingHrRequestIds, isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
 import { attachManagerHrWorkflow } from '../../helpers/managerHrWorkflow.js';
 import Leave from "../../models/leave.model.js"
@@ -539,6 +540,7 @@ export const updateLeaveStatus = async (req, res) => {
                 await notify({
                     type: eventType,
                     organizationId,
+                    ...(resolvedStatus === 'approved' && isHrEmployee(req) ? { message: HR_APPROVAL_MESSAGE } : {}),
                     data: {
                         leave,
                         employee: employeeRecord

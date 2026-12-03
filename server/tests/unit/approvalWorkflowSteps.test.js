@@ -70,19 +70,41 @@ describe('manager to HR workflow handoff', () => {
         await expect(processApprovalAction(managerAction)).resolves.toMatchObject({ status: 'In Progress' });
         expect(request.status).toBe('pending');
         expect(getFirstPendingStep(instance).approverType).toBe('HR');
-        expect(sendNotification).toHaveBeenCalledTimes(1);
+        expect(sendNotification).toHaveBeenCalledTimes(2);
         expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
             userId: hr._id,
             message: expect.stringMatching(/manager approved.*HR verification is required/),
             metadata: expect.objectContaining({ url: '/admin/pending-approvals?request=wf-instance', entityType }),
         }));
 
+        expect(sendNotification).toHaveBeenCalledWith(expect.objectContaining({
+            userId: requester._id,
+            message: 'Your request has been approved by your manager and is now pending HR verification.',
+            metadata: expect.objectContaining({ status: 'pending', entityType }),
+        }));
+        expect(notify).not.toHaveBeenCalled();
+
         findById.mockReturnValueOnce({ select: async () => instance });
         await expect(processApprovalAction(managerAction)).rejects.toMatchObject({ statusCode: 409 });
-        expect(sendNotification).toHaveBeenCalledTimes(1);
+        expect(sendNotification).toHaveBeenCalledTimes(2);
 
         await expect(processApprovalAction({ ...managerAction, approverId: hr._id, stepNumber: 2 }))
             .resolves.toMatchObject({ status: 'Approved' });
         expect(request.status).toBe('approved');
+        if (entityType === 'Leave') {
+            expect(notify).toHaveBeenCalledTimes(1);
+            expect(notify).toHaveBeenCalledWith(expect.objectContaining({
+                type: 'leave_approved',
+                message: 'Your request has been finally approved by HR.',
+                data: expect.objectContaining({ employee: requester }),
+            }));
+        } else {
+            expect(sendNotification).toHaveBeenCalledTimes(3);
+            expect(sendNotification).toHaveBeenLastCalledWith(expect.objectContaining({
+                userId: requester._id,
+                type: 'approval_approved',
+                message: 'Your request has been finally approved by HR.',
+            }));
+        }
     });
 });

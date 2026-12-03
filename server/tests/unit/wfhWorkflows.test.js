@@ -26,9 +26,11 @@ jest.unstable_mockModule("../../models/employee.model.js", () => ({
 }));
 const runInBackground = jest.fn();
 const notifyHrVerification = jest.fn();
+const notifyEmployeeApprovalStage = jest.fn();
 jest.unstable_mockModule("../../helpers/backgroundTasks.js", () => ({ runInBackground }));
 jest.unstable_mockModule("../../services/approvalWorkflowService.js", () => ({
   notifyHrVerification,
+  notifyEmployeeApprovalStage,
   getNextWorkflowInstanceStep: jest.fn(),
   getFirstPendingStep: jest.fn(),
   isTimeoutNextStepAssignee: jest.fn(),
@@ -133,6 +135,7 @@ describe("WFH API and attendance workflows", () => {
     shouldScopeDataToManagedTeam.mockReturnValue(false);
     runInBackground.mockClear();
     notifyHrVerification.mockClear();
+    notifyEmployeeApprovalStage.mockClear();
     Object.values(R).forEach((fn) => fn.mockReset());
     Object.values(C).forEach((fn) => fn.mockReset());
     E.countDocuments.mockReset().mockResolvedValue(1);
@@ -221,6 +224,11 @@ describe("WFH API and attendance workflows", () => {
     expect(first.statusCode).toBe(200);
     expect(R.updateOne.mock.lastCall[0]).toMatchObject({ managerApprovedAt: null });
     expect(R.updateOne.mock.lastCall[1].$set).not.toHaveProperty("status");
+    const [, notifyEmployee] = runInBackground.mock.calls.find(([label]) => label === 'wfh-manager-approved-employee');
+    await notifyEmployee();
+    expect(notifyEmployeeApprovalStage).toHaveBeenCalledWith({
+      organizationId: "org", entityType: "WFH", entityId: "r1", employeeId: "A",
+    });
     const [, notify] = runInBackground.mock.lastCall;
     await notify();
     expect(notifyHrVerification).toHaveBeenCalledWith(expect.objectContaining({
@@ -231,7 +239,7 @@ describe("WFH API and attendance workflows", () => {
     const replay = res();
     await reviewWfhRequest(manager, replay);
     expect(replay.statusCode).toBe(409);
-    expect(runInBackground).toHaveBeenCalledTimes(1);
+    expect(runInBackground).toHaveBeenCalledTimes(2);
 
     shouldScopeDataToManagedTeam.mockReturnValue(false);
     const final = res();
@@ -240,6 +248,11 @@ describe("WFH API and attendance workflows", () => {
     await reviewWfhRequest(hr, final);
     expect(final.statusCode).toBe(200);
     expect(R.updateOne.mock.lastCall[1].$set.status).toBe("approved");
+    const [, notifyFinal] = runInBackground.mock.calls.find(([label]) => label === 'wfh-hr-approved-employee');
+    await notifyFinal();
+    expect(notifyEmployeeApprovalStage).toHaveBeenLastCalledWith({
+      organizationId: "org", entityType: "WFH", entityId: "r1", employeeId: "A", final: true,
+    });
   });
 
   it("opens a linked pending HR request through the existing tenant-scoped list", async () => {
