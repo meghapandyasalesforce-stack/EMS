@@ -1,4 +1,5 @@
 import { StrictMode } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
@@ -42,15 +43,19 @@ createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={queryClient}>
         <Provider store={store}>
           <PersistGate loading={<div>Loading...</div>} persistor={persistor}> 
-            <ToastContainer
-              position="top-right"
-              autoClose={4000}
-              newestOnTop
-              closeOnClick
-              pauseOnHover
-              draggable
-              limit={4}
-            />
+            {createPortal(
+              <ToastContainer
+                position="top-right"
+                style={{ '--toastify-z-index': 13000 }}
+                autoClose={4000}
+                newestOnTop
+                closeOnClick
+                pauseOnHover
+                draggable
+                limit={4}
+              />,
+              document.body
+            )}
             <App />
           </PersistGate>
         </Provider>
