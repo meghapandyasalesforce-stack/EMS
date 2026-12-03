@@ -254,7 +254,7 @@ const ProfilePhotoUpload = ({ userType = 'employee', userId, profilePhoto: profi
       formData.append('profilePhoto', file);
 
       const response = await axios.post(
-        `/v1/both/profile-photo/${photoUserType}/${photoUserId}/upload`,
+        '/v1/both/profile-photo/employee/upload',
         formData,
         {
           headers: {
