@@ -524,7 +524,7 @@ export const processApprovalAction = async ({
                     await notify({
                         type: 'leave_manager_approved',
                         organizationId: leave.organizationId,
-                        data: { leave, employee: requesterEmployee }
+                        data: { leave, employee: requesterEmployee, requesterOnly: true }
                     });
                 }
             } catch (notifError) {
@@ -851,7 +851,7 @@ const processNextStep = async (approvalInstanceId) => {
         }
 
         // Notify approver
-        await notifyApprover(instance, nextStep, workflowStep);
+        await notifyApprover(instance, nextStep, workflowStep, workflow.steps);
 
         try {
             const fresh = await ApprovalInstance.findById(approvalInstanceId);
@@ -985,8 +985,55 @@ const checkAutoApproveConditions = (conditions, metadata) => {
 /**
  * Notify approver
  */
-const notifyApprover = async (instance, step, workflowStep) => {
+const HR_VERIFICATION_REQUEST_NAMES = {
+    Leave: 'leave request',
+    AttendanceRegularization: 'attendance regularization request',
+    WFH: 'work from home request',
+};
+
+export const notifyHrVerification = async ({
+    organizationId, entityType, entityId, requester, approvalInstanceId, stepNumber, fallbackApprover,
+}) => {
+    const hrEmployees = await findActiveEmployeesByRole(organizationId, (roles) => roles.includes('hr'));
+    const recipients = hrEmployees.length ? hrEmployees : [fallbackApprover];
+    const recipientIds = new Set(recipients.map((employee) => employee?._id?.toString()).filter(Boolean));
+    const requestName = HR_VERIFICATION_REQUEST_NAMES[entityType];
+    const rowId = approvalInstanceId ? `wf-${approvalInstanceId}` : `wfh-${entityId}`;
+    const url = `/admin/pending-approvals?request=${encodeURIComponent(rowId)}`;
+
+    await Promise.all([...recipientIds].map((userId) => sendNotification({
+        userId,
+        organizationId,
+        title: 'HR Verification Required',
+        message: `The manager approved ${formatEmployeeName(requester)}'s ${requestName}. HR verification is required for final approval.`,
+        type: 'approval_request',
+        metadata: { entityType, entityId, approvalInstanceId, stepNumber, url },
+    })));
+};
+
+const notifyApprover = async (instance, step, workflowStep, definitions) => {
     try {
+        const isManagerHandoff = workflowStep.approverType === 'HR' &&
+            ['Leave', 'AttendanceRegularization'].includes(instance.entityType) &&
+            instance.steps.some((prior) => prior.stepNumber < step.stepNumber && prior.status === 'Approved' &&
+                (prior.approverType || definitions.find((definition) => definition?.stepNumber === prior.stepNumber)?.approverType) === 'Manager');
+        if (isManagerHandoff) {
+            const [requester, fallbackApprover] = await Promise.all([
+                Employee.findById(instance.requestedBy),
+                step.approverId ? Employee.findById(step.approverId) : null,
+            ]);
+            await notifyHrVerification({
+                organizationId: instance.organizationId,
+                entityType: instance.entityType,
+                entityId: instance.entityId,
+                approvalInstanceId: instance._id,
+                stepNumber: step.stepNumber,
+                requester,
+                fallbackApprover,
+            });
+            return;
+        }
+
         if (!step.approverId) return;
 
         const requester = await Employee.findById(instance.requestedBy);
@@ -1071,7 +1118,7 @@ const updateEntityStatus = async (instance) => {
                     leave.status = 'approved';
                     leave.approvedBy =
                         instance.hrOverride?.by ||
-                        instance.steps.find((s) => s?.status === 'Approved')?.approverId ||
+                        sortApprovalSteps(instance.steps).findLast((s) => s.status === 'Approved')?.approverId ||
                         instance.steps[instance.steps.length - 1]?.approverId;
                     leave.approvedAt = new Date();
                 } else if (instance.status === 'Rejected') {
@@ -1463,7 +1510,12 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
 
             mapped.push({
                 ...approval,
-                currentPendingStep: firstPending,
+                currentPendingStep: {
+                    ...firstPending,
+                    approverType: firstPending.approverType || approval.workflowId?.steps?.find(
+                        (step) => step?.stepNumber === firstPending.stepNumber
+                    )?.approverType,
+                },
                 hrOverrideAvailable: false,
                 timeoutEscalationAvailable,
                 slaEscalated: Boolean(approval.slaEscalated || firstPending.escalated),
@@ -1528,7 +1580,7 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
 
             mapped.push({
                 ...approval,
-                currentPendingStep: pendingStep,
+                currentPendingStep: { ...pendingStep, approverType: pendingType },
                 hrOverrideAvailable: true,
                 timeoutEscalationAvailable: Boolean(pendingStep.escalated),
                 pendingManager: pendingType === 'Manager',

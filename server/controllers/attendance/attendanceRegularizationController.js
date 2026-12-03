@@ -20,6 +20,7 @@ import {
     executeRegularizationWorkflowAction,
     executeAdminBypassRegularization,
     attachWorkflowSummariesToRequests,
+    findPendingHrRequestIds,
     sendRegularizationActionError,
     isAdminUser,
     isHrEmployee,
@@ -469,7 +470,7 @@ export const getMyRegularizationRequests = async (req, res) => {
 
         return sendPaginatedResponse(
             res,
-            requests,
+            await attachWorkflowSummariesToRequests(requests),
             parsedPage,
             parsedLimit,
             total,
@@ -575,17 +576,19 @@ export const getRegularizationRequestsForManager = async (req, res) => {
             }
         }
 
-        if (statusFilter) {
-            query.status = statusFilter;
-        }
-
         const { page: parsedPage, limit: parsedLimit, skip } = parsePagination(req, {
             defaultLimit: 100,
             maxLimit: 500
         });
 
         const countBase = { ...query };
-        delete countBase.status;
+        const pendingHrIds = await findPendingHrRequestIds(AttendanceRegularization, countBase);
+        if (statusFilter === 'pendingManager' || statusFilter === 'pendingHr') {
+            query.status = 'pending';
+            query._id = statusFilter === 'pendingHr' ? { $in: pendingHrIds } : { $nin: pendingHrIds };
+        } else if (statusFilter) {
+            query.status = statusFilter;
+        }
 
         const [pending, approved, rejected, cancelled] = await Promise.all([
             AttendanceRegularization.countDocuments({ ...countBase, status: 'pending' }),
@@ -619,7 +622,7 @@ export const getRegularizationRequestsForManager = async (req, res) => {
             message: 'Regularization requests retrieved successfully',
             data: requests,
             pagination: createPaginationMeta(parsedPage, parsedLimit, total),
-            statusCounts: { pending, approved, rejected, cancelled }
+            statusCounts: { pending, pendingManager: pending - pendingHrIds.length, pendingHr: pendingHrIds.length, approved, rejected, cancelled }
         });
     } catch (error) {
         logger.error('Get Regularization Requests For Manager Error', {

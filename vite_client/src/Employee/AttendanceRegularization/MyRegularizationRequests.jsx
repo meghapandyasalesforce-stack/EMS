@@ -1,3 +1,4 @@
+import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
@@ -345,7 +346,7 @@ const MyRegularizationRequests = () => {
                                         <div className="min-w-0 flex-1">
                                             <div className="flex flex-wrap items-center gap-3 mb-2">
                                                 <span className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusBadge(request.status)}`}>
-                                                    {formatStatusLabel(request.status)}
+                                                    {formatRequestApprovalStatus(request)}
                                                 </span>
                                                 <span className="text-sm text-gray-600">
                                                     {getTypeLabel(request.regularizationType)}

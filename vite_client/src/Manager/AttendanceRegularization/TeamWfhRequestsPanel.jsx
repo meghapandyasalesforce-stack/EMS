@@ -1,10 +1,11 @@
+import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import { toast } from 'react-toastify';
 import { FiCheck, FiChevronLeft, FiChevronRight, FiEye, FiHome, FiLoader, FiSearch, FiX } from 'react-icons/fi';
 import axios from '../../utils/axios';
-import { formatStatusLabel, UI_BADGE_TEXT_CLASS } from '../../utils/textFormat.js';
+import { UI_BADGE_TEXT_CLASS } from '../../utils/textFormat.js';
 import { useSignedProfilePhoto } from '../../Hooks/useSignedProfilePhoto';
 
 const PAGE_SIZE = 25;
@@ -36,17 +37,18 @@ function normalizeStatus(status) {
   return status === 'submitted' ? 'pending' : status || 'pending';
 }
 
-function WfhStatusPill({ status }) {
+function WfhStatusPill({ request }) {
+  const { status } = request;
   const map = {
-    pending: { label: formatStatusLabel('pending'), className: 'bg-red-50 text-red-700 border border-red-200' },
-    approved: { label: formatStatusLabel('approved'), className: 'bg-emerald-50 text-[#0a8f6c] border border-emerald-200' },
-    cancelled: { label: formatStatusLabel('cancelled'), className: 'bg-slate-100 text-slate-600 border border-slate-200' },
-    rejected: { label: formatStatusLabel('rejected'), className: 'bg-slate-100 text-slate-600 border border-slate-200' },
+    pending: { className: 'bg-red-50 text-red-700 border border-red-200' },
+    approved: { className: 'bg-emerald-50 text-[#0a8f6c] border border-emerald-200' },
+    cancelled: { className: 'bg-slate-100 text-slate-600 border border-slate-200' },
+    rejected: { className: 'bg-slate-100 text-slate-600 border border-slate-200' },
   };
   const m = map[normalizeStatus(status)] || map.pending;
   return (
     <span className={`rounded-full px-2.5 py-1 ${UI_BADGE_TEXT_CLASS} ${m.className}`}>
-      {m.label}
+      {formatRequestApprovalStatus(request)}
     </span>
   );
 }
@@ -95,6 +97,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
   const [endDate, setEndDate] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [statusCounts, setStatusCounts] = useState({});
   const [actionBusy, setActionBusy] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
@@ -123,6 +126,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
       });
       setRequests(response.data?.requests || []);
       setTotal(response.data?.total || 0);
+      setStatusCounts(response.data?.statusCounts || {});
       onTotalChange?.(response.data?.allTotal ?? response.data?.total ?? 0);
     } catch (error) {
       setRequests([]);
@@ -218,7 +222,8 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
               >
                 <option value="all">All statuses</option>
-                <option value="pending">Pending</option>
+                <option value="pendingManager">Pending Manager Approval ({statusCounts.pendingManager ?? 0})</option>
+                <option value="pendingHr">Pending HR Verification ({statusCounts.pendingHr ?? 0})</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
               </select>
@@ -301,12 +306,8 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                       </p>
                       <p className="mt-1 line-clamp-2 text-xs text-slate-600">{request.reason || '—'}</p>
                       <div className="mt-1.5">
-                        <WfhStatusPill status={status} />
-                        {isPending ? (
-                          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                            Pending review
-                          </p>
-                        ) : request.reviewerName ? (
+                        <WfhStatusPill request={request} />
+                        {!isPending && request.reviewerName ? (
                           <p className="mt-1 text-[11px] text-slate-500">by {request.reviewerName}</p>
                         ) : null}
                       </div>
@@ -314,7 +315,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                     </div>
                   </div>
                   <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2">
-                    {isPending ? (
+                    {isPending && request.canReview !== false ? (
                       <>
                         <button
                           type="button"
@@ -396,12 +397,8 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                       </td>
                       <td className="max-w-[260px] px-4 py-4 text-slate-700">{request.reason || '—'}</td>
                       <td className="whitespace-nowrap px-4 py-4">
-                        <WfhStatusPill status={status} />
-                        {isPending ? (
-                          <p className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                            Pending review
-                          </p>
-                        ) : request.reviewerName ? (
+                        <WfhStatusPill request={request} />
+                        {!isPending && request.reviewerName ? (
                           <p className="mt-1 text-[11px] text-slate-500">by {request.reviewerName}</p>
                         ) : null}
                       </td>
@@ -409,7 +406,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                         {managerName}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-right">
-                        {isPending ? (
+                        {isPending && request.canReview !== false ? (
                           <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
@@ -534,7 +531,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
               <section className="rounded-xl border border-slate-100 p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Status</span>
-                  <WfhStatusPill status={viewTarget.status} />
+                  <WfhStatusPill request={viewTarget} />
                 </div>
                 {viewTarget.reviewerName ? (
                   <p className="mt-3 text-sm text-slate-600">

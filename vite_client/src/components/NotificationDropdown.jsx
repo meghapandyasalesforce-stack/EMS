@@ -436,6 +436,13 @@ const NotificationDropdown = () => {
                                     tabIndex={0}
                                     onClick={() => {
                                         const meta = notification?.metadata || {};
+                                        if (notification.type === 'approval_request' &&
+                                            meta.url?.startsWith('/admin/pending-approvals?request=')) {
+                                            if (!notification.isRead) markAsRead(notification._id);
+                                            setIsOpen(false);
+                                            navigate(meta.url);
+                                            return;
+                                        }
                                         const meetingId = meta.oneOnOneId || meta.meetingId;
                                         const isOneOnOne =
                                             meta.type === 'one_on_one' || Boolean(meetingId);
@@ -483,7 +490,9 @@ const NotificationDropdown = () => {
                                             : ''
                                     } ${
                                         notification?.metadata?.type === 'one_on_one' ||
-                                        notification?.metadata?.oneOnOneId
+                                        notification?.metadata?.oneOnOneId ||
+                                        (notification?.type === 'approval_request' &&
+                                            notification?.metadata?.url?.startsWith('/admin/pending-approvals?request='))
                                             ? 'cursor-pointer'
                                             : ''
                                     }`}

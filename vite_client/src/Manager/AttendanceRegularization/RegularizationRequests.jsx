@@ -26,10 +26,9 @@ import useAuthPermissions from '../../Hooks/useAuthPermissions';
 import { useSignedProfilePhoto } from '../../Hooks/useSignedProfilePhoto';
 import {
   formatAuditTimelineEvent,
-  formatCapitalRequestStatus,
   formatHrOverrideOutcome,
   formatLeaveApprovalStageDisplay,
-  getWorkflowWaitingLabel,
+  formatRequestApprovalStatus,
 } from '../../utils/approvalStatusDisplay';
 
 const TEAL = '#0a8f6c';
@@ -105,10 +104,6 @@ function formatAttendanceDateLine(date) {
   return format(new Date(date), 'MMM d, yyyy');
 }
 
-function getRegWorkflowWaitingLabel(req) {
-  return getWorkflowWaitingLabel(req?.workflowSummary);
-}
-
 /**
  * Returns true if the current viewer can act on the pending workflow step.
  * Admin always gets full actions. HR may override while Manager step is pending.
@@ -126,16 +121,6 @@ function isMyTurn(req, { isAdmin, isHr, isExecutive, isManager }) {
   if (type === 'Manager') return isManager || isHr;
   if (type && type !== 'HR' && isHr) return true;
   return true;
-}
-
-function WorkflowStepPill({ req }) {
-  const label = getRegWorkflowWaitingLabel(req);
-  if (!label || req.status !== 'pending') return null;
-  return (
-    <span className="mt-1 block text-[10px] font-bold uppercase tracking-wide text-amber-600">
-      {label}
-    </span>
-  );
 }
 
 function StatusPill({ status, workflowSummary }) {
@@ -162,7 +147,7 @@ function StatusPill({ status, workflowSummary }) {
   return (
     <span className="inline-flex flex-col items-start gap-0.5">
       <span className="text-[11px] font-semibold tracking-wide px-2.5 py-1 rounded-full" style={m.style}>
-        {formatCapitalRequestStatus(status)}
+        {formatRequestApprovalStatus({ status, workflowSummary })}
       </span>
       {hrByline ? (
         <span className="text-[10px] font-semibold text-slate-600">{hrByline}</span>
@@ -473,18 +458,11 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
         )
       );
       const failed = results.filter((result) => result.status === 'rejected').length;
-      const approved = results.length - failed;
-      if (approved) {
-        toast.success(
-          useAdminBypass
-            ? approved === 1
-              ? 'Request approved (all workflow steps completed)'
-              : `${approved} requests approved (all steps completed)`
-            : approved === 1
-              ? 'Request approved'
-              : `${approved} requests approved`
-        );
-      }
+      const successful = results.filter((result) => result.status === 'fulfilled');
+      const waitingForHr = successful.filter((result) => result.value?.data?.data?.status === 'pending').length;
+      const approved = successful.length - waitingForHr;
+      if (waitingForHr) toast.info(`${waitingForHr} request(s) pending HR verification`);
+      if (approved) toast.success(approved === 1 ? 'Request approved' : `${approved} requests approved`);
       if (failed) {
         const reason = results.find((result) => result.status === 'rejected')?.reason;
         toast.error(reason?.response?.data?.message || (approved ? `${failed} could not be approved` : 'Approve failed'));
@@ -682,7 +660,8 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                 className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"
               >
                 <option value="all">All statuses</option>
-                <option value="pending">Pending</option>
+                <option value="pendingManager">Pending Manager Approval ({statusCounts.pendingManager ?? 0})</option>
+                <option value="pendingHr">Pending HR Verification ({statusCounts.pendingHr ?? 0})</option>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
                 <option value="cancelled">Cancelled</option>
@@ -830,7 +809,6 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                       <p className="mt-1 line-clamp-2 text-xs text-slate-600">{req.reason || '—'}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         <StatusPill status={req.status} workflowSummary={req.workflowSummary} />
-                        <WorkflowStepPill req={req} />
                       </div>
                       <p className="mt-1 text-xs text-slate-500">Manager: {managerName}</p>
                     </div>
@@ -966,7 +944,6 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                       </td>
                       <td className="whitespace-nowrap px-4 py-4">
                         <StatusPill status={req.status} workflowSummary={req.workflowSummary} />
-                        <WorkflowStepPill req={req} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 pr-5 text-right">
                         <div className="inline-flex items-center gap-2">
@@ -1103,7 +1080,6 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <StatusPill status={drawerReq.status} workflowSummary={drawerReq.workflowSummary} />
                     </div>
-                    <WorkflowStepPill req={drawerReq} />
                   </div>
                   <button
                     type="button"

@@ -489,3 +489,12 @@ export const sendRegularizationActionError = (res, error, defaultMessage) => {
         error: process.env.NODE_ENV === 'development' ? error.message : undefined,
     });
 };
+
+/** Find scoped pending requests currently waiting on HR, including older workflow definitions. */
+export async function findPendingHrRequestIds(model, scope) {
+    const linked = await model.find({ ...scope, status: 'pending', approvalInstanceId: { $ne: null } })
+        .select('_id approvalInstanceId').lean();
+    const summarized = await attachWorkflowSummariesToRequests(linked);
+    return summarized.filter((request) => request.workflowSummary.pendingStep?.approverType === 'HR')
+        .map((request) => request._id);
+}

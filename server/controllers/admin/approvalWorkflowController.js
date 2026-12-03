@@ -15,8 +15,9 @@ import { sendSuccess, sendError } from '../../helpers/responseHelper.js';
 import { getOrganizationId } from '../../helpers/organizationHelper.js';
 import asyncHandler from '../../middlewares/asyncHandler.js';
 import AttendanceRegularization from '../../models/attendanceRegularization.model.js';
+import Leave from '../../models/leave.model.js';
 import { applyRegularizationApproval } from '../../services/attendanceRegularizationWorkflowService.js';
-import { isHrEmployee } from '../../helpers/regularizationWorkflowActionHelper.js';
+import { isAdminUser, isHrEmployee } from '../../helpers/regularizationWorkflowActionHelper.js';
 import {
     HR_ROLE_SELECT,
     applicantRequiresOrgAdminApproval,
@@ -272,7 +273,28 @@ export const getMyPendingApprovals = asyncHandler(async (req, res) => {
         ? decorated
         : decorated.filter((approval) => !approval.requiresAdminApproval);
 
-    return sendSuccess(res, visibleApprovals, 'Pending approvals retrieved successfully');
+    const requestIds = (type) => visibleApprovals.filter((item) => item.entityType === type).map((item) => item.entityId);
+    const loadDetails = (model, type, fields) => {
+        const ids = requestIds(type);
+        return ids.length ? model.find({ _id: { $in: ids }, organizationId }).select(fields).lean() : [];
+    };
+    const [leaves, regularizations] = await Promise.all([
+        loadDetails(Leave, 'Leave', 'leaveType startDate endDate duration reason'),
+        loadDetails(AttendanceRegularization, 'AttendanceRegularization',
+            'attendanceDate regularizationType requestedClockIn requestedClockOut reason'),
+    ]);
+    const detailMaps = {
+        Leave: new Map(leaves.map(({ _id, ...detail }) => [String(_id), detail])),
+        AttendanceRegularization: new Map(regularizations.map(({ _id, ...detail }) => [String(_id), detail])),
+    };
+    const items = visibleApprovals.map((approval) => {
+        const details = ADMIN_ONLY_APPROVAL_TYPES.has(approval.entityType)
+            ? detailMaps[approval.entityType].get(String(approval.entityId))
+            : null;
+        return details ? { ...approval, metadata: { ...approval.metadata, ...details } } : approval;
+    });
+
+    return sendSuccess(res, items, 'Pending approvals retrieved successfully');
 });
 
 /**
@@ -341,6 +363,17 @@ export const processApproval = asyncHandler(async (req, res) => {
             metadata: { ...(metadata || {}), hrOverride: true },
         });
         return sendSuccess(res, result, 'Approval processed via HR override successfully');
+    }
+
+    if (managerHrRequest && action === 'Approve' && !isHrEmployee(req) && !isAdminUser(req)) {
+        const instance = await ApprovalInstance.findById(id).populate('workflowId', 'steps');
+        const pending = getFirstPendingStep(instance);
+        const approverType = pending?.approverType || instance?.workflowId?.steps?.find(
+            (step) => step?.stepNumber === pending?.stepNumber
+        )?.approverType;
+        if (approverType === 'HR' || timeoutEscalation) {
+            return sendError(res, 'Final approval requires HR verification.', 403);
+        }
     }
 
     // Step-timeout handoff: next-step assignee may finalize after previous step timed out

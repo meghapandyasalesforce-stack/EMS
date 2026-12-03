@@ -1,3 +1,4 @@
+import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FiX } from 'react-icons/fi';
@@ -191,7 +192,11 @@ export function ApprovalsDrawer({ open, escalatedOnly = false, approvals = [], o
                             className={`hr-ov-card ${approval?.slaEscalated ? 'hr-ov-card--escalated' : ''}`}
                         >
                             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                                <span className="hr-ov-tag hr-ov-tag--ok">In review</span>
+                                <span className="hr-ov-tag hr-ov-tag--ok">
+                                    {['Leave', 'AttendanceRegularization'].includes(approval?.entityType)
+                                        ? formatRequestApprovalStatus({ status: 'pending', workflowSummary: { hasWorkflow: true, pendingStep: approval.currentPendingStep } })
+                                        : 'In review'}
+                                </span>
                                 <span className="text-[11px] font-medium text-[#94A3B8]">
                                     {(approval?._id || approval?.taxRegimeRequestId || '').toString().slice(-8).toUpperCase()}
                                 </span>

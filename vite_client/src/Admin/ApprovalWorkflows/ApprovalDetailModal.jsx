@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FiX, FiCheckCircle, FiXCircle, FiClock, FiUser, FiAlertTriangle } from 'react-icons/fi';
-import { auditActionLabel, formatAuditTimelineEvent } from '../../utils/approvalStatusDisplay';
+import { auditActionLabel, formatAuditTimelineEvent, formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import { AtsBadge, AtsAvatar, CmButton } from '../../components/recruitment/atsUi';
 import { getLeaveTypeDisplayName } from '../../constants/leaveConstants';
 
@@ -39,6 +39,10 @@ const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true }) => 
   const [rejectReason, setRejectReason] = useState('');
 
   const pendingStep = approval.currentPendingStep;
+  const displayStatus = approval.status === 'In Progress' &&
+    ['Leave', 'AttendanceRegularization'].includes(approval.entityType)
+    ? formatRequestApprovalStatus({ status: 'pending', workflowSummary: { hasWorkflow: true, pendingStep } })
+    : approval.status;
   const requester = approval.requestedBy;
   const requesterName = [
     requester?.name,
@@ -111,7 +115,7 @@ const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true }) => 
               Approval Details
             </h2>
             <div className="ats-approval-modal__header-badges">
-              <AtsBadge status={approval.status}>{approval.status || 'In Progress'}</AtsBadge>
+              <AtsBadge status={approval.status}>{displayStatus || 'In Progress'}</AtsBadge>
               {approval.priority ? (
                 <AtsBadge tone={priorityTone(approval.priority)}>{approval.priority}</AtsBadge>
               ) : null}
@@ -145,7 +149,7 @@ const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true }) => 
             </div>
             <div className="ats-approval-modal__info-grid">
               <InfoItem label="Entity type" value={approval.entityType} />
-              <InfoItem label="Status" value={approval.status} />
+              <InfoItem label="Status" value={displayStatus} />
               <InfoItem label="Priority" value={approval.priority || 'Normal'} />
               {pendingStep?.dueDate ? (
                 <InfoItem
@@ -176,6 +180,17 @@ const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true }) => 
                     }
                   />
                 </>
+              )}
+              {approval.entityType === 'AttendanceRegularization' && (
+                <>
+                  <InfoItem label="Attendance date" value={formatLeaveMetaDate(approval.metadata?.attendanceDate)} />
+                  <InfoItem label="Request type" value={approval.metadata?.regularizationType?.replaceAll('_', ' ')} />
+                  <InfoItem label="Requested clock-in" value={approval.metadata?.requestedClockIn ? new Date(approval.metadata.requestedClockIn).toLocaleTimeString() : ''} />
+                  <InfoItem label="Requested clock-out" value={approval.metadata?.requestedClockOut ? new Date(approval.metadata.requestedClockOut).toLocaleTimeString() : ''} />
+                </>
+              )}
+              {['Leave', 'AttendanceRegularization'].includes(approval.entityType) && (
+                <InfoItem label="Reason" value={approval.metadata?.reason} />
               )}
               {approval.entityType === 'TaxRegimeChange' && (
                 <>

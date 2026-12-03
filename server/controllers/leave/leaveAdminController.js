@@ -1,4 +1,4 @@
-import { isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
+import { findPendingHrRequestIds, isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
 import { attachManagerHrWorkflow } from '../../helpers/managerHrWorkflow.js';
 import Leave from "../../models/leave.model.js"
 import Employee from "../../models/employee.model.js";
@@ -53,7 +53,6 @@ export const getAllLeaves = async (req, res) => {
         const { status, year } = req.query;
         let query = addOrganizationFilter(req, {});
 
-        if (status) query.status = status;
         if (year) query.year = parseInt(year);
 
         // If user is a manager (not admin or HR), filter by manager field
@@ -70,6 +69,21 @@ export const getAllLeaves = async (req, res) => {
                 employeeCount: managerEmployeeIds.length
             });
         }
+
+        const countScope = { ...query };
+        const pendingHrIds = await findPendingHrRequestIds(Leave, countScope);
+        if (status === 'pendingManager' || status === 'pendingHr') {
+            query.status = 'pending';
+            query._id = status === 'pendingHr' ? { $in: pendingHrIds } : { $nin: pendingHrIds };
+        } else if (status) {
+            query.status = status;
+        }
+        const [pending, approved, rejected, all] = await Promise.all([
+            Leave.countDocuments({ ...countScope, status: 'pending' }),
+            Leave.countDocuments({ ...countScope, status: 'approved' }),
+            Leave.countDocuments({ ...countScope, status: 'rejected' }),
+            Leave.countDocuments(countScope),
+        ]);
 
         // Execute optimized query with pagination
         const [leavesRaw, total] = await Promise.all([
@@ -90,6 +104,7 @@ export const getAllLeaves = async (req, res) => {
         const leaves = leavesWithWorkflow.map((leave) => ({
             ...leave,
             approvalStage: getLeaveApprovalStageLabel(leave),
+            canReview: !isManager || leave.workflowSummary.pendingStep?.approverType !== 'HR',
             requiresAdminApproval: hrApplicantIds.has(String(leave.employee?._id || '')),
         }));
 
@@ -146,6 +161,7 @@ export const getAllLeaves = async (req, res) => {
             success: true,
             leaves,
             statistics,
+            statusCounts: { pending, pendingManager: pending - pendingHrIds.length, pendingHr: pendingHrIds.length, approved, rejected, all },
             pagination: {
                 page,
                 limit,

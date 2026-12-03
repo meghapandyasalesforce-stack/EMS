@@ -25,17 +25,16 @@ export function sanitizeApprovalStatusText(raw) {
   s = s.replace(/\bSLA\s+breached\b/gi, '');
   s = s.replace(/\bTimed\s+out\b/gi, '');
 
-  s = s.replace(/^Pending\s+Manager(?:\s*\([^)]*\))?/i, 'Waiting for Manager');
-  s = s.replace(/^Pending\s+manager(?:\s*\([^)]*\))?/i, 'Waiting for Manager');
-  s = s.replace(/^Awaiting\s+HR\s+approval$/i, 'Waiting for HR');
+  s = s.replace(/^(?:Pending Manager(?: Approval)?(?: \([^)]*\))?|Waiting for Manager)$/i, 'Pending Manager Approval');
+  s = s.replace(/^(?:Awaiting HR approval|Waiting for HR|Pending HR Verification)$/i, 'Pending HR Verification');
 
   s = s.replace(/\s{2,}/g, ' ').replace(/\s*[·•]\s*$/g, '').trim();
   return s;
 }
 
 const APPROVER_TYPE_WAITING = {
-  Manager: 'Waiting for Manager',
-  HR: 'Waiting for HR',
+  Manager: 'Pending Manager Approval',
+  HR: 'Pending HR Verification',
   Executive: 'Waiting for executive',
   Finance: 'Waiting for finance',
 };
@@ -44,7 +43,6 @@ const APPROVER_TYPE_WAITING = {
 export function getWorkflowWaitingLabel(workflowSummary) {
   const pending = workflowSummary?.pendingStep;
   if (!workflowSummary?.hasWorkflow || !pending) return null;
-  if (pending.approverType === 'Manager') return 'Waiting for Manager';
   return (
     APPROVER_TYPE_WAITING[pending.approverType] ||
     `Waiting: ${pending.stepName || `step ${pending.stepNumber}`}`
@@ -72,19 +70,29 @@ export function formatLeaveApprovalStageDisplay(leave = {}) {
   const status = (leave?.status || '').toLowerCase();
   const hrLine = formatHrOverrideOutcome(leave?.workflowSummary, status);
 
-  if (status === 'approved') return hrLine || 'Approved';
+  if (status === 'approved') return 'Approved';
   if (status === 'rejected') return hrLine || 'Rejected';
   if (status === 'cancelled') return 'Cancelled';
 
   if (status === 'pending') {
     const fromWorkflow = getWorkflowWaitingLabel(leave?.workflowSummary);
-    const cleaned = sanitizeApprovalStatusText(leave?.approvalStage || fromWorkflow || 'Pending');
-    if (/waiting for manager/i.test(cleaned)) return 'Waiting for Manager';
-    if (/^pending$/i.test(cleaned)) return 'Pending';
-    return cleaned || 'Pending';
+    if (fromWorkflow) return fromWorkflow;
+    const cleaned = sanitizeApprovalStatusText(leave?.approvalStage);
+    return !cleaned || /^pending$/i.test(cleaned) ? 'Pending Manager Approval' : cleaned;
   }
 
   return sanitizeApprovalStatusText(leave?.approvalStage || leave?.status || '—') || '—';
+}
+
+/** WFH records use a manager timestamp; leave and regularization have workflow steps. */
+export function formatRequestApprovalStatus(request = {}) {
+  const status = String(request.status || 'pending').toLowerCase();
+  if (['pending', 'submitted'].includes(status)) {
+    return request.managerApprovedAt
+      ? APPROVER_TYPE_WAITING.HR
+      : getWorkflowWaitingLabel(request.workflowSummary) || APPROVER_TYPE_WAITING.Manager;
+  }
+  return formatStatusLabel(status);
 }
 
 export function formatCapitalRequestStatus(status) {

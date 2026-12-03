@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -129,6 +130,9 @@ const normalizeWorkflow = (approval) => {
   const details = leaveCopy
     ? leaveCopy.details
     : approval.currentPendingStep?.stepName || approval.priority || '';
+  const stage = ['Leave', 'AttendanceRegularization'].includes(entityType)
+    ? formatRequestApprovalStatus({ status: 'pending', workflowSummary: { hasWorkflow: true, pendingStep: approval.currentPendingStep } })
+    : null;
   return {
     ...approval,
     rowId: `wf-${approval._id}`,
@@ -138,7 +142,7 @@ const normalizeWorkflow = (approval) => {
     displayRole: role,
     displayDepartment: department,
     displayTitle: title,
-    displayDetails: details || humanizeEntity(entityType),
+    displayDetails: [stage, leaveCopy ? details : null].filter(Boolean).join(' · ') || details || humanizeEntity(entityType),
     submittedAt: approval.createdAt || approval.currentPendingStep?.dueDate,
     slaBreached: isSlaBreached(approval),
   };
@@ -147,10 +151,10 @@ const normalizeWorkflow = (approval) => {
 const normalizeWfh = (request) => {
   const employee = request.employeeId || {};
   const name = requesterNameOf(employee);
-  const start = request.startDate
-    ? new Date(request.startDate).toLocaleDateString()
+  const start = request.wfhDate
+    ? new Date(request.wfhDate).toLocaleDateString()
     : '';
-  const end = request.endDate ? new Date(request.endDate).toLocaleDateString() : '';
+  const end = request.wfhDateTo ? new Date(request.wfhDateTo).toLocaleDateString() : '';
   return {
     ...request,
     rowId: `wfh-${request._id}`,
@@ -162,7 +166,7 @@ const normalizeWfh = (request) => {
     displayDepartment: employee.department || '',
     displayTitle: 'WFH Request',
     displayDetails: [start && end ? `${start} – ${end}` : start || end, request.reason,
-      request.managerApprovedAt && 'Awaiting HR verification']
+      formatRequestApprovalStatus(request)]
       .filter(Boolean)
       .join(' · '),
     submittedAt: request.createdAt || request.submittedAt,
@@ -239,8 +243,12 @@ const PendingApprovals = () => {
   const [busy, setBusy] = useState(false);
   const [searchParams] = useSearchParams();
   const [loadError, setLoadError] = useState(null);
+  const linkedRequest = searchParams.get('request');
+  const linkedWfhId = /^wfh-([a-f0-9]{24})$/i.exec(linkedRequest || '')?.[1];
+  const openedLink = useRef(null);
 
   useEffect(() => {
+    if (searchParams.get('category') === 'wfh') setTab('wfh');
     if (searchParams.get('escalated') === '1') {
       setEscalatedOnly(true);
     }
@@ -250,7 +258,7 @@ const PendingApprovals = () => {
     try {
       setLoading(true);
       setLoadError(null);
-      const [workflowRes, docsRes, docReqRes, wfhRes] = await Promise.all([
+      const [workflowRes, docsRes, docReqRes, wfhRes, linkedWfhRes] = await Promise.all([
         axios.get('/v1/admin/approvals/my-pending'),
         axios.get('/v1/admin/documents/pending', { withCredentials: true }).catch(emptyCatch),
         axios
@@ -258,10 +266,16 @@ const PendingApprovals = () => {
           .catch(emptyCatch),
         axios
           .get('/v1/both/wfh-requests/all', {
-            params: { page: 1, limit: 100 },
+            params: { page: 1, limit: 100, status: 'pending' },
             withCredentials: true,
           })
           .catch(() => ({ data: { requests: [] } })),
+        linkedWfhId
+          ? axios.get('/v1/both/wfh-requests/all', {
+              params: { requestId: linkedWfhId, status: 'pendingHr', limit: 1 },
+              withCredentials: true,
+            }).catch(emptyCatch)
+          : null,
       ]);
 
       const workflowApprovals = (workflowRes.data?.data || [])
@@ -281,15 +295,18 @@ const PendingApprovals = () => {
         .filter((item) => String(item.status || '').toLowerCase() === 'pending')
         .map(normalizeDocRequest);
 
-      const pendingWfh = (wfhRes.data?.requests || [])
-        .filter((item) => ['pending', 'submitted'].includes(String(item.status || '').toLowerCase()))
-        .map(normalizeWfh);
+      const wfhById = new Map(
+        [...(wfhRes.data?.requests || []), ...(linkedWfhRes?.data?.requests || [])]
+          .filter((item) => item.canReview !== false &&
+            ['pending', 'submitted'].includes(String(item.status || '').toLowerCase()))
+          .map((item) => [String(item._id), normalizeWfh(item)])
+      );
 
       const merged = [
         ...workflowApprovals,
         ...pendingDocs,
         ...pendingDocRequests,
-        ...pendingWfh,
+        ...wfhById.values(),
       ];
       setApprovals(merged);
       setSelectedIds([]);
@@ -298,11 +315,31 @@ const PendingApprovals = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [linkedWfhId]);
 
   useEffect(() => {
     fetchPendingApprovals();
   }, [fetchPendingApprovals]);
+
+  useEffect(() => {
+    if (!linkedRequest) {
+      openedLink.current = null;
+      return;
+    }
+    if (openedLink.current === linkedRequest) return;
+    const approval = approvals.find((item) => item.rowId === linkedRequest);
+    if (!approval) return;
+    openedLink.current = linkedRequest;
+    setTab(approval.category);
+    if (approval.source === 'workflow') {
+      setDrawerItem(null);
+      setSelectedApproval(approval);
+      setShowDetail(true);
+    } else {
+      setShowDetail(false);
+      setDrawerItem(approval);
+    }
+  }, [approvals, linkedRequest]);
 
   const canDecideApproval = (approval) => isOrgOwner || !approval?.requiresAdminApproval;
 
@@ -360,12 +397,12 @@ const PendingApprovals = () => {
     }
 
     if (approval.source === 'wfh') {
-      await axios.put(
+      const response = await axios.put(
         `/v1/both/wfh-requests/${approval._id}/review`,
         { action: action === 'Approve' ? 'approve' : 'reject', ...(comments ? { note: comments } : {}) },
         { withCredentials: true }
       );
-      return;
+      return response.data?.status === 'pending';
     }
 
     if (approval.source === 'doc_verify') {
@@ -398,7 +435,7 @@ const PendingApprovals = () => {
       return;
     }
 
-    await axios.post(`/v1/admin/approvals/process/${approval._id}`, {
+    const response = await axios.post(`/v1/admin/approvals/process/${approval._id}`, {
       stepNumber: approval.currentPendingStep?.stepNumber,
       action,
       comments,
@@ -407,6 +444,7 @@ const PendingApprovals = () => {
         ? { timeoutEscalation: true }
         : {}),
     });
+    return response.data?.data?.status === 'In Progress';
   };
 
   const runBatch = async (targets, action, comments = '') => {
@@ -416,11 +454,12 @@ const PendingApprovals = () => {
     }
     setBusy(true);
     let ok = 0;
+    let pending = 0;
     let fail = 0;
     for (const target of targets) {
       try {
-        await processOne(target, action, comments);
-        ok += 1;
+        if (await processOne(target, action, comments)) pending += 1;
+        else ok += 1;
       } catch (error) {
         fail += 1;
         if (error.response?.status === 409) {
@@ -437,6 +476,7 @@ const PendingApprovals = () => {
     setSelectedIds([]);
     setShowDetail(false);
     setDrawerItem(null);
+    if (pending) toast.info(`${pending} request(s) moved to the next approval stage`);
     if (ok) toast.success(`${ok} request(s) ${action === 'Approve' ? 'approved' : 'processed'}`);
     await fetchPendingApprovals();
   };
@@ -899,14 +939,17 @@ const PendingApprovals = () => {
                   <section className="ats-gov-suite__drawer-card ats-gov-suite__drawer-card--accent">
                     <p className="ats-gov-suite__drawer-label">Request</p>
                     <p className="ats-gov-suite__drawer-value">{drawerItem.displayTitle}</p>
-                    {drawerItem.source === 'wfh' && (drawerItem.startDate || drawerItem.endDate) ? (
+                    {drawerItem.source === 'wfh' && (
+                      <p className="ats-gov-suite__drawer-meta">{formatRequestApprovalStatus(drawerItem)}</p>
+                    )}
+                    {drawerItem.source === 'wfh' && (drawerItem.wfhDate || drawerItem.wfhDateTo) ? (
                       <p className="ats-gov-suite__drawer-meta">
                         {[
-                          drawerItem.startDate
-                            ? new Date(drawerItem.startDate).toLocaleDateString()
+                          drawerItem.wfhDate
+                            ? new Date(drawerItem.wfhDate).toLocaleDateString()
                             : null,
-                          drawerItem.endDate
-                            ? new Date(drawerItem.endDate).toLocaleDateString()
+                          drawerItem.wfhDateTo
+                            ? new Date(drawerItem.wfhDateTo).toLocaleDateString()
                             : null,
                         ]
                           .filter(Boolean)

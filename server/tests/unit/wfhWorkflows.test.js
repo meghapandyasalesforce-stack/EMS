@@ -1,9 +1,13 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 jest.unstable_mockModule("../../helpers/wfhWriteLock.js", () => ({
   withWfhWriteLock: (handler) => handler,
 }));
+jest.unstable_mockModule("../../helpers/employeeDayRequestConflict.js", () => ({
+  checkEmployeeDayRequest: jest.fn(async () => true),
+}));
 const R = {
   find: jest.fn(),
+  countDocuments: jest.fn(),
   create: jest.fn(),
   findOne: jest.fn(),
   updateOne: jest.fn(),
@@ -20,8 +24,18 @@ jest.unstable_mockModule("../../models/calendar.model.js", () => ({
 jest.unstable_mockModule("../../models/employee.model.js", () => ({
   default: E,
 }));
-jest.unstable_mockModule("../../helpers/backgroundTasks.js", () => ({
-  runInBackground: jest.fn(),
+const runInBackground = jest.fn();
+const notifyHrVerification = jest.fn();
+jest.unstable_mockModule("../../helpers/backgroundTasks.js", () => ({ runInBackground }));
+jest.unstable_mockModule("../../services/approvalWorkflowService.js", () => ({
+  notifyHrVerification,
+  getNextWorkflowInstanceStep: jest.fn(),
+  getFirstPendingStep: jest.fn(),
+  isTimeoutNextStepAssignee: jest.fn(),
+  processApprovalAction: jest.fn(),
+  hrOverrideFinalizeApproval: jest.fn(),
+  adminBypassApprovalInstance: jest.fn(),
+  sortApprovalSteps: jest.fn(),
 }));
 jest.unstable_mockModule("../../helpers/emailSender.js", () => ({
   sendWfhApprovalEmail: jest.fn(),
@@ -31,12 +45,10 @@ jest.unstable_mockModule("../../helpers/emailSender.js", () => ({
 jest.unstable_mockModule("../../helpers/leaveEmailHelper.js", () => ({
   getLeaveNotificationEmails: jest.fn(),
 }));
-jest.unstable_mockModule("../../helpers/permissionService.js", () => ({
-  shouldScopeDataToManagedTeam: () => false,
-}));
-jest.unstable_mockModule("../../helpers/managerHelper.js", () => ({
-  getManagerEmployeeIds: jest.fn(),
-}));
+const shouldScopeDataToManagedTeam = jest.fn();
+jest.unstable_mockModule("../../helpers/permissionService.js", () => ({ shouldScopeDataToManagedTeam }));
+const getManagerEmployeeIds = jest.fn();
+jest.unstable_mockModule("../../helpers/managerHelper.js", () => ({ getManagerEmployeeIds }));
 jest.unstable_mockModule(
   "../../helpers/emailThreadPersistenceHelper.js",
   () => ({
@@ -45,7 +57,7 @@ jest.unstable_mockModule(
     THREAD_ROOT_REPLY_LOOKUP: {},
   }),
 );
-const { createWfhRequest, reviewWfhRequest, cancelWfhRequest } = await import(
+const { createWfhRequest, getAllWfhRequests, reviewWfhRequest, cancelWfhRequest } = await import(
   "../../controllers/wfh/wfhRequestController.js"
 );
 const {
@@ -62,6 +74,7 @@ const date = (d) => new Date(d + "T00:00:00");
 const req = (body = {}) => ({
   employee: { _id: "A", name: "Employee", organizationId: "org" },
   organizationId: "org",
+  authContext: { isHrManager: true },
   body,
   params: { year: "2026", id: "r1", holidayId: "h1" },
 });
@@ -114,7 +127,12 @@ const schedule = {
   excludedEmployeeIds: ["A"],
 };
 describe("WFH API and attendance workflows", () => {
+  afterEach(() => jest.useRealTimers());
   beforeEach(() => {
+    jest.useFakeTimers({ now: new Date("2026-11-01T12:00:00Z") });
+    shouldScopeDataToManagedTeam.mockReturnValue(false);
+    runInBackground.mockClear();
+    notifyHrVerification.mockClear();
     Object.values(R).forEach((fn) => fn.mockReset());
     Object.values(C).forEach((fn) => fn.mockReset());
     E.countDocuments.mockReset().mockResolvedValue(1);
@@ -191,6 +209,61 @@ describe("WFH API and attendance workflows", () => {
       );
     },
   );
+  it("hands off manager approval once and keeps WFH pending until HR acts", async () => {
+    shouldScopeDataToManagedTeam.mockReturnValue(true);
+    getManagerEmployeeIds.mockResolvedValue(["A"]);
+    E.findById.mockReturnValue({ select: () => ({ lean: async () => ({ name: "Employee" }) }) });
+    R.findOne.mockResolvedValue(row());
+    const manager = { ...req({ action: "approve" }), authContext: {}, employee: { _id: "M" } };
+
+    const first = res();
+    await reviewWfhRequest(manager, first);
+    expect(first.statusCode).toBe(200);
+    expect(R.updateOne.mock.lastCall[0]).toMatchObject({ managerApprovedAt: null });
+    expect(R.updateOne.mock.lastCall[1].$set).not.toHaveProperty("status");
+    const [, notify] = runInBackground.mock.lastCall;
+    await notify();
+    expect(notifyHrVerification).toHaveBeenCalledWith(expect.objectContaining({
+      entityType: "WFH", entityId: "r1", organizationId: "org",
+    }));
+
+    R.findOne.mockResolvedValue({ ...row(), managerApprovedAt: new Date() });
+    const replay = res();
+    await reviewWfhRequest(manager, replay);
+    expect(replay.statusCode).toBe(409);
+    expect(runInBackground).toHaveBeenCalledTimes(1);
+
+    shouldScopeDataToManagedTeam.mockReturnValue(false);
+    const final = res();
+    const hr = req({ action: "approve" });
+    hr.authContext = { isHrManager: true };
+    await reviewWfhRequest(hr, final);
+    expect(final.statusCode).toBe(200);
+    expect(R.updateOne.mock.lastCall[1].$set.status).toBe("approved");
+  });
+
+  it("opens a linked pending HR request through the existing tenant-scoped list", async () => {
+    const id = "507f1f77bcf86cd799439011";
+    const pending = { ...row(), _id: id, managerApprovedAt: new Date() };
+    const query = {
+      populate: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockReturnThis(),
+      lean: jest.fn().mockResolvedValue([pending]),
+    };
+    R.find.mockReturnValue(query);
+    R.countDocuments.mockResolvedValue(1);
+    const out = res();
+    await getAllWfhRequests({ ...req(), query: { requestId: id, status: "pendingHr", limit: 1 } }, out);
+    expect(out.statusCode).toBe(200);
+    expect(R.find).toHaveBeenCalledWith({
+      _id: id, organizationId: "org",
+      status: { $in: ["pending", "submitted"] }, managerApprovedAt: { $ne: null },
+    });
+    expect(out.body.requests).toEqual([{ ...pending, canReview: true }]);
+  });
+
   it("rechecks calendar conflicts at approval", async () => {
     R.findOne.mockResolvedValue(row());
     C.find.mockReturnValue(

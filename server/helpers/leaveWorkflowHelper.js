@@ -52,7 +52,7 @@ export const getLeaveApprovalStageLabel = (leave = {}, options = {}) => {
     if (status === 'cancelled') return 'Cancelled';
 
     const summary = leave.workflowSummary;
-    if (!summary?.hasWorkflow) return 'Pending';
+    if (!summary?.hasWorkflow) return 'Pending Manager Approval';
 
     const pending = summary.pendingStep;
     if (!pending) {
@@ -63,9 +63,7 @@ export const getLeaveApprovalStageLabel = (leave = {}, options = {}) => {
     const baseName = pending.stepName || pending.approverType || 'approver';
 
     if (pending.approverType === 'Manager') {
-        const base = pending.approverName
-            ? `Pending Manager (${pending.approverName})`
-            : 'Pending Manager';
+        const base = 'Pending Manager Approval';
         if (timedOut) {
             return includeHrOverrideHint
                 ? `${base} · Timed out (next step can act)`
@@ -74,7 +72,7 @@ export const getLeaveApprovalStageLabel = (leave = {}, options = {}) => {
         return includeHrOverrideHint ? `${base} (HR Override Available)` : base;
     }
     if (pending.approverType === 'HR') {
-        return timedOut ? 'Awaiting HR approval · Timed out' : 'Awaiting HR approval';
+        return timedOut ? 'Pending HR Verification · Timed out' : 'Pending HR Verification';
     }
 
     if (timedOut) {

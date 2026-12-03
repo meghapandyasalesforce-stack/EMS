@@ -25,9 +25,8 @@ import RegularizationRequests from '../Manager/AttendanceRegularization/Regulari
 import {
   formatAuditTimelineEvent,
   formatLeaveApprovalStageDisplay,
-  getWorkflowWaitingLabel,
 } from '../utils/approvalStatusDisplay';
-import { formatStatusLabel, formatUiLabel, UI_BADGE_TEXT_CLASS } from '../utils/textFormat.js';
+import { formatUiLabel, UI_BADGE_TEXT_CLASS } from '../utils/textFormat.js';
 import 'react-toastify/dist/ReactToastify.css';
 
 const TEAL = '#0E9370';
@@ -174,20 +173,6 @@ function RowAvatar({ leave, sizeClass = 'h-10 w-10 text-xs', roundedClass = 'rou
   );
 }
 
-function computeStatusCounts(list, year) {
-  const base = { pending: 0, approved: 0, rejected: 0, all: 0 };
-  (list || []).forEach((l) => {
-    const y = Number(l.year) || new Date(l.startDate).getFullYear();
-    if (y !== year) return;
-    base.all += 1;
-    const s = (l.status || '').toLowerCase();
-    if (s === 'pending') base.pending += 1;
-    else if (s === 'approved') base.approved += 1;
-    else if (s === 'rejected') base.rejected += 1;
-  });
-  return base;
-}
-
 const LeaveManagement = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -196,7 +181,7 @@ const LeaveManagement = () => {
   const sessionEmployee = useSelector((state) => state.employeeDetails?.employee);
   const { isOrgOwner, isHrManager, isHrExecutive } = useAuthPermissions();
   /** Leave raised by HR staff is admin-only; everything else keeps the manager → HR flow. */
-  const canDecide = (leave) => isOrgOwner || !leave?.requiresAdminApproval;
+  const canDecide = (leave) => leave?.canReview !== false && (isOrgOwner || !leave?.requiresAdminApproval);
   const showManagerColumn =
     isHrManager || isHrExecutive || isHR(currentUser) || isHR(sessionEmployee);
 
@@ -210,7 +195,7 @@ const LeaveManagement = () => {
   const [monthFilter, setMonthFilter] = useState(null);
   const [page, setPage] = useState(1);
   /** Unfiltered slice (same year cap) so header badges stay meaningful when tab filters API results */
-  const [summaryLeaves, setSummaryLeaves] = useState([]);
+  const [statusCounts, setStatusCounts] = useState({});
   const [leaveDocLoading, setLeaveDocLoading] = useState(false);
 
   const handleViewLeaveDocument = async (leave) => {
@@ -272,32 +257,25 @@ const LeaveManagement = () => {
     reload();
   }, [reload]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data } = await axios.get(`${ADMIN_LEAVE_ENDPOINT}/get-all-leaves`, {
-          params: { year: filterYear, limit: 100, page: 1 },
-          withCredentials: true,
-        });
-        if (!cancelled) setSummaryLeaves(Array.isArray(data.leaves) ? data.leaves : []);
-      } catch {
-        if (!cancelled) setSummaryLeaves([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const refreshStatusCounts = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${ADMIN_LEAVE_ENDPOINT}/get-all-leaves`, {
+        params: { year: filterYear, limit: 1, page: 1 },
+        withCredentials: true,
+      });
+      setStatusCounts(data.statusCounts || {});
+    } catch {
+      setStatusCounts({});
+    }
   }, [filterYear]);
+
+  useEffect(() => {
+    refreshStatusCounts();
+  }, [refreshStatusCounts]);
 
   const selectedLeave = useMemo(
     () => (leaves || []).find((l) => l._id === selectedId) || null,
     [leaves, selectedId]
-  );
-
-  const statusCounts = useMemo(
-    () => computeStatusCounts(summaryLeaves, filterYear),
-    [summaryLeaves, filterYear]
   );
 
   const clientFiltered = useMemo(() => {
@@ -336,7 +314,6 @@ const LeaveManagement = () => {
     try {
       const result = await dispatch(updateLeave({ id, updatedData: { status: 'approved' } })).unwrap();
       const workflowStillInProgress = Boolean(result?.workflowStillInProgress);
-      const updatedLeave = result?.leave;
 
       if (workflowStillInProgress) {
         toast.info(result?.message || 'Leave approved at current step. Pending HR verification.');
@@ -345,11 +322,7 @@ const LeaveManagement = () => {
       }
 
       reload();
-      if (updatedLeave?._id) {
-        setSummaryLeaves((prev) =>
-          prev.map((l) => (String(l._id) === String(id) ? { ...l, ...updatedLeave } : l))
-        );
-      }
+      refreshStatusCounts();
       setRejectReason('');
     } catch (err) {
       const msg =
@@ -376,11 +349,7 @@ const LeaveManagement = () => {
       setRejectReason('');
       setSelectedId(null);
       reload();
-      setSummaryLeaves((prev) =>
-        prev.map((l) =>
-          String(l._id) === String(id) ? { ...l, status: 'rejected', rejectionReason: trimmed } : l
-        )
-      );
+      refreshStatusCounts();
     } catch (err) {
       const msg =
         typeof err === 'string' ? err : err?.message || err?.error || 'Failed to reject leave';
@@ -501,10 +470,11 @@ const LeaveManagement = () => {
               aria-label="Leave status"
             >
               {[
-                { key: 'pending', label: 'Pending', count: statusCounts.pending },
-                { key: 'approved', label: 'Approved', count: statusCounts.approved },
-                { key: 'rejected', label: 'Rejected', count: statusCounts.rejected },
-                { key: 'all', label: 'All', count: statusCounts.all },
+                { key: 'pendingManager', label: 'Pending Manager Approval', count: statusCounts.pendingManager ?? 0 },
+                { key: 'pendingHr', label: 'Pending HR Verification', count: statusCounts.pendingHr ?? 0 },
+                { key: 'approved', label: 'Approved', count: statusCounts.approved ?? 0 },
+                { key: 'rejected', label: 'Rejected', count: statusCounts.rejected ?? 0 },
+                { key: 'all', label: 'All', count: statusCounts.all ?? 0 },
               ].map((t) => {
                 const active = filterStatus === t.key;
                 return (
@@ -898,15 +868,9 @@ const LeaveManagement = () => {
                       className={UI_BADGE_TEXT_CLASS}
                       style={leaveStatusPillStyle(selectedLeave.status)}
                     >
-                      {formatStatusLabel(selectedLeave.status)}
+                      {formatLeaveApprovalStageDisplay(selectedLeave)}
                     </span>
                   </div>
-                  {(selectedLeave.status || '').toLowerCase() === 'pending' ? (
-                    <p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-amber-600">
-                      {getWorkflowWaitingLabel(selectedLeave.workflowSummary) ||
-                        formatLeaveApprovalStageDisplay(selectedLeave)}
-                    </p>
-                  ) : null}
                 </div>
                 <button
                   type="button"

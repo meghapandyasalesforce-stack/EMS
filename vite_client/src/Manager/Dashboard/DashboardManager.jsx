@@ -191,7 +191,7 @@ const DashboardManager = () => {
     const user = useSelector((state) => state.auth.user);
     const { isOrgOwner } = useAuthPermissions();
     /** Leave raised by HR staff is decided by the org admin only. */
-    const canDecideLeave = (leave) => isOrgOwner || !leave?.requiresAdminApproval;
+    const canDecideLeave = (leave) => leave?.canReview !== false && (isOrgOwner || !leave?.requiresAdminApproval);
 
     
     const [error, setError] = useState('');
@@ -331,7 +331,8 @@ const DashboardManager = () => {
         [leaves, teamMemberIds]
     );
     const teamPendingLeaves = useMemo(
-        () => teamLeaves.filter(isLeavePendingStatus),
+        () => teamLeaves.filter((leave) => isLeavePendingStatus(leave) &&
+            leave.workflowSummary?.pendingStep?.approverType !== 'HR'),
         [teamLeaves]
     );
     const pendingApprovals = teamPendingLeaves.length;
@@ -657,8 +658,9 @@ const DashboardManager = () => {
     const handleApproveLeave = async (leaveId) => {
         if (!leaveId) return;
         try {
-            await dispatch(updateLeave({ id: leaveId, updatedData: { status: 'approved' } })).unwrap();
-            toast.success('Leave approved successfully.');
+            const result = await dispatch(updateLeave({ id: leaveId, updatedData: { status: 'approved' } })).unwrap();
+            if (result?.workflowStillInProgress) toast.info('Manager approval recorded. Pending HR verification.');
+            else toast.success('Leave approved successfully.');
             queryClient.invalidateQueries({ queryKey: ['leaves'] });
             setRejectDraft({ id: null, reason: '' });
         } catch (err) {
@@ -914,7 +916,7 @@ const DashboardManager = () => {
                                             {(leave?.employee?.name || leave?.employeeId?.name || leave?.employeeName || 'Team Member')} requested approval
                                             ({getLeaveDurationDays(leave)} day{getLeaveDurationDays(leave) === 1 ? '' : 's'}).
                                         </p>
-                                        {leave?.workflowSummary?.hrOverrideUsed ? (
+                                        {isLeavePendingStatus(leave) ? (
                                             <div className="mb-3 flex flex-wrap gap-2">
                                                 <span className={`rounded-full bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200 ${UI_BADGE_TEXT_CLASS}`}>
                                                     {formatLeaveApprovalStageDisplay(leave)}

@@ -1,3 +1,4 @@
+import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from '../../utils/axios';
 import { toast } from 'react-toastify';
@@ -236,7 +237,7 @@ const WfhRequestPanel = () => {
         className={statusClass(status)}
         title={status === 'rejected' && r.reviewNote ? r.reviewNote : undefined}
       >
-        {status === 'cancelled' ? 'Cancelled by you' : status}
+        {status === 'cancelled' ? 'Cancelled by you' : formatRequestApprovalStatus(r)}
       </span>
     );
   };

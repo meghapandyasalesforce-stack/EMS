@@ -1,3 +1,4 @@
+import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -525,7 +526,7 @@ const DashboardHR = () => {
             const monthStart = format(startOfMonth(new Date()), 'yyyy-MM-dd');
             const today = format(new Date(), 'yyyy-MM-dd');
 
-            const [attendanceTrendRes, birthdaysRes, jobsRes, approvalsRes, taxRegimeRes, todayStatusRes, escalatedRes] = await Promise.allSettled([
+            const [attendanceTrendRes, birthdaysRes, jobsRes, approvalsRes, taxRegimeRes, todayStatusRes, escalatedRes, wfhRes] = await Promise.allSettled([
                 axios.get(`${BOTH_ATTENDANCE_ENDPOINT}/team-attendance-history`, {
                     params: { startDate: monthStart, endDate: today },
                     withCredentials: true,
@@ -546,6 +547,10 @@ const DashboardHR = () => {
                     withCredentials: true,
                 }),
                 axios.get('/v1/admin/approvals/escalated-count', {
+                    withCredentials: true,
+                }),
+                axios.get('/v1/both/wfh-requests/all', {
+                    params: { status: 'pendingHr', limit: 1 },
                     withCredentials: true,
                 }),
             ]);
@@ -578,6 +583,7 @@ const DashboardHR = () => {
                 openJobs:
                     jobsRes.status === 'fulfilled' ? jobsRes.value?.data?.data || [] : [],
                 pendingApprovals: mergedApprovals,
+                pendingWfhVerification: wfhRes.status === 'fulfilled' ? wfhRes.value?.data?.total || 0 : 0,
                 escalatedApprovalsCount: Math.max(escalatedFromApi, escalatedFromList),
                 attendanceDailyTrend:
                     attendanceTrendRes.status === 'fulfilled' ? attendanceTrendRes.value?.data?.dailyTrend || [] : [],
@@ -1493,6 +1499,12 @@ const DashboardHR = () => {
                             ))}
                         </div>
 
+                        {dashboardExtras.pendingWfhVerification > 0 && (
+                            <button type="button" className="hr-dash__row-btn mt-3" onClick={() => navigate('/admin/pending-approvals?category=wfh')}>
+                                <span>WFH · Pending HR Verification</span>
+                                <span>{dashboardExtras.pendingWfhVerification}</span>
+                            </button>
+                        )}
                         <div className="mt-3 space-y-2">
                             {pendingApprovalsPreview.length > 0 ? (
                                 pendingApprovalsPreview.map((approval) => (
@@ -1507,7 +1519,10 @@ const DashboardHR = () => {
                                                 {approval.entityType || 'Approval'} request
                                             </p>
                                             <p className="truncate text-xs text-[#666666]">
-                                                {approval.requestedBy?.name || 'Pending review'}
+                                                {approval.requestedBy?.name || 'Employee'}
+                                                {['Leave', 'AttendanceRegularization'].includes(approval.entityType)
+                                                    ? ` · ${formatRequestApprovalStatus({ status: 'pending', workflowSummary: { hasWorkflow: true, pendingStep: approval.currentPendingStep } })}`
+                                                    : ''}
                                             </p>
                                         </div>
                                         <FiArrowUpRight className="h-4 w-4 shrink-0 text-[#94A3B8]" />

@@ -1,3 +1,4 @@
+import { notifyHrVerification } from '../../services/approvalWorkflowService.js';
 import { checkEmployeeDayRequest } from '../../helpers/employeeDayRequestConflict.js';
 import { withWfhWriteLock } from '../../helpers/wfhWriteLock.js';
 import { isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
@@ -241,10 +242,16 @@ export const getMyWfhRequests = async (req, res) => {
  */
 export const getAllWfhRequests = async (req, res) => {
     try {
-        const { startDate, endDate, page = '1', limit = '25', status, search } = req.query;
+        const { startDate, endDate, page = '1', limit = '25', status, search, requestId } = req.query;
 
         const organizationId = getOrganizationId(req);
         const filter = addOrganizationFilter(req, {});
+        if (requestId) {
+            if (typeof requestId !== 'string' || !/^[a-f0-9]{24}$/i.test(requestId)) {
+                return res.status(400).json({ success: false, message: 'Invalid WFH request ID' });
+            }
+            filter._id = requestId;
+        }
 
         // Managers should only see WFH applications submitted by their team.
         // HR and admins retain organization-wide visibility.
@@ -254,9 +261,10 @@ export const getAllWfhRequests = async (req, res) => {
             filter.employeeId = { $in: teamEmployeeIds };
         }
         const statusFilter = String(status || '').trim();
-        if (statusFilter === 'pending') {
+        if (['pending', 'pendingManager', 'pendingHr'].includes(statusFilter)) {
             filter.status = { $in: ['pending', 'submitted'] };
-            if (isManager) filter.managerApprovedAt = null;
+            if (statusFilter === 'pendingManager' || (statusFilter === 'pending' && isManager)) filter.managerApprovedAt = null;
+            if (statusFilter === 'pendingHr') filter.managerApprovedAt = { $ne: null };
         } else if (statusFilter === 'approved' || statusFilter === 'rejected') {
             filter.status = statusFilter;
         }
@@ -303,8 +311,10 @@ export const getAllWfhRequests = async (req, res) => {
 
         const countFilter = { ...filter };
         delete countFilter.status;
+        delete countFilter.managerApprovedAt;
 
-        const [requests, total, allTotal] = await Promise.all([
+        const pendingScope = { ...countFilter, status: { $in: ['pending', 'submitted'] } };
+        const [requests, total, allTotal, pendingManager, pendingHr] = await Promise.all([
             WfhRequest.find(filter)
                 .populate({
                     path: 'employeeId',
@@ -319,14 +329,20 @@ export const getAllWfhRequests = async (req, res) => {
                 .limit(limitNum)
                 .lean(),
             WfhRequest.countDocuments(filter),
-            WfhRequest.countDocuments(countFilter)
+            WfhRequest.countDocuments(countFilter),
+            WfhRequest.countDocuments({ ...pendingScope, managerApprovedAt: null }),
+            WfhRequest.countDocuments({ ...pendingScope, managerApprovedAt: { $ne: null } }),
         ]);
 
         return res.json({
             success: true,
-            requests,
+            requests: requests.map((request) => ({
+                ...request,
+                canReview: ['pending', 'submitted'].includes(request.status) && (!isManager || !request.managerApprovedAt),
+            })),
             total,
             allTotal,
+            statusCounts: { pendingManager, pendingHr },
             page: pageNum,
             limit: limitNum
         });
@@ -406,7 +422,11 @@ export const reviewWfhRequest = withWfhWriteLock(async (req, res) => {
             if (!result.modifiedCount) {
                 return res.status(409).json({ success: false, message: 'The request has changed. Refresh and try again.' });
             }
-            return res.json({ success: true, message: 'Manager approval recorded. Awaiting HR verification.' });
+            runInBackground('wfh-hr-verification', async () => {
+                const requester = await Employee.findById(wfhRequest.employeeId).select('name lastName').lean();
+                await notifyHrVerification({ organizationId, entityType: 'WFH', entityId: wfhRequest._id, requester });
+            });
+            return res.json({ success: true, status: 'pending', message: 'Manager approval recorded. Pending HR verification.' });
         }
 
         if (action === 'approve' && !isHrEmployee(req) && !isAdminUser(req)) {

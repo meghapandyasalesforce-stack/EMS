@@ -32,7 +32,7 @@ import {
   LEAVE_UI,
   monthlyEarnsLabel,
 } from '../../constants/leaveConstants';
-import { formatLeaveApprovalStageDisplay } from '../../utils/approvalStatusDisplay';
+import { formatLeaveApprovalStageDisplay, formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import {
   formatAttendanceStatusLabel,
   formatStatusLabel,
@@ -473,6 +473,7 @@ const LeaveAttendanceHub = () => {
       if (!dateKey || statusMap[dateKey]) return;
       statusMap[dateKey] = {
         status: String(request.status || '').toLowerCase(),
+        approvalLabel: formatRequestApprovalStatus(request),
         requestId: request._id
       };
     });
@@ -992,7 +993,7 @@ const LeaveAttendanceHub = () => {
     return (
       <div className={`flex ${compact ? 'items-center justify-between' : 'items-center gap-2'}`}>
         <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${badgeClass}`}>
-          {formatStatusLabel(requestStatus)}
+          {requestMeta?.approvalLabel || formatStatusLabel(requestStatus)}
         </span>
         {requestStatus === 'rejected' && (
           <button
@@ -1921,7 +1922,7 @@ const LeaveAttendanceHub = () => {
                           {row.typeLabel}
                         </p>
                         <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${leaveStatusPill(row.displayStatus)}`}>
-                          {formatStatusLabel(row.displayStatus)}
+                          {row.displayStatus}
                         </span>
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-[#475569]">
@@ -1969,7 +1970,7 @@ const LeaveAttendanceHub = () => {
                           <td className="px-4 py-3">{row.durationLabel}</td>
                           <td className="px-4 py-3">
                             <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${leaveStatusPill(row.displayStatus)}`}>
-                              {formatStatusLabel(row.displayStatus)}
+                              {row.displayStatus}
                             </span>
                           </td>
                         </tr>
@@ -2018,7 +2019,7 @@ const LeaveAttendanceHub = () => {
                                 : 'bg-[#E5E7EB] text-[#374151]'
                         }`}
                       >
-                        {formatStatusLabel(row.status)}
+                        {formatRequestApprovalStatus(row)}
                       </span>
                     </div>
                     <p className="mt-2 text-xs text-[#475569]">{regTypeLabel(row.regularizationType)}</p>
@@ -2060,7 +2061,7 @@ const LeaveAttendanceHub = () => {
                                     : 'bg-[#E5E7EB] text-[#374151]'
                             }`}
                           >
-                            {formatStatusLabel(row.status)}
+                            {formatRequestApprovalStatus(row)}
                           </span>
                         </td>
                         <td className="px-4 py-3">

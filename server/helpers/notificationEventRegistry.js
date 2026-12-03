@@ -205,7 +205,8 @@ registerEvent({
   defaultTitle: 'Leave Approved by Manager',
   defaultType: 'leave_manager_approved',
   defaultPriority: 'medium',
-  recipientResolver: async ({ employee, organizationId }) => {
+  recipientResolver: async ({ employee, organizationId, requesterOnly }) => {
+    if (requesterOnly) return [employee._id];
     const recipients = await getLeaveStakeholderRecipients({
       employee,
       organizationId,
@@ -222,7 +223,7 @@ registerEvent({
     leaveType: leave.leaveType,
     startDate: leave.startDate,
     endDate: leave.endDate,
-    status: 'approved'
+    status: 'pending'
   })
 });
 
