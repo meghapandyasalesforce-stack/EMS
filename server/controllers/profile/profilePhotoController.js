@@ -138,33 +138,6 @@ export const uploadEmployeePhoto = async (req, res) => {
     }
 };
 
-export const uploadEmployeePhotoByAdmin = async (req, res) => {
-    try {
-        if (!req.file) return sendError(res, 'No image file provided', 400, 'NO_FILE');
-
-        const employee = await Employee.findById(req.params.employeeId);
-        if (!employee) return sendNotFound(res, 'Employee');
-
-        if (employee.profilePhoto?.s3Key) await deleteFile(employee.profilePhoto.s3Key);
-        if (employee.profilePhoto?.thumbS3Key) await deleteFile(employee.profilePhoto.thumbS3Key);
-
-        const photoRecord = await uploadProfilePhotoToS3(
-            req.file.buffer,
-            employee.organizationId,
-            employee._id
-        );
-
-        employee.profilePhoto = photoRecord;
-        await employee.save();
-        synchronizeProfilePhotoWithOnboarding(employee);
-
-        return sendSuccess(res, { profilePhoto: employee.profilePhoto }, 'Profile photo uploaded successfully');
-    } catch (error) {
-        logger.error('Admin employee photo upload error', { error: error.message });
-        return sendInternalError(res, 'Failed to upload profile photo', error);
-    }
-};
-
 export const uploadAdminPhoto = async (req, res) => {
     try {
         if (!req.file) return sendError(res, 'No image file provided', 400, 'NO_FILE');
