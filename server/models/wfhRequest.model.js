@@ -63,6 +63,7 @@ const wfhRequestSchema = new mongoose.Schema({
     },
     managerApprovedAt: Date,
     managerApprovedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
+    managerReviewNote: { type: String, trim: true, maxlength: 500 },
     reviewedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Employee',

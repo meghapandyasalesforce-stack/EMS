@@ -692,10 +692,15 @@ export const approveRegularization = async (req, res) => {
                 });
             }
             
-            employeeLinked = isEmployeeLinkedToManager(employee, req.employee)
-                || isAssignedRegularizationApprover(regularizationRequest, req.employee);
+            employeeLinked = req.reportingApproval
+                ? String(employee.managerId) === String(req.employee._id)
+                : isEmployeeLinkedToManager(employee, req.employee)
+                    || isAssignedRegularizationApprover(regularizationRequest, req.employee);
+            const canReview = req.reportingApproval
+                ? employeeLinked
+                : canLineManagerAccessRegularization(req, regularizationRequest, employee);
 
-            if (!canLineManagerAccessRegularization(req, regularizationRequest, employee)) {
+            if (!canReview) {
                 const managerName = `${req.employee.name} ${req.employee.lastName || ''}`.trim();
                 logger.warn('Manager trying to approve regularization for unlinked employee', {
                     managerId: req.employee._id,
@@ -984,10 +989,15 @@ export const rejectRegularization = async (req, res) => {
                 });
             }
 
-            employeeLinked = isEmployeeLinkedToManager(employee, req.employee)
-                || isAssignedRegularizationApprover(regularizationRequest, req.employee);
+            employeeLinked = req.reportingApproval
+                ? String(employee.managerId) === String(req.employee._id)
+                : isEmployeeLinkedToManager(employee, req.employee)
+                    || isAssignedRegularizationApprover(regularizationRequest, req.employee);
+            const canReview = req.reportingApproval
+                ? employeeLinked
+                : canLineManagerAccessRegularization(req, regularizationRequest, employee);
 
-            if (!canLineManagerAccessRegularization(req, regularizationRequest, employee)) {
+            if (!canReview) {
                 const managerName = `${req.employee.name} ${req.employee.lastName || ''}`.trim();
                 logger.warn('Manager trying to reject regularization for unlinked employee', {
                     managerId: req.employee._id,

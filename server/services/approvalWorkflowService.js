@@ -427,6 +427,7 @@ export const processApprovalAction = async ({
                     'steps.$.action': action,
                     'steps.$.comments': comments,
                     'steps.$.actionDate': now,
+                    'steps.$.performedBy': performedByEmployeeId || approverId,
                 },
             },
             { new: true }

@@ -6,7 +6,7 @@
  */
 
 import React, { Suspense, lazy } from 'react';
-import { Route } from 'react-router-dom';
+import { Navigate, Route } from 'react-router-dom';
 import LoadingSpinner from '../components/LoadingSpinner';
 import RouteErrorBoundary from '../components/RouteErrorBoundary';
 import ProtectedRoute from '../components/ProtectedRoute';
@@ -335,7 +335,8 @@ export const adminRoutes = [
   { path: '/admin/policies/:policyId', component: lazy(() => import('../Admin/PolicyManagement/ViewPolicy')), message: 'Loading policy...', allowedRoles: ['admin', 'hr', 'executive'] },
   { path: '/admin/policies', component: lazy(() => import('../Admin/PolicyManagement/PolicyManager')), message: 'Loading policies...', allowedRoles: ['admin', 'hr', 'executive'] },
   { path: '/admin/approval-workflows', component: lazy(() => import('../Admin/ApprovalWorkflows/WorkflowManager')), message: 'Loading approval workflows...', allowedRoles: ['admin', 'hr', 'executive'] },
-  { path: '/admin/pending-approvals', component: lazy(() => import('../Admin/ApprovalWorkflows/PendingApprovals')), message: 'Loading pending approvals...', accessFallback: lazy(() => import('../Admin/ApprovalWorkflows/ReportingPendingApprovals')), allowedRoles: ['admin', 'hr', 'manager', 'executive'], requiredPermissions: ROUTE_PERMISSIONS.pendingApprovals },
+  { path: '/pending-approvals', component: lazy(() => import('../Admin/ApprovalWorkflows/ReportingPendingApprovals')), message: 'Loading pending approvals...' },
+  { path: '/admin/pending-approvals', component: lazy(() => import('../Admin/ApprovalWorkflows/PendingApprovals')), message: 'Loading pending approvals...', accessFallback: () => <Navigate to="/pending-approvals" replace />, allowedRoles: ['admin', 'hr', 'manager', 'executive'], requiredPermissions: ROUTE_PERMISSIONS.pendingApprovals },
   { path: '/employee/policies', component: lazy(() => import('../Employee/Policies/ViewPolicies')), message: 'Loading policies...', allowedRoles: [] }
 ];
 

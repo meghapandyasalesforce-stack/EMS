@@ -9,7 +9,7 @@ import { sendSuccess, sendError, sendNotFound, sendInternalError } from '../../h
 import { addOrganizationFilter, getOrganizationId } from '../../helpers/organizationHelper.js';
 import { parsePagination, sendPaginatedResponse } from '../../helpers/paginationHelper.js';
 import { buildManagerMatchQuery } from '../../helpers/managerHelper.js';
-import { getReportingApprovals } from '../../helpers/reportingApprovals.js';
+import { getReportingApprovals, getReportingApprovalHistory } from '../../helpers/reportingApprovals.js';
 import asyncHandler from '../../helpers/asyncHandler.js';
 
 /**
@@ -149,4 +149,14 @@ export const getMyPendingApprovalCounts = asyncHandler(async (req, res) => {
 
 export const getMyPendingApprovals = asyncHandler(async (req, res) => {
     res.json({ success: true, ...await getReportingApprovals(req, true) });
+});
+
+export const getMyApprovalHistory = asyncHandler(async (req, res) => {
+    const type = req.query.type;
+    if (!['leave', 'wfh', 'regularization'].includes(type)) {
+        return res.status(400).json({ success: false, message: 'Select a valid request category.' });
+    }
+    const { page, limit, skip } = parsePagination(req, { defaultLimit: 20, maxLimit: 50 });
+    const { requests, total } = await getReportingApprovalHistory(req, type, { limit, skip });
+    return sendPaginatedResponse(res, requests, page, limit, total, 'Approval history retrieved successfully');
 });

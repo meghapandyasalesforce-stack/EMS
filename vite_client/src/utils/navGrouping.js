@@ -86,6 +86,7 @@ export const NAV_GROUP_DEFS = [
       '/my-comp-off',
       '/comp-off-requests',
       '/admin/pending-approvals',
+      '/pending-approvals',
     ],
   },
   {

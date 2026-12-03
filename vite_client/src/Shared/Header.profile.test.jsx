@@ -173,6 +173,6 @@ describe('Employee pending approvals navigation', () => {
       reportingCounts: { hasDirectReports: true, totalPendingCount: 4 },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Pending Approvals 4' }));
-    expect(screen.getByTestId('location')).toHaveTextContent('/admin/pending-approvals');
+    expect(screen.getByTestId('location')).toHaveTextContent('/pending-approvals');
   });
 });

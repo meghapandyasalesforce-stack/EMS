@@ -182,6 +182,7 @@ const approvalInstanceSchema = new mongoose.Schema({
         },
         comments: String,
         actionDate: Date,
+        performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
         dueDate: Date,
         escalated: {
             type: Boolean,

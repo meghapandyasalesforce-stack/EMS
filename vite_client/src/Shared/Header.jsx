@@ -166,7 +166,7 @@ const Header = () => {
         );
         if (!reportingApprovalsUnavailable && reportingApprovals?.hasDirectReports && !items.some(({ path }) => path === '/admin/pending-approvals')) {
             items.push({
-                path: '/admin/pending-approvals',
+                path: '/pending-approvals',
                 name: 'Pending Approvals',
                 badge: reportingApprovals.totalPendingCount,
                 icon: <FaClock />,

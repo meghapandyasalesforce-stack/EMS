@@ -7,7 +7,8 @@ import axios from '../../utils/axios';
 import { AtsEmpty, AtsPage, AtsPageHeader } from '../../components/recruitment/atsUi';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { getLeaveTypeDisplayName } from '../../constants/leaveConstants';
-import useReportingApprovals, { reportingApprovalsKey, reportingApprovalsUserId } from '../../Hooks/useReportingApprovals';
+import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
+import useReportingApprovals, { reportingApprovalsKey, reportingApprovalsUserId, useReportingApprovalHistory } from '../../Hooks/useReportingApprovals';
 
 import './ReportingPendingApprovals.css';
 
@@ -49,11 +50,16 @@ export default function ReportingPendingApprovals() {
   const queryClient = useQueryClient();
   const { data, error, isPending, isError, isFetching, refetch } = useReportingApprovals(userId, true);
   const [tab, setTab] = useState('leave');
+  const [view, setView] = useState('pending');
+  const [page, setPage] = useState(1);
+  const isHistory = view === 'history';
+  const history = useReportingApprovalHistory(userId, isHistory ? tab : null, page);
   const [busy, setBusy] = useState(false);
   const [rejectId, setRejectId] = useState(null);
   const [reason, setReason] = useState('');
 
   const submit = async (request, action) => {
+    if (isHistory) return;
     setBusy(true);
     try {
       const response = await decide(tab, request._id, action, reason.trim());
@@ -68,7 +74,15 @@ export default function ReportingPendingApprovals() {
     }
   };
 
-  const requests = data?.requests?.[tab] || [];
+  const requests = (isHistory ? history.data?.data : data?.requests?.[tab]) || [];
+  const pagination = history.data?.pagination;
+  const changeView = (nextView, nextTab = tab) => {
+    setView(nextView);
+    setTab(nextTab);
+    setPage(1);
+    setRejectId(null);
+    setReason('');
+  };
   const backendUnreachable = error?.response?.data?.code === 'DEV_BACKEND_UNREACHABLE';
   const failedStatus = error?.response?.status;
   const requestId = error?.response?.headers?.['x-request-id'];
@@ -85,20 +99,35 @@ export default function ReportingPendingApprovals() {
             {isFetching ? 'Retrying…' : 'Retry'}
           </button>
         </div>
-      ) : !data?.hasDirectReports ? <AtsEmpty title="You have no active direct reports" /> : (
+      ) : !data?.hasDirectReports ? <AtsEmpty title="You have no direct reports" /> : (
         <>
+          <div className="reporting-approvals__categories" role="group" aria-label="Approval view">
+            <button type="button" className="reporting-approvals__category" aria-pressed={!isHistory}
+              disabled={busy} onClick={() => changeView('pending')}>Pending</button>
+            <button type="button" className="reporting-approvals__category" aria-pressed={isHistory}
+              disabled={busy} onClick={() => changeView('history')}>History</button>
+          </div>
           <div className="reporting-approvals__categories" role="group" aria-label="Request category">
             {sections.map(({ id, title, Icon }) => (
               <button key={id} type="button" aria-pressed={tab === id} disabled={busy}
                 className="reporting-approvals__category"
-                onClick={() => { setTab(id); setRejectId(null); setReason(''); }}>
+                onClick={() => changeView(view, id)}>
                 <Icon aria-hidden="true" />
                 {title}
-                <span>{data.requests[id].length}</span>
+                {!isHistory && <span>{data.requests[id].length}</span>}
               </button>
             ))}
           </div>
-          {requests.length === 0 ? <AtsEmpty icon={FiInbox} title="No pending requests in this category" /> : (
+          {isHistory && history.isPending ? <LoadingSpinner message="Loading approval history…" /> :
+            isHistory && history.isError ? (
+              <div role="alert">
+                <p>Could not load approval history.</p>
+                <button type="button" className="cm-btn cm-btn--secondary" disabled={history.isFetching}
+                  onClick={() => history.refetch()}>Retry</button>
+              </div>
+            ) : requests.length === 0 ? (
+              <AtsEmpty icon={FiInbox} title={isHistory ? 'No reviewed requests in this category' : 'No pending requests in this category'} />
+            ) : (
             <ul className="reporting-approvals__list">
               {requests.map((request) => {
                 const [type, start, end] = requestDetails(tab, request);
@@ -116,7 +145,7 @@ export default function ReportingPendingApprovals() {
                           <p>{request.employee.employeeId}</p>
                         </div>
                       </div>
-                      <span className="reporting-approvals__status">{request.status === 'submitted' ? 'Submitted' : 'Pending'}</span>
+                      <span className="reporting-approvals__status">{request.approvalStage || formatRequestApprovalStatus(request)}</span>
                     </div>
                     <div className="reporting-approvals__metadata">
                       <div className="reporting-approvals__request">
@@ -134,11 +163,18 @@ export default function ReportingPendingApprovals() {
                         <div className="reporting-approvals__reason">
                           <p>{request.reason}</p>
                           {request.remarks && <p>{request.remarks}</p>}
+                          {isHistory && request.managerReview && (
+                            <>
+                              <p>Your decision: {formatRequestApprovalStatus(request.managerReview)}
+                                {request.managerReview.at ? ` · ${formatDay(request.managerReview.at)}` : ''}</p>
+                              {request.managerReview.note && <p>{request.managerReview.note}</p>}
+                            </>
+                          )}
                           {request.requestedClockIn && <p>Requested clock-in {new Date(request.requestedClockIn).toLocaleString()}</p>}
                           {request.requestedClockOut && <p>Requested clock-out {new Date(request.requestedClockOut).toLocaleString()}</p>}
                         </div>
                       </details>
-                      {rejectId === request._id ? (
+                      {!isHistory && (rejectId === request._id ? (
                         <form className="reporting-approvals__reject-form" onSubmit={(event) => { event.preventDefault(); submit(request, 'reject'); }}>
                           <label>Rejection reason
                             <textarea required maxLength={500}
@@ -155,12 +191,21 @@ export default function ReportingPendingApprovals() {
                           <button type="button" className="cm-btn cm-btn--secondary reporting-approvals__reject" disabled={busy}
                             onClick={() => { setRejectId(request._id); setReason(''); }}><FiX aria-hidden="true" /> Reject</button>
                         </div>
-                      )}
+                      ))}
                     </div>
                   </li>
                 );
               })}
             </ul>
+          )}
+          {isHistory && pagination?.pages > 1 && (
+            <nav className="reporting-approvals__categories" aria-label="History pages">
+              <button type="button" className="cm-btn cm-btn--secondary" disabled={!pagination.hasPrev}
+                onClick={() => setPage((current) => current - 1)}>Previous</button>
+              <span>Page {pagination.page} of {pagination.pages}</span>
+              <button type="button" className="cm-btn cm-btn--secondary" disabled={!pagination.hasNext}
+                onClick={() => setPage((current) => current + 1)}>Next</button>
+            </nav>
           )}
         </>
       )}

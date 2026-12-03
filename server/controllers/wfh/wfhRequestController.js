@@ -397,10 +397,10 @@ export const reviewWfhRequest = withWfhWriteLock(async (req, res) => {
         const organizationId = getOrganizationId(req);
         const isManager = shouldScopeDataToManagedTeam(req);
         if (isManager) {
-            const teamEmployeeIds = await getManagerEmployeeIds(Employee, organizationId, req.employee);
-            const inTeam = teamEmployeeIds.some(
-                (empId) => String(empId) === String(wfhRequest.employeeId)
-            );
+            const inTeam = req.reportingApproval
+                ? await Employee.exists({ _id: wfhRequest.employeeId, organizationId, managerId: req.employee._id, status: 'active', active: { $ne: false } })
+                : (await getManagerEmployeeIds(Employee, organizationId, req.employee))
+                    .some((empId) => String(empId) === String(wfhRequest.employeeId));
             if (!inTeam) {
                 return res.status(403).json({
                     success: false,
@@ -417,7 +417,7 @@ export const reviewWfhRequest = withWfhWriteLock(async (req, res) => {
             await req.assertWfhWriteLock?.();
             const result = await WfhRequest.updateOne(
                 { _id: wfhRequest._id, organizationId, status: { $in: ['pending', 'submitted'] }, managerApprovedAt: null },
-                { $set: { managerApprovedAt: new Date(), managerApprovedBy: req.employee._id } }
+                { $set: { managerApprovedAt: new Date(), managerApprovedBy: req.employee._id, managerReviewNote: String(note || '').trim().slice(0, 500) } }
             );
             if (!result.modifiedCount) {
                 return res.status(409).json({ success: false, message: 'The request has changed. Refresh and try again.' });

@@ -246,7 +246,9 @@ export const updateLeaveStatus = async (req, res) => {
                 });
             }
             
-            employeeLinkedForWorkflow = isEmployeeLinkedToManager(leaveEmployee, req.employee);
+            employeeLinkedForWorkflow = req.reportingApproval
+                ? String(leaveEmployee.managerId) === String(req.employee._id)
+                : isEmployeeLinkedToManager(leaveEmployee, req.employee);
             
             if (!employeeLinkedForWorkflow) {
                 const managerName = `${req.employee.name} ${req.employee.lastName || ''}`.trim();
