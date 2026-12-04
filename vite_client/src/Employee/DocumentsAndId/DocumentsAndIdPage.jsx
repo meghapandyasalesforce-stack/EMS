@@ -106,12 +106,17 @@ const DocumentsAndIdPage = () => {
 
   const isHrSharedDocument = useCallback((doc) => {
     if (isOwnDocument(doc)) return false;
+    const relatedId = String(doc?.relatedId?._id || doc?.relatedId || '');
+    if (myEmployeeId && doc.relatedTo === 'Employee' && relatedId === myEmployeeId &&
+        doc.isActive !== false && (doc.approvalStatus === 'Approved' || doc.approvalStatus == null)) {
+      return true;
+    }
     if (doc.requiresApproval === false) {
       return doc.approvalStatus === 'Approved' || doc.approvalStatus == null;
     }
     return ['Policy', 'Company', 'Training', 'Compliance'].includes(doc?.category)
       && (doc.approvalStatus === 'Approved' || !doc.requiresApproval);
-  }, [isOwnDocument]);
+  }, [isOwnDocument, myEmployeeId]);
 
   const isHrPolicyDocument = isHrSharedDocument;
 

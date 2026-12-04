@@ -106,18 +106,18 @@ const buildHrPublicCompanyDocumentCriteria = (employeeId) => ({
     'metadata.additionalInfo.documentPurpose': { $ne: 'EXPERIENCE_LETTER' },
 });
 
+const buildAssignedEmployeeDocumentCriteria = (employeeId) => ({
+    relatedTo: 'Employee',
+    relatedId: employeeId,
+    isActive: { $ne: false },
+    approvalStatus: { $in: ['Approved', null] },
+});
+
 /** Documents an employee may list and download (own uploads + HR/org shared). */
 const buildEmployeeDocumentQuery = (employeeId, employee) => ({
     $or: [
         { uploadedBy: employeeId },
-        {
-            relatedTo: 'Employee',
-            relatedId: employeeId,
-            accessLevel: 'Specific',
-            allowedEmployees: employeeId,
-            requiresApproval: false,
-            approvalStatus: 'Approved',
-        },
+        buildAssignedEmployeeDocumentCriteria(employeeId),
         buildHrPublicCompanyDocumentCriteria(employeeId),
         {
             accessLevel: 'Department',
@@ -141,14 +141,7 @@ const buildEmployeeDocumentQuery = (employeeId, employee) => ({
 const buildEmployeeDownloadQuery = (employeeId, employee) => ({
     $or: [
         { uploadedBy: employeeId },
-        {
-            relatedTo: 'Employee',
-            relatedId: employeeId,
-            accessLevel: 'Specific',
-            allowedEmployees: employeeId,
-            requiresApproval: false,
-            approvalStatus: 'Approved',
-        },
+        buildAssignedEmployeeDocumentCriteria(employeeId),
         {
             ...buildHrPublicCompanyDocumentCriteria(employeeId),
             isActive: { $ne: false },
@@ -612,7 +605,7 @@ export const getDocuments = asyncHandler(async (req, res) => {
         if (approvalStatus) {
             query.approvalStatus = approvalStatus;
         }
-    } else if (docCtx.employeeId && docCtx.employee) {
+    } else if (query.organizationId && docCtx.employeeId && docCtx.employee) {
         // Employee — own docs + HR policies only
         query.$and = [buildEmployeeDocumentQuery(docCtx.employeeId, docCtx.employee)];
     } else {
@@ -759,7 +752,7 @@ export const downloadDocumentById = asyncHandler(async (req, res) => {
         if (!document) {
             legacyDoc = await findLegacyEmbeddedDocument(req, id);
         }
-    } else if (docCtx.employeeId && docCtx.employee) {
+    } else if (baseQuery.organizationId && docCtx.employeeId && docCtx.employee) {
         document = await Document.findOne({
             ...baseQuery,
             ...buildEmployeeDownloadQuery(docCtx.employeeId, docCtx.employee),
