@@ -392,6 +392,16 @@ const EmployeesPage = () => {
                   </button>
                 ) : null}
               </div>
+              <select
+                className="emp-directory__mobile-filter"
+                aria-label="Filter employees by status"
+                value={activeFilter}
+                onChange={(event) => setActiveFilter(event.target.value)}
+              >
+                {quickFilters.map(({ id, label }) => (
+                  <option key={id} value={id}>{id === 'all' ? 'All statuses' : label}</option>
+                ))}
+              </select>
               <div className="emp-directory__pills" role="group" aria-label="Employee filters">
                 {quickFilters.map((pill) => (
                   <button
