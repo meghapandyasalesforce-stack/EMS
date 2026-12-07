@@ -18,7 +18,7 @@ import { getTokenFromCookie } from '../../utils/authHelper';
 import { getSocketIOUrl } from '../../utils/socketUrl';
 import {
     FaUserPlus, FaTasks, FaSearch, FaCalendarAlt, FaTrash, FaFilter, FaUser,
-    FaRedo,
+    FaRedo, FaArrowLeft, FaClipboardCheck,
 } from 'react-icons/fa';
 import OnboardingHrDetailView from './OnboardingHrDetailView';
 import useLifecycleFeatures from '../../Hooks/useLifecycleFeatures';
@@ -795,20 +795,22 @@ const OnboardingHub = () => {
                             </div>
                         </div>
                     )}
-                    <div className="lifecycle-personal-empty max-w-2xl rounded-xl border border-gray-200 bg-white px-4 py-4 text-left sm:px-5">
-                        <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-theme-primary" aria-hidden="true">
-                            <FaCalendarAlt className="text-sm" />
+                    <div className="lifecycle-personal-empty">
+                        <div className="lifecycle-personal-empty__art" aria-hidden="true">
+                            <FaClipboardCheck />
                         </div>
-                        <h2 className="mb-1 text-base font-semibold text-gray-900">
+                        <h2>
                             {!wf ? 'No onboarding workflow' : 'Onboarding is being prepared'}
                         </h2>
-                        <p className="mb-3 text-sm leading-relaxed text-gray-600">
+                        <p>
                             {!wf
                                 ? 'Your onboarding tasks will appear here once HR assigns them.'
                                 : 'Your onboarding tasks will appear here once HR publishes them.'}
                         </p>
                         <button type="button" onClick={() => navigate('/dashboard-employee')}
-                            className="rounded-lg bg-theme-secondary px-4 py-2.5 text-sm font-medium text-white">Back to dashboard</button>
+                            className="lifecycle-personal-empty__action">
+                            <FaArrowLeft aria-hidden="true" /> Back to dashboard
+                        </button>
                     </div>
                 </div>
             </div>
