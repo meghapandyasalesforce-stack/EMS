@@ -325,6 +325,14 @@
 }
 
 /* Leave & attendance hub tabs — underline + icons */
+.hrms-page-canvas:has(> .leave-attendance-page) {
+  background-image: none;
+}
+
+.hrms-page-canvas:has(> .leave-attendance-page)::before {
+  content: none;
+}
+
 .la-panel-tabs--stitch {
   display: flex;
   width: 100%;
