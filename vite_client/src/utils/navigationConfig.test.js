@@ -84,10 +84,10 @@ describe('navigationConfig — Me portal', () => {
     expect(items.map((i) => i.path)).toEqual([
       '/dashboard-employee',
       '/employee/leave-attendance',
+      '/employee-payroll',
+      '/employee/documents-id',
       '/my-attendance-regularization',
       '/my-comp-off',
-      '/employee/documents-id',
-      '/employee-payroll',
       '/employee/calendar',
       '/employee/projects',
       '/employee/engagement',

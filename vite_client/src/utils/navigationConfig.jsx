@@ -527,10 +527,10 @@ const getTechNavigation = () => [
 const getEmployeeNavigation = () => [
     { path: "/dashboard-employee", name: "Dashboard", icon: <FaHome /> },
     { path: "/employee/leave-attendance", name: "Leave & attendance", icon: <IoBookmarks /> },
+    { path: "/employee-payroll", name: "Payroll", icon: <FaMoneyBill /> },
+    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
     { path: "/my-attendance-regularization", name: "Regularization", icon: <FaClock /> },
     { path: "/my-comp-off", name: "Comp-Off", icon: <FaClock /> },
-    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
-    { path: "/employee-payroll", name: "Payroll", icon: <FaMoneyBill /> },
     { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> },
     { path: "/employee/projects", name: "Projects", icon: <VscProject /> },
     { path: "/employee/engagement", name: "Engagement", icon: <FaBell /> },
