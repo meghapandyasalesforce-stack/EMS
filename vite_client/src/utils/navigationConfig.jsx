@@ -447,6 +447,10 @@ const HR_MANAGER_PRIORITY = [
     '/admin-payroll',
     '/employees',
     '/recruitment',
+    '/organization/chart',
+    '/documents',
+    '/admin/document-management',
+    '/id-card-generator',
 ];
 
 /** HR Manager — daily operations first */
