@@ -4768,6 +4768,23 @@ html.me-portal .hrms-lifecycle .cm-lifecycle-hero__rail,
   border-bottom: 0;
 }
 
+.main-scroll-area:has(> .hrms-lifecycle.page-shell .lifecycle-personal-empty) {
+  display: flex;
+  flex-direction: column;
+}
+
 .hrms-lifecycle.page-shell:has(.lifecycle-personal-empty) {
-  padding-top: 0.5rem;
+  display: flex;
+  flex: 1 0 auto;
+  padding-block: 0.75rem;
+}
+
+.hrms-lifecycle.page-shell:has(.lifecycle-personal-empty) > .page-shell-inner {
+  display: flex;
+  flex-direction: column;
+}
+
+.lifecycle-personal-empty {
+  width: 100%;
+  margin: auto;
 }
