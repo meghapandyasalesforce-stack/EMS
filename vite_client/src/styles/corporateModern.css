@@ -4747,3 +4747,27 @@
   gap: 0.3rem;
   min-height: 0;
 }
+
+/* Keep personal lifecycle navigation and status close together. */
+html.me-portal .hrms-lifecycle.page-shell:has(.cm-lifecycle-tabs),
+.hrms-lifecycle.page-shell:has(.cm-lifecycle-hero--me) {
+  padding-top: 0.75rem;
+  padding-bottom: 0.25rem;
+}
+
+html.me-portal .hrms-lifecycle .cm-lifecycle-tabs,
+.hrms-lifecycle .cm-lifecycle-hero--me .cm-lifecycle-tabs {
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+}
+
+html.me-portal .hrms-lifecycle .cm-lifecycle-hero__rail,
+.hrms-lifecycle .cm-lifecycle-hero--me .cm-lifecycle-hero__rail {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.hrms-lifecycle.page-shell:has(.lifecycle-personal-empty) {
+  padding-top: 0.5rem;
+}

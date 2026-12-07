@@ -12471,3 +12471,79 @@
   );
 }
 
+
+/* Internal job listings use a denser layout than the public careers board. */
+.ats-ui.ats-internal-jobs .ats-page {
+  padding: 1rem clamp(1rem, 2vw, 2rem);
+}
+
+.ats-ui.ats-internal-jobs .ats-page-inner,
+.ats-ui.ats-internal-jobs .ats-open-roles {
+  gap: 0.75rem;
+}
+
+.ats-ui.ats-internal-jobs .ats-page-header {
+  flex-flow: row wrap;
+  align-items: center;
+}
+
+.ats-ui.ats-internal-jobs .ats-page-title {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.ats-ui.ats-internal-jobs .ats-toolbar {
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+}
+
+.ats-ui.ats-internal-jobs .ats-open-filters {
+  justify-content: flex-start;
+  gap: 0.375rem;
+}
+
+.ats-ui.ats-internal-jobs .ats-internal-jobs__search {
+  width: clamp(9rem, 24vw, 14rem);
+  min-height: 2.35rem;
+}
+
+.ats-ui.ats-internal-jobs .ats-tabs {
+  margin-bottom: 0;
+}
+
+.ats-ui.ats-internal-jobs .ats-tab {
+  padding: 0.5rem 0.75rem;
+}
+
+.ats-ui.ats-internal-jobs .ats-internal-jobs__count {
+  margin: 0;
+  color: var(--ats-secondary);
+  font-size: 0.8125rem;
+}
+
+.ats-ui.ats-internal-jobs .ats-open-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+}
+
+.ats-ui.ats-internal-jobs .ats-open-card {
+  gap: 0.45rem;
+  padding: 0.85rem 1rem;
+}
+
+.ats-ui.ats-internal-jobs .ats-internal-jobs__card-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.ats-ui.ats-internal-jobs .ats-open-card__icon,
+.ats-ui.ats-internal-jobs .ats-open-card__save {
+  flex-shrink: 0;
+}
+
+.ats-ui.ats-internal-jobs .ats-open-card__cta {
+  margin-top: 0;
+}

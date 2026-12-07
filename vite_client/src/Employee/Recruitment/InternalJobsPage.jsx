@@ -225,9 +225,17 @@ const OpenJobCard = ({ job, excerptFn, saved, onToggleSave, onOpen }) => {
     return (
         <article className="ats-open-card">
             <div className="ats-open-card__top">
-                <span className={`ats-open-card__icon ats-open-card__icon--${visual.tone}`} aria-hidden>
-                    <DeptIcon />
-                </span>
+                <div className="ats-internal-jobs__card-heading">
+                    <span className={`ats-open-card__icon ats-open-card__icon--${visual.tone}`} aria-hidden>
+                        <DeptIcon />
+                    </span>
+                    <div className="min-w-0">
+                        <h2 className="ats-open-card__title">{job.jobTitle}</h2>
+                        {job.department && (
+                            <p className={`ats-open-card__dept ats-open-card__dept--${visual.tone}`}>{job.department}</p>
+                        )}
+                    </div>
+                </div>
                 <button
                     type="button"
                     className={`ats-open-card__save ${saved ? 'ats-open-card__save--on' : ''}`}
@@ -242,10 +250,6 @@ const OpenJobCard = ({ job, excerptFn, saved, onToggleSave, onOpen }) => {
                 </button>
             </div>
 
-            {job.department ? (
-                <p className={`ats-open-card__dept ats-open-card__dept--${visual.tone}`}>{job.department}</p>
-            ) : null}
-            <h4 className="ats-open-card__title">{job.jobTitle}</h4>
             <p className="ats-open-card__desc">{excerptFn(job.jobDescription, 110)}</p>
 
             <div className="ats-open-card__tags">
@@ -317,8 +321,7 @@ const isOwnHireRequest = (requisition, employee) => {
 
 const TAB_COPY = {
     jobs: {
-        title: 'Open Roles',
-        subtitle: 'Discover your next opportunity within the organization.',
+        title: 'Internal jobs',
     },
     interviews: {
         title: 'My Interviews',
@@ -633,10 +636,7 @@ const InternalJobsPage = () => {
         });
     }, [jobs, jobQuery, jobDept, jobLoc, jobEmpType, jobPriority, showSavedOnly, savedJobIds]);
 
-    const hasActiveJobFilters = !!(jobDept || jobLoc || jobEmpType || jobPriority || showSavedOnly);
-
-    const featuredJob = filteredJobs[0] || null;
-    const gridJobs = filteredJobs.slice(1);
+    const hasActiveJobFilters = !!(jobDept || jobLoc || jobEmpType || jobPriority || showSavedOnly || jobQuery.trim());
 
     const excerpt = (text = '', max = 140) => {
         const t = String(text || '').replace(/\s+/g, ' ').trim();
@@ -747,14 +747,22 @@ const InternalJobsPage = () => {
     useHrmsPopupDismiss(closeAllPopups, hasOpenPopup);
 
     return (
-        <AtsPage className={tab === 'hire' ? 'ats-hire-page' : ''}>
+        <AtsPage className={tab === 'jobs' ? 'ats-internal-jobs' : tab === 'hire' ? 'ats-hire-page' : ''}>
             <AtsPageHeader
-                eyebrow="Recruitment"
+                eyebrow={tab === 'jobs' ? undefined : 'Recruitment'}
                 title={copy.title}
                 subtitle={pageSubtitle}
                 actions={
                     tab === 'jobs' ? (
                         <div className="ats-open-filters">
+                            <input
+                                type="search"
+                                className="cm-input ats-internal-jobs__search"
+                                aria-label="Search internal jobs"
+                                placeholder="Search jobs"
+                                value={jobQuery}
+                                onChange={(event) => setJobQuery(event.target.value)}
+                            />
                             {[
                                 { key: 'dept', label: 'Department', value: jobDept, set: setJobDept, options: jobFilterOptions.departments },
                                 { key: 'emp', label: 'Employment Type', value: jobEmpType, set: setJobEmpType, options: jobFilterOptions.employmentTypes },
@@ -1065,83 +1073,21 @@ const InternalJobsPage = () => {
                         />
                     ) : (
                         <>
-                            {featuredJob && (() => {
-                                const featuredCloses = formatClosesMeta(featuredJob);
-                                const featuredSaved = isJobSaved(featuredJob._id);
-                                return (
-                                <article className="ats-featured-role">
-                                    <div className="ats-featured-role__media" aria-hidden>
-                                        <img
-                                            className="ats-featured-role__image"
-                                            src="/images/recruitment/featured-role.jpg"
-                                            alt=""
-                                        />
-                                      
-                                    </div>
-                                    <div className="ats-featured-role__body">
-                                        <div className="ats-featured-role__tags">
-                                            {featuredJob.department && (
-                                                <span className="ats-featured-role__tag">{featuredJob.department}</span>
-                                            )}
-                                            {featuredJob.location && (
-                                                <span className="ats-featured-role__tag">{featuredJob.location}</span>
-                                            )}
-                                            {featuredJob.employmentType && (
-                                                <span className="ats-featured-role__tag">{featuredJob.employmentType}</span>
-                                            )}
-                                        </div>
-                                        <div className="ats-featured-role__title-row">
-                                            <h2 className="ats-featured-role__title">{featuredJob.jobTitle}</h2>
-                                            <button
-                                                type="button"
-                                                className={`ats-open-card__save ${featuredSaved ? 'ats-open-card__save--on' : ''}`}
-                                                aria-label={featuredSaved ? 'Remove from saved jobs' : 'Save job'}
-                                                aria-pressed={featuredSaved}
-                                                onClick={() => toggleSavedJob(featuredJob._id)}
-                                            >
-                                                {featuredSaved ? <FaBookmark /> : <FaRegBookmark />}
-                                            </button>
-                                        </div>
-                                        <p className="ats-featured-role__desc">
-                                            {excerpt(featuredJob.jobDescription, 180)}
-                                        </p>
-                                        <div className="ats-featured-role__footer">
-                                            <div className="ats-featured-role__dates">
-                                                <span>{formatPostedAgo(featuredJob) || 'Posted date TBD'}</span>
-                                                {featuredCloses && (
-                                                    <span className={featuredCloses.urgent ? 'ats-open-card__closes--urgent' : ''}>
-                                                        {featuredCloses.urgent ? <FaClock aria-hidden /> : null}
-                                                        {featuredCloses.label}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <button
-                                                type="button"
-                                                className="ats-featured-role__cta"
-                                                onClick={() => navigate(`/employee/internal-jobs/${featuredJob._id}`)}
-                                            >
-                                                Apply Now
-                                            </button>
-                                        </div>
-                                    </div>
-                                </article>
-                                );
-                            })()}
-
-                            {gridJobs.length > 0 && (
-                                <div className="ats-open-grid">
-                                    {gridJobs.map((job) => (
-                                        <OpenJobCard
-                                            key={job._id}
-                                            job={job}
-                                            excerptFn={excerpt}
-                                            saved={isJobSaved(job._id)}
-                                            onToggleSave={toggleSavedJob}
-                                            onOpen={(id) => navigate(`/employee/internal-jobs/${id}`)}
-                                        />
-                                    ))}
-                                </div>
-                            )}
+                            <p className="ats-internal-jobs__count" role="status">
+                                {filteredJobs.length} {filteredJobs.length === 1 ? 'role' : 'roles'}
+                            </p>
+                            <div className="ats-open-grid">
+                                {filteredJobs.map((job) => (
+                                    <OpenJobCard
+                                        key={job._id}
+                                        job={job}
+                                        excerptFn={excerpt}
+                                        saved={isJobSaved(job._id)}
+                                        onToggleSave={toggleSavedJob}
+                                        onOpen={(id) => navigate(`/employee/internal-jobs/${id}`)}
+                                    />
+                                ))}
+                            </div>
                         </>
                     )}
                 </div>

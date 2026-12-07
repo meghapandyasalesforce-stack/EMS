@@ -795,14 +795,14 @@ const OnboardingHub = () => {
                             </div>
                         </div>
                     )}
-                    <div className="rounded-2xl border border-gray-200 bg-white px-5 py-8 text-center sm:px-8">
-                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-theme-primary" aria-hidden="true">
-                            <FaCalendarAlt className="text-xl" />
+                    <div className="lifecycle-personal-empty max-w-2xl rounded-xl border border-gray-200 bg-white px-4 py-4 text-left sm:px-5">
+                        <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-theme-primary" aria-hidden="true">
+                            <FaCalendarAlt className="text-sm" />
                         </div>
-                        <h2 className="mb-2 text-lg font-semibold text-gray-900">
+                        <h2 className="mb-1 text-base font-semibold text-gray-900">
                             {!wf ? 'No onboarding workflow' : 'Onboarding is being prepared'}
                         </h2>
-                        <p className="mx-auto mb-5 max-w-md text-sm leading-relaxed text-gray-600">
+                        <p className="mb-3 text-sm leading-relaxed text-gray-600">
                             {!wf
                                 ? 'Your onboarding tasks will appear here once HR assigns them.'
                                 : 'Your onboarding tasks will appear here once HR publishes them.'}
