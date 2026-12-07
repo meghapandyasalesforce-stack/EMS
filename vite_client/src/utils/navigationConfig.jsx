@@ -439,9 +439,27 @@ const HR_NAV_ITEMS = [
     { path: "/helpdesk", name: "Helpdesk", icon: <FaHeadset /> },
 ];
 
-/** HR Manager — all HR options except Projects */
-const getHRManagerNavigation = () =>
-    HR_NAV_ITEMS.filter((item) => item.path !== '/projects');
+const HR_MANAGER_PRIORITY = [
+    '/dashboard-hr',
+    '/admin/pending-approvals',
+    '/leave-management',
+    '/all-attendance-history',
+    '/employees',
+    '/recruitment',
+];
+
+/** HR Manager — daily operations first */
+const getHRManagerNavigation = () => {
+    const itemsByPath = new Map(HR_NAV_ITEMS.map((item) => [item.path, item]));
+    const priorityItems = HR_MANAGER_PRIORITY.map((path) => itemsByPath.get(path));
+    const remainingItems = HR_NAV_ITEMS.filter(
+        (item) => item.path !== '/projects' && !HR_MANAGER_PRIORITY.includes(item.path)
+    );
+
+    return [...priorityItems, ...remainingItems].map((item) =>
+        item.path === '/admin/pending-approvals' ? { ...item, standalone: true } : item
+    );
+};
 
 /** HR Executive — no Projects or admin Payroll; keeps My Payroll */
 const getHRExecutiveNavigation = () =>
