@@ -1025,22 +1025,22 @@ const LeaveAttendanceHub = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="hrms-mobile-full min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-[#0F172A] shadow-sm">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+          <div className="min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 text-[#0F172A] sm:p-4 shadow-sm">
             <p className="text-xs text-[#64748B]">Days present</p>
-            <p className="mt-2 text-3xl font-bold text-[#20C997]">{presentCount}</p>
+            <p className="mt-1 text-2xl font-bold leading-tight tabular-nums sm:mt-2 sm:text-3xl text-[#20C997]">{presentCount}</p>
           </div>
-          <div className="hrms-mobile-full min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-[#0F172A] shadow-sm">
+          <div className="min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 text-[#0F172A] sm:p-4 shadow-sm">
             <p className="text-xs text-[#64748B]">Days absent</p>
-            <p className="mt-2 text-3xl font-bold text-[#EF4444]">{absentCount}</p>
+            <p className="mt-1 text-2xl font-bold leading-tight tabular-nums sm:mt-2 sm:text-3xl text-[#EF4444]">{absentCount}</p>
           </div>
-          <div className="hrms-mobile-full min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-[#0F172A] shadow-sm">
+          <div className="min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 text-[#0F172A] sm:p-4 shadow-sm">
             <p className="text-xs text-[#64748B]">Late check-ins</p>
-            <p className="mt-2 text-3xl font-bold text-[#F59E0B]">{lateCount}</p>
+            <p className="mt-1 text-2xl font-bold leading-tight tabular-nums sm:mt-2 sm:text-3xl text-[#F59E0B]">{lateCount}</p>
           </div>
-          <div className="hrms-mobile-full min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4 text-[#0F172A] shadow-sm">
+          <div className="min-w-0 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 text-[#0F172A] sm:p-4 shadow-sm">
             <p className="text-xs text-[#64748B]">Regularized</p>
-            <p className="mt-2 text-3xl font-bold text-[#34D399]">{regularizedCount}</p>
+            <p className="mt-1 text-2xl font-bold leading-tight tabular-nums sm:mt-2 sm:text-3xl text-[#34D399]">{regularizedCount}</p>
           </div>
         </div>
 
