@@ -7,7 +7,7 @@ import {
     FaBriefcase, FaUserPlus, FaFileAlt, FaMapMarkerAlt, FaHandshake,
     FaCalendarAlt, FaPaperPlane, FaVideo, FaClipboardList, FaUser,
     FaEllipsisV, FaChevronLeft, FaChevronRight,
-    FaPhone, FaUsers, FaEye, FaIdBadge, FaFilter, FaCheck, FaChevronDown, FaSlidersH, FaInfoCircle, FaPlus, FaArrowRight,
+    FaPhone, FaUsers, FaEye, FaSearch, FaIdBadge, FaFilter, FaCheck, FaChevronDown, FaSlidersH, FaInfoCircle, FaPlus, FaArrowRight,
     FaStar, FaTimes, FaMinus, FaSortAmountDown,
     FaBookmark, FaRegBookmark, FaClock, FaCode, FaBullhorn, FaDatabase, FaPaintBrush, FaLaptopCode,
 } from 'react-icons/fa';
@@ -216,7 +216,7 @@ const departmentVisual = (department = '') => {
     return { Icon: FaLaptopCode, tone: 'default' };
 };
 
-const OpenJobCard = ({ job, excerptFn, saved, onToggleSave, onOpen }) => {
+const OpenJobCard = ({ job, saved, onToggleSave, onOpen }) => {
     const visual = departmentVisual(job.department);
     const DeptIcon = visual.Icon;
     const closes = formatClosesMeta(job);
@@ -250,8 +250,6 @@ const OpenJobCard = ({ job, excerptFn, saved, onToggleSave, onOpen }) => {
                 </button>
             </div>
 
-            <p className="ats-open-card__desc">{excerptFn(job.jobDescription, 110)}</p>
-
             <div className="ats-open-card__tags">
                 {job.location ? (
                     <span className="ats-open-card__tag">
@@ -280,7 +278,7 @@ const OpenJobCard = ({ job, excerptFn, saved, onToggleSave, onOpen }) => {
                 className="ats-open-card__cta"
                 onClick={() => onOpen(job._id)}
             >
-                View Job
+                View Job <FaArrowRight aria-hidden />
             </button>
         </article>
     );
@@ -321,7 +319,7 @@ const isOwnHireRequest = (requisition, employee) => {
 
 const TAB_COPY = {
     jobs: {
-        title: 'Internal jobs',
+        title: 'Internal Jobs',
     },
     interviews: {
         title: 'My Interviews',
@@ -381,7 +379,6 @@ const InternalJobsPage = () => {
     const [jobEmpType, setJobEmpType] = useState('');
     const [jobPriority, setJobPriority] = useState('');
     const [showMoreJobFilters, setShowMoreJobFilters] = useState(false);
-    const [openJobFilter, setOpenJobFilter] = useState(null);
     const [showSavedOnly, setShowSavedOnly] = useState(false);
     const [savedJobIds, setSavedJobIds] = useState([]);
     const [refQuery, setRefQuery] = useState('');
@@ -468,7 +465,6 @@ const InternalJobsPage = () => {
         setShowAppFilter(false);
         setShowAppSort(false);
         setShowInterviewFilter(false);
-        setOpenJobFilter(null);
         setShowMoreJobFilters(false);
         setSearchParams(id === 'jobs' ? {} : { tab: id });
     };
@@ -638,12 +634,6 @@ const InternalJobsPage = () => {
 
     const hasActiveJobFilters = !!(jobDept || jobLoc || jobEmpType || jobPriority || showSavedOnly || jobQuery.trim());
 
-    const excerpt = (text = '', max = 140) => {
-        const t = String(text || '').replace(/\s+/g, ' ').trim();
-        if (!t) return 'Explore this internal opportunity and apply to grow your career.';
-        return t.length > max ? `${t.slice(0, max).trim()}…` : t;
-    };
-
     const filteredInterviews = useMemo(() => {
         const now = Date.now();
         const q = interviewQuery.trim().toLowerCase();
@@ -729,7 +719,6 @@ const InternalJobsPage = () => {
         setShowAppFilter(false);
         setShowAppSort(false);
         setShowMoreJobFilters(false);
-        setOpenJobFilter(null);
         setShowBonusInfo(false);
     }, []);
 
@@ -740,7 +729,6 @@ const InternalJobsPage = () => {
         || showAppFilter
         || showAppSort
         || showMoreJobFilters
-        || openJobFilter
         || showBonusInfo
     );
 
@@ -749,125 +737,63 @@ const InternalJobsPage = () => {
     return (
         <AtsPage className={tab === 'jobs' ? 'ats-internal-jobs' : tab === 'hire' ? 'ats-hire-page' : ''}>
             <AtsPageHeader
-                eyebrow={tab === 'jobs' ? undefined : 'Recruitment'}
+                eyebrow={tab === 'jobs' ? 'Careers' : 'Recruitment'}
                 title={copy.title}
                 subtitle={pageSubtitle}
                 actions={
                     tab === 'jobs' ? (
-                        <div className="ats-open-filters">
-                            <input
-                                type="search"
-                                className="cm-input ats-internal-jobs__search"
-                                aria-label="Search internal jobs"
-                                placeholder="Search jobs"
-                                value={jobQuery}
-                                onChange={(event) => setJobQuery(event.target.value)}
-                            />
-                            {[
-                                { key: 'dept', label: 'Department', value: jobDept, set: setJobDept, options: jobFilterOptions.departments },
-                                { key: 'emp', label: 'Employment Type', value: jobEmpType, set: setJobEmpType, options: jobFilterOptions.employmentTypes },
-                                { key: 'loc', label: 'Location', value: jobLoc, set: setJobLoc, options: jobFilterOptions.locations },
-                            ].map((f) => (
-                                <div key={f.key} className="relative">
-                                    <button
-                                        type="button"
-                                        className={`ats-open-filter-pill ${f.value ? 'ats-open-filter-pill--active' : ''}`}
-                                        aria-expanded={openJobFilter === f.key}
-                                        data-hrms-popup-trigger
-                                        onClick={() => {
-                                            setShowMoreJobFilters(false);
-                                            setOpenJobFilter(openJobFilter === f.key ? null : f.key);
-                                        }}
-                                    >
-                                        <span>{f.value || f.label}</span>
-                                        <FaChevronDown className="h-2.5 w-2.5 shrink-0 opacity-60" />
-                                    </button>
-                                    {openJobFilter === f.key && (
-                                        <div className="ats-open-filter-menu" role="menu">
-                                            <button
-                                                type="button"
-                                                className="ats-open-filter-menu__item"
-                                                onClick={() => { f.set(''); setOpenJobFilter(null); }}
-                                            >
-                                                All {f.label.toLowerCase()}s
-                                            </button>
-                                            {f.options.map((opt) => (
-                                                <button
-                                                    key={opt}
-                                                    type="button"
-                                                    className={`ats-open-filter-menu__item ${f.value === opt ? 'ats-open-filter-menu__item--active' : ''}`}
-                                                    onClick={() => { f.set(opt); setOpenJobFilter(null); }}
-                                                >
-                                                    {opt}
-                                                </button>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-                            <button
-                                type="button"
-                                className={`ats-open-filter-pill ${showSavedOnly ? 'ats-open-filter-pill--active' : ''}`}
-                                aria-pressed={showSavedOnly}
-                                onClick={() => {
-                                    setOpenJobFilter(null);
-                                    setShowMoreJobFilters(false);
-                                    setShowSavedOnly((v) => !v);
-                                }}
-                            >
-                                {showSavedOnly ? <FaBookmark className="h-3 w-3" /> : <FaRegBookmark className="h-3 w-3" />}
-                                <span>Saved{savedJobIds.length > 0 ? ` (${savedJobIds.length})` : ''}</span>
-                            </button>
-                            <div className="relative">
+                        <div className="ats-internal-jobs__toolbar">
+                            <label className="ats-internal-jobs__search">
+                                <FaSearch aria-hidden />
+                                <input
+                                    type="search"
+                                    aria-label="Search internal jobs"
+                                    placeholder="Search by role, team, or location"
+                                    value={jobQuery}
+                                    onChange={(event) => setJobQuery(event.target.value)}
+                                />
+                            </label>
+                            <div className="ats-internal-jobs__filters">
                                 <button
                                     type="button"
-                                    className={`ats-open-filter-pill ${showMoreJobFilters || jobPriority ? 'ats-open-filter-pill--active' : ''}`}
+                                    className="ats-internal-jobs__filter-button"
                                     aria-expanded={showMoreJobFilters}
+                                    aria-controls="internal-job-filters"
                                     data-hrms-popup-trigger
-                                    onClick={() => {
-                                        setOpenJobFilter(null);
-                                        setShowMoreJobFilters((v) => !v);
-                                    }}
+                                    onClick={() => setShowMoreJobFilters((open) => !open)}
                                 >
-                                    <FaSlidersH className="h-3 w-3" />
-                                    <span>More Filters</span>
+                                    <FaSlidersH aria-hidden /> Filters <FaChevronDown aria-hidden />
                                 </button>
                                 {showMoreJobFilters && (
-                                    <div className="ats-open-filter-menu ats-open-filter-menu--end" role="menu">
-                                        <p className="ats-open-filter-menu__label">Priority</p>
-                                        <button
-                                            type="button"
-                                            className={`ats-open-filter-menu__item ${!jobPriority ? 'ats-open-filter-menu__item--active' : ''}`}
-                                            onClick={() => { setJobPriority(''); setShowMoreJobFilters(false); }}
-                                        >
-                                            All priorities
-                                        </button>
-                                        {(jobFilterOptions.priorities.length ? jobFilterOptions.priorities : ['High', 'Medium', 'Low']).map((p) => (
-                                            <button
-                                                key={p}
-                                                type="button"
-                                                className={`ats-open-filter-menu__item ${jobPriority === p ? 'ats-open-filter-menu__item--active' : ''}`}
-                                                onClick={() => { setJobPriority(p); setShowMoreJobFilters(false); }}
-                                            >
-                                                {p}
-                                            </button>
+                                    <div id="internal-job-filters" className="ats-internal-jobs__filter-panel" data-hrms-popup>
+                                        {[
+                                            { label: 'Department', value: jobDept, set: setJobDept, options: jobFilterOptions.departments },
+                                            { label: 'Employment type', value: jobEmpType, set: setJobEmpType, options: jobFilterOptions.employmentTypes },
+                                            { label: 'Location', value: jobLoc, set: setJobLoc, options: jobFilterOptions.locations },
+                                            { label: 'Priority', value: jobPriority, set: setJobPriority, options: jobFilterOptions.priorities },
+                                        ].map(({ label, value, set, options }) => (
+                                            <label key={label}>
+                                                {label}
+                                                <select className="cm-input" value={value} onChange={(event) => set(event.target.value)}>
+                                                    <option value="">Any</option>
+                                                    {options.map((option) => <option key={option}>{option}</option>)}
+                                                </select>
+                                            </label>
                                         ))}
+                                        <label className="ats-internal-jobs__saved-filter">
+                                            <input type="checkbox" checked={showSavedOnly} onChange={(event) => setShowSavedOnly(event.target.checked)} />
+                                            Saved jobs only
+                                        </label>
                                         {hasActiveJobFilters && (
-                                            <button
-                                                type="button"
-                                                className="ats-open-filter-menu__item"
-                                                onClick={() => {
-                                                    setJobDept('');
-                                                    setJobLoc('');
-                                                    setJobEmpType('');
-                                                    setJobPriority('');
-                                                    setShowSavedOnly(false);
-                                                    setJobQuery('');
-                                                    setShowMoreJobFilters(false);
-                                                    setOpenJobFilter(null);
-                                                }}
-                                            >
-                                                Clear all filters
+                                            <button type="button" className="ats-internal-jobs__filter-button" onClick={() => {
+                                                setJobDept('');
+                                                setJobLoc('');
+                                                setJobEmpType('');
+                                                setJobPriority('');
+                                                setShowSavedOnly(false);
+                                                setJobQuery('');
+                                            }}>
+                                                Clear filters
                                             </button>
                                         )}
                                     </div>
@@ -1028,6 +954,22 @@ const InternalJobsPage = () => {
                 }
             />
 
+            {tab === 'jobs' && !loading && (
+                <dl className="ats-internal-jobs__stats" aria-label="Internal jobs summary">
+                    {[
+                        { label: 'Listed roles', value: jobs.length, icon: FaBriefcase, tone: 'blue' },
+                        { label: 'Showing', value: filteredJobs.length, icon: FaEye, tone: 'violet' },
+                        { label: 'Saved', value: savedJobIds.length, icon: FaRegBookmark, tone: 'amber' },
+                        { label: 'Departments', value: new Set(jobs.map((job) => job.department).filter(Boolean)).size, icon: FaUsers, tone: 'green' },
+                    ].map(({ label, value, icon: Icon, tone }) => (
+                        <div key={label} className={`ats-internal-jobs__stat ats-internal-jobs__stat--${tone}`}>
+                            <Icon aria-hidden />
+                            <div><dt>{label}</dt><dd>{value}</dd></div>
+                        </div>
+                    ))}
+                </dl>
+            )}
+
             <nav className="ats-tabs" aria-label="Hiring sections">
                 {tabs.map((t) => {
                     const Icon = t.icon;
@@ -1081,7 +1023,6 @@ const InternalJobsPage = () => {
                                     <OpenJobCard
                                         key={job._id}
                                         job={job}
-                                        excerptFn={excerpt}
                                         saved={isJobSaved(job._id)}
                                         onToggleSave={toggleSavedJob}
                                         onOpen={(id) => navigate(`/employee/internal-jobs/${id}`)}
