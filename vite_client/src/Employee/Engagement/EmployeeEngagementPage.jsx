@@ -521,8 +521,15 @@ const EmployeeEngagementPage = () => {
                     </div>
                     <div className="employee-engagement-summary">
                         <ActionCard
-                            label="Surveys"
+                            label="Active surveys"
                             count={pendingSurveys.length}
+                            icon={FaClipboardList}
+                            accent={MINT}
+                            onClick={() => setActiveTab('surveys')}
+                        />
+                        <ActionCard
+                            label="Completed surveys"
+                            count={surveys.filter((survey) => survey.completionState === 'completed').length}
                             icon={FaClipboardList}
                             accent={MINT}
                             onClick={() => setActiveTab('surveys')}

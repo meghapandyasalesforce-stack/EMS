@@ -123,8 +123,24 @@
 @media (max-width: 639px) {
   #root .employee-engagement > .page-shell-inner > header { padding: 16px; gap: 16px; }
   #root .employee-engagement > .page-shell-inner > header h1 { font-size: 21px; }
-  #root .employee-engagement .employee-engagement-summary { gap: 6px; }
-  #root .employee-engagement .employee-engagement-count { padding: 7px 8px; gap: 5px; font-size: 11px; }
+  #root .employee-engagement .employee-engagement-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  #root .employee-engagement .employee-engagement-count {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 4px 8px;
+    min-width: 0;
+    padding: 10px;
+    text-align: left;
+  }
+  #root .employee-engagement .employee-engagement-count span { grid-area: 1 / 1 / 2 / -1; overflow-wrap: anywhere; }
+  #root .employee-engagement .employee-engagement-count strong { grid-area: 2 / 1; font-size: 18px; }
+  #root .employee-engagement .employee-engagement-count svg { grid-area: 2 / 2; }
   #root .employee-engagement nav[aria-label='Engagement sections'] { padding: 0 16px; }
   #root .employee-engagement nav[aria-label='Engagement sections'] > div { gap: 18px; }
   #root .employee-engagement nav[aria-label='Engagement sections'] button { font-size: 12px; }
