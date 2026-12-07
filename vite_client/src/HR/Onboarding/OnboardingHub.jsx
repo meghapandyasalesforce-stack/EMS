@@ -795,18 +795,20 @@ const OnboardingHub = () => {
                             </div>
                         </div>
                     )}
-                    <div className="bg-white rounded-xl shadow-md p-10 text-center">
-                        <FaCalendarAlt className="mx-auto text-6xl text-indigo-300 mb-4" />
-                        <h2 className="text-2xl font-bold text-gray-800 mb-2">
-                            {!wf ? 'No Onboarding Workflow' : 'Onboarding Being Prepared'}
+                    <div className="rounded-2xl border border-gray-200 bg-white px-5 py-8 text-center sm:px-8">
+                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-theme-primary" aria-hidden="true">
+                            <FaCalendarAlt className="text-xl" />
+                        </div>
+                        <h2 className="mb-2 text-lg font-semibold text-gray-900">
+                            {!wf ? 'No onboarding workflow' : 'Onboarding is being prepared'}
                         </h2>
-                        <p className="text-gray-500 mb-6">
+                        <p className="mx-auto mb-5 max-w-md text-sm leading-relaxed text-gray-600">
                             {!wf
-                                ? 'Your HR team will set up onboarding before your joining date. Contact HR if you have questions.'
-                                : 'HR is still preparing your onboarding. It will appear here once published.'}
+                                ? 'Your onboarding tasks will appear here once HR assigns them.'
+                                : 'Your onboarding tasks will appear here once HR publishes them.'}
                         </p>
-                        <button onClick={() => navigate('/dashboard-employee')}
-                            className="px-6 py-2 bg-theme-secondary text-white rounded-lg">Go to Dashboard</button>
+                        <button type="button" onClick={() => navigate('/dashboard-employee')}
+                            className="rounded-lg bg-theme-secondary px-4 py-2.5 text-sm font-medium text-white">Back to dashboard</button>
                     </div>
                 </div>
             </div>

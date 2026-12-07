@@ -677,10 +677,12 @@ const OffboardingHub = () => {
                             </div>
                         </div>
                     )}
-                    <div className="rounded-xl bg-white p-10 text-center shadow-md">
-                        <FaSignOutAlt className="mx-auto mb-4 text-6xl text-gray-300" />
-                        <h2 className="mb-2 text-2xl font-bold text-gray-800">No Offboarding Workflow</h2>
-                        <p className="text-gray-500">There is no active offboarding process assigned to you.</p>
+                    <div className="rounded-2xl border border-gray-200 bg-white px-5 py-8 text-center sm:px-8">
+                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-theme-primary" aria-hidden="true">
+                            <FaSignOutAlt className="text-xl" />
+                        </div>
+                        <h2 className="mb-2 text-lg font-semibold text-gray-900">No offboarding workflow</h2>
+                        <p className="mx-auto max-w-md text-sm leading-relaxed text-gray-600">Your offboarding tasks will appear here once HR assigns them.</p>
                     </div>
                 </div>
             </div>

@@ -168,11 +168,11 @@ const EmployeeLifecycle = () => {
             {!viewingDossier && (
                 <div className="page-shell hrms-lifecycle cm-hrms bg-transparent pt-3">
                     <div className="page-shell-inner space-y-3">
-                        <section className="cm-lifecycle-hero">
+                        <section className={isHrShell ? 'cm-lifecycle-hero' : 'space-y-4'}>
                             {/* Row 1 — title + actions (ZIP hub header) */}
                             <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                                 <div className="min-w-0 space-y-1.5">
-                                    <nav className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--cm-muted)]">
+                                    {isHrShell && <nav className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--cm-muted)]">
                                         <span>Dashboard</span>
                                         <span aria-hidden>›</span>
                                         <span>Hire &amp; Lifecycle</span>
@@ -180,14 +180,14 @@ const EmployeeLifecycle = () => {
                                         <span className="font-semibold text-[var(--cm-on-surface)]">
                                             {lifecycle === 'offboarding' ? 'Offboarding Hub' : 'Onboarding Hub'}
                                         </span>
-                                    </nav>
+                                    </nav>}
                                     <h1 className="text-2xl font-bold tracking-tight text-[var(--cm-inverted)] sm:text-[1.75rem]">
-                                        {lifecycle === 'offboarding'
+                                        {!isHrShell ? 'My employee lifecycle' : lifecycle === 'offboarding'
                                             ? 'Employee Offboarding & Separation'
                                             : 'Employee Onboarding & New Hire Induction'}
                                     </h1>
                                     <p className="max-w-3xl text-sm leading-relaxed text-[var(--cm-muted)]">
-                                        {lifecycle === 'offboarding'
+                                        {!isHrShell ? 'View your onboarding and offboarding tasks and documents.' : lifecycle === 'offboarding'
                                             ? 'Track resignations, clearances, asset returns, and exit compliance across the separation pipeline.'
                                             : 'Monitor pre-boarding readiness, IT provisioning, BGV verification, and Day-1 induction compliance across distributed branches.'}
                                     </p>
@@ -218,7 +218,7 @@ const EmployeeLifecycle = () => {
                             </div>
 
                             {/* Row 2 — compact lifecycle switch + live status */}
-                            <div className="cm-lifecycle-hero__rail">
+                            <div className={isHrShell ? 'cm-lifecycle-hero__rail' : undefined}>
                                 <div
                                     className="cm-lifecycle-tabs cm-lifecycle-tabs--compact"
                                     role="tablist"

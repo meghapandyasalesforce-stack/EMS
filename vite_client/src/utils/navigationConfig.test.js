@@ -86,15 +86,15 @@ describe('navigationConfig — Me portal', () => {
       '/employee/leave-attendance',
       '/my-attendance-regularization',
       '/my-comp-off',
+      '/employee/documents-id',
+      '/employee-payroll',
+      '/employee/calendar',
       '/employee/projects',
       '/employee/engagement',
       '/one-on-one',
       '/employee/benefits-learning',
       '/employee/internal-jobs',
       '/onboarding',
-      '/employee/documents-id',
-      '/employee/calendar',
-      '/employee-payroll',
       '/profile-details',
     ]);
     for (const destination of items) {

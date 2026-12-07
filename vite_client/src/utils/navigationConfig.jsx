@@ -529,15 +529,15 @@ const getEmployeeNavigation = () => [
     { path: "/employee/leave-attendance", name: "Leave & attendance", icon: <IoBookmarks /> },
     { path: "/my-attendance-regularization", name: "Regularization", icon: <FaClock /> },
     { path: "/my-comp-off", name: "Comp-Off", icon: <FaClock /> },
+    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
+    { path: "/employee-payroll", name: "Payroll", icon: <FaMoneyBill /> },
+    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> },
     { path: "/employee/projects", name: "Projects", icon: <VscProject /> },
     { path: "/employee/engagement", name: "Engagement", icon: <FaBell /> },
     { path: "/one-on-one", name: "One-on-One", icon: <FaUserCheck /> },
     { path: "/employee/benefits-learning", name: "Benefits & learning", icon: <FaGift /> },
     { path: "/employee/internal-jobs", name: "Internal jobs", icon: <FaHandshake /> },
     { path: "/onboarding", name: "My lifecycle", icon: <FaUserCheck /> },
-    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
-    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> },
-    { path: "/employee-payroll", name: "Payroll", icon: <FaMoneyBill /> },
     { path: "/profile-details", name: "Profile", icon: <CgProfile /> },
 ];
 
