@@ -645,7 +645,7 @@ const EmployeeCalendar = () => {
 
               {viewMode === 'week' && (
                 <div className="space-y-3">
-                  <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-7 sm:overflow-visible sm:pb-0">
+                  <div className="grid grid-cols-7 gap-1 sm:gap-2">
                     {getWeekDays(selectedDate).map((dateObj) => {
                       const day = dateObj.getDate();
                       const month = dateObj.getMonth() + 1;
@@ -660,19 +660,22 @@ const EmployeeCalendar = () => {
                           type="button"
                           key={dateObj.toISOString()}
                           onClick={() => setSelectedDate(dateObj)}
-                          className={`min-w-[4.5rem] shrink-0 rounded-xl border p-3 text-left sm:min-w-0 ${
+                          aria-label={dateObj.toLocaleDateString(undefined, { dateStyle: 'full' })}
+                          aria-pressed={selected}
+                          className={`min-h-14 min-w-0 rounded-lg border px-0.5 py-1.5 text-center sm:rounded-xl sm:p-3 sm:text-left ${
                             inCurrentMonth ? 'border-slate-200 bg-white' : 'border-slate-100 bg-slate-50'
                           } ${today ? 'ring-2 ring-[#20C997]/40' : ''} ${selected ? 'border-[#20C997]' : ''}`}
                         >
-                          <p className="text-xs font-semibold uppercase text-slate-500">
-                            {dateObj.toLocaleDateString(undefined, { weekday: 'short' })}
+                          <p aria-hidden="true" className="text-[10px] font-semibold uppercase text-slate-500 sm:text-xs">
+                            <span className="sm:hidden">{dateObj.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+                            <span className="hidden sm:inline">{dateObj.toLocaleDateString(undefined, { weekday: 'short' })}</span>
                           </p>
-                          <p className="mt-1 text-lg font-bold text-slate-800">{day}</p>
-                          <div className="mt-2 flex flex-wrap gap-1">
+                          <p className="text-sm font-bold text-slate-800 sm:mt-1 sm:text-lg">{day}</p>
+                          <div aria-hidden="true" className="mt-1 flex flex-wrap justify-center gap-0.5 sm:mt-2 sm:justify-start sm:gap-1">
                             {events.slice(0, 3).map((event) => (
                               <span
                                 key={event._id || event.name}
-                                className={`h-2 w-2 rounded-full ${getEventTypeColor(event.type)}`}
+                                className={`h-1 w-1 rounded-full sm:h-2 sm:w-2 ${getEventTypeColor(event.type)}`}
                               />
                             ))}
                           </div>
