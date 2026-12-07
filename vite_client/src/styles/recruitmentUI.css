@@ -12474,12 +12474,16 @@
 
 /* Internal jobs board */
 .ats-ui.ats-internal-jobs {
-  --jobs-ink: #101b38;
-  --jobs-muted: #445674;
-  --jobs-blue: #075de8;
+  --jobs-ink: var(--color-slate-900, #0f172a);
+  --jobs-muted: var(--color-slate-600, #475569);
+  --jobs-action: var(--me-primary-pressed, var(--color-primary-deep));
   --jobs-border: #dbe4f2;
   background: #f5f8fd;
   min-height: 100%;
+  color: var(--jobs-ink);
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 .ats-ui.ats-internal-jobs .ats-page-inner {
@@ -12501,8 +12505,8 @@
 
 .ats-ui.ats-internal-jobs .ats-page-title {
   color: var(--jobs-ink);
-  font-size: clamp(1.5rem, 3vw, 2rem);
-  line-height: 1.15;
+  font-size: var(--text-2xl, 1.5rem);
+  line-height: var(--text-2xl--line-height, 1.33);
 }
 
 .ats-ui.ats-internal-jobs .ats-eyebrow {
@@ -12552,7 +12556,7 @@
   border-radius: 0.65rem;
   background: #fff;
   color: var(--jobs-ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ats-internal-jobs__filter-panel {
@@ -12618,8 +12622,8 @@
   color: var(--jobs-accent);
 }
 
-.ats-internal-jobs__stat dt { font-size: 0.8125rem; font-weight: 650; }
-.ats-internal-jobs__stat dd { margin: 0; font-size: 1.45rem; font-weight: 750; line-height: 1.2; }
+.ats-internal-jobs__stat dt { font-size: 0.8125rem; font-weight: 600; }
+.ats-internal-jobs__stat dd { margin: 0; font-size: var(--text-2xl, 1.5rem); font-weight: 700; line-height: 1.2; }
 
 .ats-ui.ats-internal-jobs .ats-tabs {
   gap: 0.375rem;
@@ -12636,11 +12640,11 @@
   border: 0;
   border-radius: 0.55rem;
   color: var(--jobs-ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ats-ui.ats-internal-jobs .ats-tabs .ats-tab--active {
-  background: var(--jobs-blue);
+  background: var(--jobs-action);
   color: #fff;
 }
 
@@ -12650,7 +12654,7 @@
   margin: 0;
   color: var(--jobs-ink);
   font-size: 0.875rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .ats-ui.ats-internal-jobs .ats-open-grid {
@@ -12675,28 +12679,42 @@
 
 .ats-ui.ats-internal-jobs .ats-open-card__icon {
   flex: none;
-  background: #e4eeff;
-  color: var(--jobs-blue);
+  background: var(--me-tertiary, var(--ats-neutral));
+  color: var(--jobs-action);
 }
 
-.ats-ui.ats-internal-jobs .ats-open-card__title { color: var(--jobs-ink); }
+.ats-ui.ats-internal-jobs .ats-open-card__title {
+  color: var(--jobs-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
 .ats-ui.ats-internal-jobs .ats-open-card__dept,
 .ats-ui.ats-internal-jobs .ats-open-card__meta,
 .ats-ui.ats-internal-jobs .ats-open-card__save { color: var(--jobs-muted); }
-.ats-ui.ats-internal-jobs .ats-open-card__save--on { color: var(--jobs-blue); }
+.ats-ui.ats-internal-jobs .ats-open-card__save--on { color: var(--jobs-action); }
 
 .ats-ui.ats-internal-jobs .ats-open-card__cta {
   gap: 0.5rem;
   min-height: 2.5rem;
   margin-top: 0;
-  border-color: var(--jobs-blue);
+  border-color: var(--jobs-action);
   border-radius: 2rem;
-  color: var(--jobs-blue);
+  color: var(--jobs-action);
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .ats-ui.ats-internal-jobs .ats-open-card__cta:hover {
-  background: #e8f0ff;
-  color: var(--jobs-blue);
+  background: var(--me-tertiary, var(--ats-neutral));
+  color: var(--jobs-action);
+}
+
+@media (min-width: 1024px) {
+  .ats-ui.ats-internal-jobs .ats-page-title {
+    font-size: var(--text-3xl, 1.875rem);
+    line-height: var(--text-3xl--line-height, 1.2);
+  }
 }
 
 @media (max-width: 1023px) {
@@ -12715,6 +12733,6 @@
 }
 
 .ats-ui.ats-internal-jobs :is(button, input, select):focus-visible {
-  outline: 2px solid var(--jobs-blue);
+  outline: 2px solid var(--jobs-action);
   outline-offset: 2px;
 }
