@@ -446,11 +446,11 @@ const HR_MANAGER_PRIORITY = [
     '/all-attendance-history',
     '/admin-payroll',
     '/employees',
-    '/recruitment',
     '/organization/chart',
     '/documents',
     '/admin/document-management',
     '/id-card-generator',
+    '/recruitment',
 ];
 
 const orderHrNavigation = (items, priorityPaths) => {
