@@ -383,6 +383,9 @@ const getManagerNavigation = (profile) => {
     { path: "/leave-management", name: "Leave management", icon: <FaCalendarAlt />, permissions: [PERMISSIONS.LEAVE_VIEW_TEAM, PERMISSIONS.LEAVE_VIEW_ALL] },
     { path: "/employee/leave-attendance", name: "Leave & attendance", icon: <FaChartLine /> },
     { path: "/all-attendance-history", name: "Team attendance", icon: <IoBookmarks />, permissions: [PERMISSIONS.ATTENDANCE_VIEW_TEAM, PERMISSIONS.ATTENDANCE_VIEW_ALL] },
+    { path: "/employee-payroll", name: "My payroll", icon: <FaMoneyBill /> },
+    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
+    { path: "/employee/document-requests", name: "Document requests", icon: <FaFileAlt /> },
     { path: "/projects", name: "Projects", icon: <FaProjectDiagram />, permissions: [PERMISSIONS.PROJECT_ADMIN_VIEW, PERMISSIONS.EMPLOYEE_VIEW_ALL] },
     { path: "/manager/attendance-regularization", name: "WFH & Regularization", icon: <FaClock /> },
     { path: "/comp-off-requests", name: "Comp-off requests", icon: <FaClock /> },
@@ -392,10 +395,7 @@ const getManagerNavigation = (profile) => {
     { path: "/employee/engagement", name: "Engagement", icon: <FaBell />, permissions: [PERMISSIONS.ENGAGEMENT_SURVEY_TAKE, PERMISSIONS.ENGAGEMENT_FEEDBACK_SUBMIT, PERMISSIONS.ENGAGEMENT_RECOGNITION_GIVE, PERMISSIONS.ENGAGEMENT_MANAGE] },
     { path: "/engagement", name: "Team analytics", icon: <FaChartBar />, permissions: [PERMISSIONS.ENGAGEMENT_ANALYTICS_TEAM] },
     { path: "/employee/internal-jobs", name: "Hiring/Internal jobs", icon: <FaHandshake /> },
-    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> },
-    { path: "/employee-payroll", name: "My payroll", icon: <FaMoneyBill /> },
-    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
-    { path: "/employee/document-requests", name: "Document requests", icon: <FaFileAlt /> }
+    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> }
 ];
     
 
