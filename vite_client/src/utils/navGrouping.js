@@ -117,7 +117,9 @@ export const NAV_GROUP_DEFS = [
 export const buildSidebarNavTree = (items = []) => {
   if (!Array.isArray(items) || items.length === 0) return [];
 
-  const byPath = new Map(items.map((item) => [item.path, item]));
+  const byPath = new Map(
+    items.filter((item) => !item.standalone).map((item) => [item.path, item])
+  );
 
   let activeGroups = NAV_GROUP_DEFS.map((def) => {
     const children = def.childPaths.map((p) => byPath.get(p)).filter(Boolean);
