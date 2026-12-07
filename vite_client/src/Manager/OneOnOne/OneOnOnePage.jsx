@@ -778,7 +778,7 @@ const OneOnOnePage = ({ onBackToReceive = null, focusMeetingId: focusMeetingIdPr
                 </div>
 
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/70 p-2">
-                    <div className="flex gap-1 overflow-x-auto">
+                    <div role="group" aria-label="Meeting status" className="grid w-full min-w-0 grid-cols-2 gap-1 sm:flex sm:w-auto sm:flex-wrap">
                         {FILTERS.map((filter) => {
                             const selected = filterKey === filter.key;
                             return (
@@ -787,7 +787,7 @@ const OneOnOnePage = ({ onBackToReceive = null, focusMeetingId: focusMeetingIdPr
                                     type="button"
                                     aria-pressed={selected}
                                     onClick={() => setFilterKey(filter.key)}
-                                    className={`shrink-0 rounded-xl px-3.5 py-1.5 text-sm font-medium ${selected ? 'bg-white font-semibold text-[#0a8f6c] shadow-sm' : 'text-slate-500 hover:text-[#0E2B3D]'}`}
+                                    className={`min-h-[44px] min-w-0 rounded-xl px-2 py-1.5 text-sm font-medium sm:px-3.5 ${selected ? 'bg-white font-semibold text-[#0a8f6c] shadow-sm' : 'text-slate-500 hover:text-[#0E2B3D]'}`}
                                 >
                                     {filter.label} ({counts[filter.key] || 0})
                                 </button>
