@@ -320,19 +320,19 @@ const getAdminNavigation = () => [
 const getExecutiveNavigation = (position) => {
     const baseItems = [
         { path: "/dashboard-administration", name: "Dashboard", icon: <FaCrown /> },
+        { path: "/admin/reports", name: "Reports & analytics", icon: <FaChartBar /> },
+        { path: "/admin-payroll", name: "Payroll", icon: <FaMoneyBill />, permissions: [PERMISSIONS.PAYROLL_VIEW_ALL] },
+        { path: "/all-attendance-history", name: "Attendance", icon: <IoBookmarks />, permissions: [PERMISSIONS.ATTENDANCE_VIEW_ALL, PERMISSIONS.ATTENDANCE_VIEW_TEAM] },
+        { path: "/leave-management", name: "Leave management", icon: <FaCalendarAlt />, permissions: [PERMISSIONS.LEAVE_VIEW_ALL, PERMISSIONS.LEAVE_VIEW_TEAM] },
         { path: "/organization/chart", name: "Organization", icon: <FaBuilding /> },
         { path: "/employees", name: "Employees", icon: <FaUsers /> },
         { path: "/onboarding", name: "Employee lifecycle", icon: <FaUserCheck /> },
         { path: "/projects", name: "Projects", icon: <FaProjectDiagram /> },
-        { path: "/admin-payroll", name: "Payroll", icon: <FaMoneyBill />, permissions: [PERMISSIONS.PAYROLL_VIEW_ALL] },
-        { path: "/all-attendance-history", name: "Attendance", icon: <IoBookmarks />, permissions: [PERMISSIONS.ATTENDANCE_VIEW_ALL, PERMISSIONS.ATTENDANCE_VIEW_TEAM] },
         { path: "/comp-off-requests", name: "Comp-off requests", icon: <FaClock /> },
-        { path: "/leave-management", name: "Leave management", icon: <FaCalendarAlt />, permissions: [PERMISSIONS.LEAVE_VIEW_ALL, PERMISSIONS.LEAVE_VIEW_TEAM] },
         { path: "/employee/engagement", name: "Engagement", icon: <FaBell />, permissions: [PERMISSIONS.ENGAGEMENT_SURVEY_TAKE, PERMISSIONS.ENGAGEMENT_FEEDBACK_SUBMIT, PERMISSIONS.ENGAGEMENT_RECOGNITION_GIVE, PERMISSIONS.ENGAGEMENT_MANAGE] },
         { path: "/benefits", name: "Benefits", icon: <FaGift /> },
         { path: "/learning", name: "Learning & development", icon: <FaGraduationCap /> },
         { path: "/calendar-management", name: "Calendar", icon: <FaCalendarAlt /> },
-        { path: "/admin/reports", name: "Reports & analytics", icon: <FaChartBar /> },
         { path: "/organization/subscription", name: "Subscription", icon: <FaCreditCard /> },
         { path: "/admin-settings", name: "Settings", icon: <FaCog /> }
     ];
@@ -361,14 +361,14 @@ const getProjectManagerNavigation = () => [
     { path: "/dashboard-manager", name: "Dashboard", icon: <FaUserTie /> },
     { path: "/projects", name: "Projects", icon: <FaProjectDiagram />, permissions: [PERMISSIONS.PROJECT_ADMIN_VIEW, PERMISSIONS.EMPLOYEE_VIEW_ALL] },
     { path: "/employee/leave-attendance", name: "Leave & attendance", icon: <FaChartLine /> },
+    { path: "/employee-payroll", name: "My payroll", icon: <FaMoneyBill /> },
+    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
+    { path: "/employee/document-requests", name: "Document requests", icon: <FaFileAlt /> },
     { path: "/my-attendance-regularization", name: "WFH & Regularization", icon: <FaClock /> },
     { path: "/my-comp-off", name: "Comp-Off", icon: <FaClock /> },
     { path: "/employee/internal-jobs", name: "Internal jobs", icon: <FaHandshake /> },
     { path: "/employee/engagement", name: "Engagement", icon: <FaBell />, permissions: [PERMISSIONS.ENGAGEMENT_SURVEY_TAKE, PERMISSIONS.ENGAGEMENT_FEEDBACK_SUBMIT, PERMISSIONS.ENGAGEMENT_RECOGNITION_GIVE, PERMISSIONS.ENGAGEMENT_MANAGE] },
-    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> },
-    { path: "/employee-payroll", name: "My payroll", icon: <FaMoneyBill /> },
-    { path: "/employee/documents-id", name: "Documents & ID", icon: <FaFolderOpen /> },
-    { path: "/employee/document-requests", name: "Document requests", icon: <FaFileAlt /> },
+    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> }
 ];
 
 /**
@@ -493,12 +493,12 @@ const getHRNavigation = () => getHRManagerNavigation();
  */
 const getFinanceNavigation = () => [
     { path: "/dashboard-finance", name: "Dashboard", icon: <FaDollarSign /> },
-    { path: "/onboarding", name: "Employee lifecycle", icon: <FaUserCheck /> },
     { path: "/admin-payroll", name: "Payroll", icon: <FaMoneyBill />, permissions: [PERMISSIONS.PAYROLL_VIEW_ALL] },
-    { path: "/salary-structure", name: "Salary structure", icon: <FaDollarSign />, permissions: [PERMISSIONS.PAYROLL_EDIT, PERMISSIONS.PAYROLL_CREATE] },
     { path: "/admin/reports/payroll", name: "Financial reports", icon: <FaChartBar /> },
-    { path: "/employees", name: "Employees", icon: <FaUsers /> },
     { path: "/my-leave", name: "My leave", icon: <FaCalendarAlt /> },
+    { path: "/employees", name: "Employees", icon: <FaUsers /> },
+    { path: "/onboarding", name: "Employee lifecycle", icon: <FaUserCheck /> },
+    { path: "/salary-structure", name: "Salary structure", icon: <FaDollarSign />, permissions: [PERMISSIONS.PAYROLL_EDIT, PERMISSIONS.PAYROLL_CREATE] },
     { path: "/my-attendance-regularization", name: "WFH & Regularization", icon: <FaClock /> },
     { path: "/my-comp-off", name: "Comp-Off", icon: <FaClock /> },
     { path: "/employee/engagement", name: "Engagement", icon: <FaBell />, permissions: [PERMISSIONS.ENGAGEMENT_SURVEY_TAKE, PERMISSIONS.ENGAGEMENT_FEEDBACK_SUBMIT, PERMISSIONS.ENGAGEMENT_RECOGNITION_GIVE, PERMISSIONS.ENGAGEMENT_MANAGE] },
@@ -511,16 +511,15 @@ const getFinanceNavigation = () => [
  */
 const getTechNavigation = () => [
     { path: "/dashboard/tech", name: "Dashboard", icon: <FaProjectDiagram /> },
-    { path: "/onboarding", name: "Employee lifecycle", icon: <FaUserCheck /> },
     { path: "/projects", name: "Projects", icon: <FaProjectDiagram /> },
     { path: "/employee/projects", name: "My projects", icon: <VscProject /> },
     { path: "/employee/leave-attendance", name: "Leave & attendance", icon: <IoBookmarks /> },
+    { path: "/employee-payroll", name: "Payroll", icon: <FaMoneyBill /> },
+    { path: "/onboarding", name: "Employee lifecycle", icon: <FaUserCheck /> },
     { path: "/my-attendance-regularization", name: "WFH & Regularization", icon: <FaClock /> },
     { path: "/my-comp-off", name: "Comp-Off", icon: <FaClock /> },
     { path: "/employee/engagement", name: "Engagement", icon: <FaBell />, permissions: [PERMISSIONS.ENGAGEMENT_SURVEY_TAKE, PERMISSIONS.ENGAGEMENT_FEEDBACK_SUBMIT, PERMISSIONS.ENGAGEMENT_RECOGNITION_GIVE, PERMISSIONS.ENGAGEMENT_MANAGE] },
-    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> },
-    { path: "/employee-payroll", name: "Payroll", icon: <FaMoneyBill /> },
-
+    { path: "/employee/calendar", name: "Calendar", icon: <FaCalendarAlt /> }
 ];
 
 /** Employee-only navigation, ordered to match the sidebar reference. */
