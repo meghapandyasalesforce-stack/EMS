@@ -12,6 +12,7 @@ import {
   FiFilter,
   FiDownload,
   FiActivity,
+  FiChevronDown,
   FiChevronLeft,
   FiChevronRight,
   FiHome,
@@ -881,36 +882,50 @@ const AllAttendanceStatsComponent = () => {
   return (
     <div className="attendance-suite page-shell min-h-screen">
       <div className="page-shell-inner hrms-stack">
-        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div><h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Attendance &amp; Time Tracking Suite</h1><p className="attendance-suite__subtitle">Monitor live workforce presence, analyze attendance history, and manage time anomalies.</p></div>
-          <div className="flex flex-wrap items-center gap-2">
+        <header className="attendance-suite__header">
+          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Attendance &amp; Time Tracking</h1>
+          <div className="attendance-suite__actions">
             <button
               type="button"
               onClick={() => navigate('/attendance-regularization')}
-              className="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm"
-              style={{ background: TEAL }}
+              className="attendance-suite__regularization"
             >
-              <FiActivity className="h-4 w-4" />
-              Regularization & WFH
+              <FiActivity aria-hidden="true" />
+              Regularization &amp; WFH
             </button>
             <div className="attendance-suite__export">
-              <button type="button" aria-expanded={exportMenuOpen} onClick={() => setExportMenuOpen(!exportMenuOpen)} className="attendance-suite__export-trigger"><FiDownload /> Export Excel</button>
-              {exportMenuOpen && <div className="attendance-suite__export-menu"><button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('date'); }}>Export by date</button><button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('month'); }}>Export by month</button></div>}
+              <button
+                type="button"
+                aria-expanded={exportMenuOpen}
+                onClick={() => setExportMenuOpen((open) => !open)}
+                className="attendance-suite__export-trigger"
+              >
+                <FiDownload aria-hidden="true" />
+                {exporting ? 'Exporting…' : 'Export'}
+                <FiChevronDown aria-hidden="true" />
+              </button>
+              {exportMenuOpen && (
+                <div className="attendance-suite__export-menu">
+                  <button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('date'); }}>
+                    Export by date
+                  </button>
+                  <button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('month'); }}>
+                    Export by month
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exporting || team.loading}
+                    onClick={() => { setExportMenuOpen(false); handleExportCsv(); }}
+                  >
+                    Export filtered history
+                  </button>
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={exporting || team.loading}
-              className="inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold text-white shadow-sm disabled:opacity-50"
-              style={{ background: TEAL }}
-            >
-              <FiDownload className="h-4 w-4" />
-              {exporting ? 'Exporting…' : 'Export Excel'}
-            </button>
           </div>
         </header>
         <nav className="attendance-suite__tabs" aria-label="Attendance views">
-          <button type="button" aria-pressed={suiteView === 'overview'} onClick={() => setSuiteView('overview')}>Today Overview</button>
+          <button type="button" aria-pressed={suiteView === 'overview'} onClick={() => setSuiteView('overview')}>Today</button>
           <button type="button" aria-pressed={suiteView === 'history'} onClick={() => setSuiteView('history')}>Attendance History</button>
         </nav>
         {suiteView === 'overview' && <TodayStatusComponent embedded onHistory={() => setSuiteView('history')} />}
