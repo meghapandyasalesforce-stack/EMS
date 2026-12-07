@@ -372,13 +372,25 @@ const LeaveManagement = () => {
       <div className="page-shell-inner hrms-stack !gap-3 sm:!gap-4">
         <div className="min-w-0 space-y-3 sm:space-y-4">
           <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-                Leave Management
-              </h1>
-              <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
-                Review and manage team absence requests.
-              </p>
+            <div className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                  Leave Management
+                </h1>
+                <p className="mt-0.5 text-xs text-slate-600 sm:text-sm">
+                  Review and manage team absence requests.
+                </p>
+              </div>
+              {activeView === 'leave' && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/leave')}
+                  className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-3 text-xs font-bold text-white transition hover:opacity-95 sm:text-sm lg:hidden"
+                  style={{ background: `linear-gradient(90deg, ${TEAL}, ${TEAL_DARK})` }}
+                >
+                  + New Request
+                </button>
+              )}
             </div>
             {isOrgOwner ? (
               <div className="flex w-full max-w-full overflow-x-auto rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm sm:inline-flex sm:w-fit">
@@ -828,14 +840,6 @@ const LeaveManagement = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('/leave')}
-            className="inline-flex w-fit self-start max-sm:min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-md transition hover:opacity-95 sm:self-auto lg:hidden"
-            style={{ background: `linear-gradient(90deg, ${TEAL}, ${TEAL_DARK})` }}
-          >
-            + New Request
-          </button>
           </>
           )}
         </div>
