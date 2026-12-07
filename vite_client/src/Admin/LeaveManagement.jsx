@@ -517,17 +517,18 @@ const LeaveManagement = () => {
               })}
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap" role="group" aria-label="Filter by month">
               {monthNames.map((label, idx) => {
                 const active = monthFilter === idx;
                 return (
                   <button
                     key={label}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setMonthFilter(active ? null : idx)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition sm:text-xs ${
+                    className={`min-h-[44px] min-w-0 rounded-md px-1 py-1 text-[11px] font-semibold transition sm:min-h-0 sm:px-2.5 sm:text-xs ${
                       active
-                        ? 'bg-[#0E9370]/15 text-[#0a8f6c] ring-1 ring-[#0E9370]/35'
+                        ? 'bg-[#0E9370]/15 text-[#0a8f6c] ring-1 ring-inset ring-[#0E9370]/35'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
