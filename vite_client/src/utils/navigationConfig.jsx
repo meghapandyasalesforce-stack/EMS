@@ -453,23 +453,27 @@ const HR_MANAGER_PRIORITY = [
     '/id-card-generator',
 ];
 
-/** HR Manager — daily operations first */
-const getHRManagerNavigation = () => {
-    const itemsByPath = new Map(HR_NAV_ITEMS.map((item) => [item.path, item]));
-    const priorityItems = HR_MANAGER_PRIORITY.map((path) => itemsByPath.get(path));
-    const remainingItems = HR_NAV_ITEMS.filter(
-        (item) => item.path !== '/projects' && !HR_MANAGER_PRIORITY.includes(item.path)
-    );
+const orderHrNavigation = (items, priorityPaths) => {
+    const itemsByPath = new Map(items.map((item) => [item.path, item]));
+    const priorityItems = priorityPaths.map((path) => itemsByPath.get(path));
+    const remainingItems = items.filter((item) => !priorityPaths.includes(item.path));
 
     return [...priorityItems, ...remainingItems].map((item) =>
         item.path === '/admin/pending-approvals' ? { ...item, standalone: true } : item
     );
 };
 
-/** HR Executive — no Projects or admin Payroll; keeps My Payroll */
+const getHRManagerNavigation = () =>
+    orderHrNavigation(
+        HR_NAV_ITEMS.filter((item) => item.path !== '/projects'),
+        HR_MANAGER_PRIORITY
+    );
+
+/** HR Executive — no Projects or admin Payroll */
 const getHRExecutiveNavigation = () =>
-    HR_NAV_ITEMS.filter(
-        (item) => item.path !== '/projects' && item.path !== '/admin-payroll'
+    orderHrNavigation(
+        HR_NAV_ITEMS.filter((item) => item.path !== '/projects' && item.path !== '/admin-payroll'),
+        HR_MANAGER_PRIORITY.map((path) => path === '/admin-payroll' ? '/employee-payroll' : path)
     );
 
 const getHrPortalNavigation = (permissionFlags = {}) => {
