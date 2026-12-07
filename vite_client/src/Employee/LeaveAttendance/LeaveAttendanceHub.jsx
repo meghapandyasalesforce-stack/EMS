@@ -14,6 +14,7 @@ import {
   FiX,
   FiUsers,
   FiArrowLeft,
+  FiArrowRight,
   FiLoader,
   FiDownload,
   FiFileText,
@@ -1045,11 +1046,11 @@ const LeaveAttendanceHub = () => {
         </div>
 
         <section className="leave-attendance-hub la-hub--stitch hrms-mobile-full min-w-0 rounded-2xl border border-[#E2E8F0] bg-[#FFFFFF] p-3 shadow-sm md:p-4">
-          <div className="la-panel-tabs la-panel-tabs--stitch" role="tablist">
+          <div className="la-panel-tabs la-panel-tabs--stitch" role="tablist" aria-label="Leave and attendance">
             {[
               { id: 'attendance-log', label: 'Attendance log', short: 'Attendance', Icon: FiFileText },
               { id: 'leave-summary', label: 'Leave summary', short: 'Leave', Icon: FiCalendar },
-              { id: 'regularization-history', label: 'Regularization history', short: 'Regularization', Icon: FiClock },
+              { id: 'regularization-history', label: 'Regularization history', short: 'Regularize', Icon: FiClock },
               { id: 'wfh-request', label: 'Work From Home', short: 'WFH', Icon: FiHome },
             ].map((tab) => (
               <button
@@ -1057,6 +1058,7 @@ const LeaveAttendanceHub = () => {
                 type="button"
                 role="tab"
                 aria-selected={panelTab === tab.id}
+                aria-label={tab.label}
                 title={tab.label}
                 onClick={() => setPanelTab(tab.id)}
                 className={panelTab === tab.id ? 'is-active' : ''}
@@ -1984,23 +1986,27 @@ const LeaveAttendanceHub = () => {
 
           {panelTab === 'regularization-history' && (
             <div>
-              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm font-semibold uppercase tracking-wide text-[#334155]">
-                  Regularization history —{' '}
-                  {calendarCursor.toLocaleString('default', { month: 'long' })} {calendarCursor.getFullYear()}
-                </p>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-slate-900">Regularization history</h2>
+                  <p className="text-xs text-slate-600">
+                    {calendarCursor.toLocaleString('default', { month: 'long' })} {calendarCursor.getFullYear()}
+                  </p>
+                </div>
                 <button
+                  type="button"
                   onClick={() => navigate('/my-attendance-regularization')}
-                  className="w-full rounded-lg border border-[#CBD5E1] px-3 py-1.5 text-xs font-semibold text-[#475569] hover:border-[#20C997] hover:text-[#0F766E] sm:w-auto"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-[#00694F] hover:bg-[#E8FAF4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E9370]"
                 >
-                  View Full Regularization Page
+                  View all requests <FiArrowRight aria-hidden />
                 </button>
               </div>
 
               <div className="space-y-3 md:hidden">
                 {regularizationHistoryRows.length === 0 ? (
-                  <div className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-4 py-6 text-center text-sm text-[#64748B]">
-                    No regularization requests for this month.
+                  <div className="flex items-center gap-2.5 rounded-lg bg-slate-50 px-3 py-3 text-sm text-slate-600">
+                    <FiClock className="h-4 w-4 shrink-0 text-slate-500" aria-hidden />
+                    <p className="m-0">No regularization requests this month.</p>
                   </div>
                 ) : regularizationHistoryRows.map((row) => (
                   <div key={row._id || row.createdAt} className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-4">
