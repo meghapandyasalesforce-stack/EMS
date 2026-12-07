@@ -12723,8 +12723,29 @@
 
 @media (max-width: 767px) {
   .ats-ui.ats-internal-jobs .ats-open-grid { grid-template-columns: minmax(0, 1fr); }
-  .ats-ui.ats-internal-jobs .ats-toolbar { width: 100%; }
+  .ats-ui.ats-internal-jobs .ats-page-title { font-size: 1.25rem; line-height: 1.3; }
+  .ats-ui.ats-internal-jobs .ats-eyebrow { font-size: 0.75rem; }
+  .ats-ui.ats-internal-jobs .ats-toolbar,
+  .ats-internal-jobs__toolbar { width: 100%; }
   .ats-internal-jobs__search { flex: 1; }
+  .ats-ui.ats-internal-jobs .ats-internal-jobs__search input { font-size: 16px; }
+  .ats-ui.ats-internal-jobs .ats-internal-jobs__search input::placeholder { font-size: 0.875rem; }
+  .ats-internal-jobs__filter-button { font-size: 0.8125rem; }
+  .ats-internal-jobs__stat dt { font-size: 0.75rem; overflow-wrap: anywhere; }
+  .ats-internal-jobs__stat dd { font-size: 1.25rem; }
+  .ats-ui.ats-internal-jobs .ats-tabs { flex-wrap: wrap; overflow: visible; }
+  .ats-ui.ats-internal-jobs .ats-tabs .ats-tab {
+    min-height: 44px;
+    max-width: 100%;
+    padding: 0.4rem 0.625rem;
+    font-size: 0.75rem;
+    white-space: normal;
+    text-align: left;
+  }
+  .ats-ui.ats-internal-jobs .ats-tabs .ats-tab > svg { flex-shrink: 0; }
+  .ats-internal-jobs__count { font-size: 0.8125rem; }
+  .ats-ui.ats-internal-jobs .ats-open-card__title { font-size: 0.9375rem; line-height: 1.35; }
+  .ats-ui.ats-internal-jobs .ats-open-card__cta { min-height: 44px; font-size: 0.8125rem; }
 }
 
 @media (max-width: 359px) {
