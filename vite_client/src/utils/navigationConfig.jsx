@@ -444,6 +444,7 @@ const HR_MANAGER_PRIORITY = [
     '/admin/pending-approvals',
     '/leave-management',
     '/all-attendance-history',
+    '/admin-payroll',
     '/employees',
     '/recruitment',
 ];
