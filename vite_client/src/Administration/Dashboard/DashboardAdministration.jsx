@@ -3,13 +3,16 @@ import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
   FiActivity,
+  FiAlertTriangle,
+  FiArrowRight,
+  FiAward,
   FiAlertCircle,
   FiArrowUpRight,
   FiBarChart2,
   FiBriefcase,
   FiCalendar,
   FiClipboard,
-  FiClock,
+  FiChevronRight,
   FiDollarSign,
   FiDownload,
   FiLayers,
@@ -31,7 +34,6 @@ import {
   useEmployees,
   useExecutiveKPIs,
   useExpenses,
-  useFinancialSummary,
   useLeaves,
   usePredictiveAnalytics,
   useProjectPortfolio,
@@ -52,7 +54,7 @@ const EMPTY_EMPLOYEES = [];
 const LEADERSHIP_VIEWS = {
   ceo: { title: "Organization overview", metric: "headcount", panels: ["trend", "approvals", "departments", "projects", "forecast", "roster", "portfolio"] },
   cto: { title: "Technology overview", metric: "completion", panels: ["projects", "portfolio", "departments", "trend", "roster", "forecast", "approvals"] },
-  cfo: { title: "Finance overview", metric: "payroll", panels: ["forecast", "approvals", "trend", "departments", "roster", "projects", "portfolio"] },
+  cfo: { title: "Finance overview", metric: "headcount", panels: ["forecast", "approvals", "trend", "departments", "roster", "projects", "portfolio"] },
   vp: { title: "Performance overview", metric: "utilization", panels: ["departments", "projects", "trend", "roster", "portfolio", "forecast", "approvals"] },
   executive: { title: "Leadership overview", metric: "headcount", panels: ["trend", "departments", "projects", "approvals", "roster", "portfolio", "forecast"] }
 };
@@ -95,7 +97,6 @@ const DashboardAdministration = () => {
   const { data: leavesList = [] } = useLeaves();
   const { data: expensesList = [] } = useExpenses();
 
-  const { data: financialData = {}, isLoading: financialLoading } = useFinancialSummary({ period: selectedPeriod });
   const { data: kpiData = {}, isLoading: kpiLoading } = useExecutiveKPIs({ period: selectedPeriod });
   const { data: alertsData = { alerts: [], total: 0, critical: 0 } } = useCriticalAlerts();
   const { data: portfolioData = {}, isLoading: portfolioLoading } = useProjectPortfolio();
@@ -114,14 +115,13 @@ const DashboardAdministration = () => {
   }, [employeesError]);
 
   const isLoading =
-    employeesLoading || projectsLoading || attendanceLoading || financialLoading || kpiLoading;
+    employeesLoading || projectsLoading || attendanceLoading || kpiLoading;
 
   const totalEmployees = employeeTotal;
   const activeEmployees = employees.filter((emp) => emp.status === "active" || emp.active).length;
   const totalProjects = projects.length;
   const activeProjects = projects.filter((proj) => proj.status === "active" || proj.status === "in-progress").length;
   const attendanceRate = Math.round(attendanceData?.attendanceRate || 0);
-  const financialSummary = financialData?.summary || {};
   const kpis = kpiData || {};
   const alerts = alertsData?.alerts || [];
   const portfolio = portfolioData || {};
@@ -160,16 +160,6 @@ const DashboardAdministration = () => {
 
   const formatProjectStatusLabel = (status) => formatStatusLabel(status || 'unspecified');
 
-  const formatCurrency = (amount) => {
-    if (!amount || Number.isNaN(amount)) return "₹0";
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: "INR",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(amount);
-  };
-
   const displayName = profile?.name || user?.name || user?.username || executiveTitle;
   const greeting = `${getTimeGreeting()}, ${displayName}`;
 
@@ -187,16 +177,6 @@ const DashboardAdministration = () => {
           ? `${activeEmployees.toLocaleString("en-IN")} active · ${inactiveCount} inactive / other`
           : `${activeEmployees.toLocaleString("en-IN")} active`,
       icon: <FiUsers className="h-3.5 w-3.5" />
-    },
-    {
-      id: "average",
-      label: "Avg. in-hand / paid employee",
-      value: formatCurrency(kpis.payroll?.avgPerEmployee || 0),
-      sub:
-        kpis.payroll?.employeesPaid > 0
-          ? `${kpis.payroll.employeesPaid} paid in ${selectedPeriod} · ${activeEmployees} active roster`
-          : `No payroll in ${selectedPeriod} window · ${activeEmployees} active`,
-      icon: <FiDollarSign className="h-3.5 w-3.5" />
     },
     {
       id: "completion",
@@ -219,14 +199,7 @@ const DashboardAdministration = () => {
           value: `${kpis.employees?.utilizationRate ?? "—"}${kpis.employees?.utilizationRate != null ? "%" : ""}`,
           sub: "From executive KPIs",
           icon: <FiActivity className="h-3.5 w-3.5" />
-        },
-    {
-      id: "payroll",
-      label: "Payroll Cost",
-      value: formatCurrency(financialSummary.totalPayroll ?? 0),
-      sub: `${selectedPeriod} window`,
-      icon: <FiBarChart2 className="h-3.5 w-3.5" />
-    }
+        }
   ];
 
   const employeeGrowth = (trendsData?.trends?.employeeGrowth || []).slice(-6);
@@ -266,11 +239,7 @@ const DashboardAdministration = () => {
       ["Active Employees", activeEmployees],
       ["Total Projects", totalProjects],
       ["Active Projects", activeProjects],
-      ["Payroll total (selected period)", financialSummary.totalPayroll ?? 0],
-      ["Avg. in-hand / paid employee", kpis.payroll?.avgPerEmployee ?? 0],
-      ["Employees paid (period)", kpis.payroll?.employeesPaid ?? 0],
       ["Attendance Rate", `${attendanceRate}%`],
-      ["Payroll Trend", predictiveData?.trends?.payroll?.direction || "stable"],
       ["Headcount Trend", predictiveData?.trends?.employees?.direction || "stable"]
     ];
     const csv = reportRows
@@ -303,7 +272,7 @@ const DashboardAdministration = () => {
 
   const featuredMetric = kpiCards.find((card) => card.id === view.metric);
   const supportingMetrics = kpiCards.filter((card) => card.id !== view.metric);
-  const showForecast = alerts.length > 0 || !financialLoading || !predictiveLoading;
+  const showForecast = alerts.length > 0 || !predictiveLoading;
   const panels = {
     trend: (
       <section className="leadership-panel">
@@ -370,9 +339,9 @@ const DashboardAdministration = () => {
     projects: (
       <section className="leadership-panel">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="leadership-panel-title">Top performing projects</h2>
+          <h2 className="leadership-panel-title"><FiAward aria-hidden="true" />Top performing projects</h2>
           <button onClick={() => navigate("/projects")} className="leadership-text-button">
-            View all
+            View all <FiArrowRight aria-hidden="true" />
           </button>
         </div>
         {portfolioLoading ? (
@@ -380,13 +349,13 @@ const DashboardAdministration = () => {
         ) : (
           <div className="space-y-2">
             {filteredProjects.slice(0, 3).map((project, idx) => (
-              <div key={`${project.name}-${idx}`} className="rounded-xl bg-slate-50 p-3">
+              <div key={`${project.name}-${idx}`} className="leadership-project-row">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="break-words text-sm font-semibold text-slate-800">{project.name || "Untitled Project"}</p>
-                    <p className="text-[11px] text-slate-500">Lead: {project.managerName || "NA"}</p>
+                    <p className="leadership-row-title">{project.name || "Untitled Project"}</p>
+                    <p className="leadership-row-description">Lead: {project.managerName || "NA"}</p>
                   </div>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                  <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${
                     project.status === "completed" || project.status === "active"
                       ? "bg-emerald-100 text-emerald-700"
                       : "bg-amber-100 text-amber-700"
@@ -540,12 +509,6 @@ const DashboardAdministration = () => {
         ) : (
           <div className="space-y-1.5 text-xs">
             <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5">
-              <span className="text-slate-600">Payroll trend</span>
-              <span className="font-semibold text-slate-900">
-                {predictiveData.trends?.payroll?.direction || "stable"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5">
               <span className="text-slate-600">Headcount trend</span>
               <span className="font-semibold text-slate-900">
                 {predictiveData.trends?.employees?.direction || "stable"}
@@ -556,13 +519,6 @@ const DashboardAdministration = () => {
               <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
                 <FiCalendar className="h-3 w-3" />
                 {attendanceRate}%
-              </span>
-            </div>
-            <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5">
-              <span className="text-slate-600">Avg payroll</span>
-              <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
-                <FiClock className="h-3 w-3" />
-                {formatCurrency(financialSummary.averagePayroll || 0)}
               </span>
             </div>
             <div className="flex items-center justify-between rounded-lg bg-emerald-50 px-2.5 py-1.5">
@@ -646,30 +602,35 @@ const DashboardAdministration = () => {
               {[featuredMetric, ...supportingMetrics].map((card) => (
                 <article key={card.id} className={`leadership-metric ${card === featuredMetric ? "leadership-metric-featured" : ""}`}>
                   <span className="leadership-metric-icon" aria-hidden="true">{card.icon}</span>
-                  <h2>{card.label}</h2>
-                  <p className="leadership-metric-value">{card.value}</p>
-                  <p className="leadership-metric-caption">{card.sub}</p>
+                  <div className="leadership-metric-copy">
+                    <h2>{card.label}</h2>
+                    <p className="leadership-metric-value">{card.value}</p>
+                    <p className="leadership-metric-caption">{card.sub}</p>
+                  </div>
+                  <span className="leadership-metric-watermark" aria-hidden="true">{card.icon}</span>
                 </article>
               ))}
             </section>
 
             <div className="leadership-overview">
               {panels[firstPanel]}
-              <aside className="leadership-panel leadership-briefing" aria-label="Alerts and insights">
+              <aside className="leadership-panel" aria-label="Critical alerts">
             <div className="leadership-side-section">
-              <h2 className="mb-2 leadership-panel-title">Critical alerts</h2>
+              <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
               <div className="space-y-1.5">
                 {alerts.slice(0, 4).map((alert, idx) => (
                   <button
                     key={`${alert.title}-${idx}`}
                     onClick={() => alert.action && navigate(alert.action)}
-                    className="flex w-full items-start gap-2 rounded-xl bg-slate-50 p-3 text-left hover:bg-slate-100"
+                    type="button"
+                    className="leadership-alert-row"
                   >
-                    <FiAlertCircle className="mt-0.5 h-3.5 w-3.5 text-rose-600" />
-                    <div>
-                      <p className="text-xs font-semibold text-slate-800">{alert.title || "Alert"}</p>
-                      <p className="text-[11px] text-slate-600">{alert.message || "Action required."}</p>
+                    <span className="leadership-alert-icon" aria-hidden="true"><FiAlertCircle /></span>
+                    <div className="min-w-0 flex-1">
+                      <p className="leadership-row-title">{alert.title || "Alert"}</p>
+                      <p className="leadership-row-description">{alert.message || "Action required."}</p>
                     </div>
+                    {alert.action && <FiChevronRight className="shrink-0" aria-hidden="true" />}
                   </button>
                 ))}
                 {alerts.length === 0 && (
@@ -677,7 +638,18 @@ const DashboardAdministration = () => {
                 )}
               </div>
             </div>
-          <div className="leadership-side-section">
+              </aside>
+            </div>
+
+            {isCEO && (
+              <section className="leadership-panel">
+                <h2 className={`mb-2 ${UI_FORM_LABEL_CLASS}`}>Punch in / punch out</h2>
+                <AttendanceBox variant="dashboard" />
+              </section>
+            )}
+
+            <div className="leadership-detail-grid">
+              <section className="leadership-panel">
             <h2 className="mb-3 leadership-panel-title">Key insights</h2>
             {insightsLoading ? (
               <div className="h-52 animate-pulse rounded-xl bg-slate-100" />
@@ -702,18 +674,7 @@ const DashboardAdministration = () => {
                 )}
               </div>
             )}
-          </div>
-              </aside>
-            </div>
-
-            {isCEO && (
-              <section className="leadership-panel">
-                <h2 className={`mb-2 ${UI_FORM_LABEL_CLASS}`}>Punch in / punch out</h2>
-                <AttendanceBox variant="dashboard" />
-              </section>
-            )}
-
-            <div className="leadership-detail-grid">
+          </section>
               {remainingPanels.map((panel) => <React.Fragment key={panel}>{panels[panel]}</React.Fragment>)}
             </div>
           </div>
