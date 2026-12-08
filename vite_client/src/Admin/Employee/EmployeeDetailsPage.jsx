@@ -34,7 +34,11 @@ import {
 } from 'react-icons/fi';
 import { isHR, isManager } from '../../utils/managerHelper';
 import { checkAuthSession } from '../../context/Auth/authSlice';
-import { ORG_POSITION_LEVELS } from '../../constants/orgPositionLevels';
+import {
+  EMPLOYEE_DEPARTMENTS,
+  EMPLOYEE_JOB_TITLES,
+  EMPLOYEE_POSITIONS,
+} from './employeeWorkOptions';
 import {
   fetchEmployeeDetails,
   updateEmployeeStatus,
@@ -153,7 +157,10 @@ const EmployeeDetailsPage = () => {
   const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
   const [deletingEmployee, setDeletingEmployee] = useState(false);
   const [managerOptions, setManagerOptions] = useState([]);
-  const [jobTitleOptions, setJobTitleOptions] = useState([]);
+  const [organizationJobTitles, setOrganizationJobTitles] = useState([]);
+  const [customWorkFields, setCustomWorkFields] = useState({});
+  const jobTitleOptions = [...new Set([...EMPLOYEE_JOB_TITLES, ...organizationJobTitles])]
+    .sort((a, b) => a.localeCompare(b));
   const [loadingDropdownOptions, setLoadingDropdownOptions] = useState(false);
   const [managerPreview, setManagerPreview] = useState(null);
   const [promotingToHr, setPromotingToHr] = useState(false);
@@ -229,7 +236,7 @@ const EmployeeDetailsPage = () => {
   const fetchDropdownOptions = useCallback(async () => {
     if (isManagerReadOnly) {
       setManagerOptions([]);
-      setJobTitleOptions([]);
+      setOrganizationJobTitles([]);
       return;
     }
     try {
@@ -248,14 +255,14 @@ const EmployeeDetailsPage = () => {
         ? titlesData.data.jobTitles
         : Array.isArray(titlesData?.jobTitles) ? titlesData.jobTitles : [];
       setManagerOptions(managerList);
-      setJobTitleOptions(titleList);
+      setOrganizationJobTitles(titleList);
       const shiftData = shiftsRes?.data?.data || shiftsRes?.data || {};
       if (Array.isArray(shiftData.shifts) && shiftData.shifts.length) {
         setShiftOptions(shiftData.shifts);
       }
     } catch {
       setManagerOptions([]);
-      setJobTitleOptions([]);
+      setOrganizationJobTitles([]);
     } finally {
       setLoadingDropdownOptions(false);
     }
@@ -416,6 +423,7 @@ const EmployeeDetailsPage = () => {
       shiftId: employee.shiftId || '',
       locationId: employee.locationId?._id || employee.locationId || '',
     });
+    setCustomWorkFields({});
     setOpenEditWorkDialog(true);
   };
 
@@ -1016,81 +1024,67 @@ const EmployeeDetailsPage = () => {
               },
             }}
           >
-            <FormControl fullWidth size="small" variant="outlined">
-              <InputLabel id="edit-work-job-title-label" shrink>
-                Job title
-              </InputLabel>
-              <Select
-                labelId="edit-work-job-title-label"
-                value={editWorkForm.jobTitle || ''}
-                onChange={handleEditWorkFormChange('jobTitle')}
-                label="Job title"
-                notched
-                displayEmpty
-                disabled={loadingDropdownOptions}
-                renderValue={(selected) =>
-                  selected ? selected : <span style={{ color: '#94a3b8' }}>Select job title</span>
-                }
-              >
-                <MenuItem value="">
-                  <span style={{ color: '#94a3b8' }}>Select job title</span>
-                </MenuItem>
-                {editWorkForm.jobTitle && !jobTitleOptions.includes(editWorkForm.jobTitle) && (
-                  <MenuItem value={editWorkForm.jobTitle}>{editWorkForm.jobTitle}</MenuItem>
-                )}
-                {jobTitleOptions.map((t) => (
-                  <MenuItem key={t} value={t}>{t}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            <FormControl fullWidth size="small" variant="outlined">
-              <InputLabel id="edit-work-department-label" shrink>
-                Department
-              </InputLabel>
-              <Select
-                labelId="edit-work-department-label"
-                value={editWorkForm.department || ''}
-                onChange={handleEditWorkFormChange('department')}
-                label="Department"
-                notched
-                displayEmpty
-                renderValue={(selected) =>
-                  selected ? selected : <span style={{ color: '#94a3b8' }}>Select department</span>
-                }
-              >
-                <MenuItem value="">
-                  <span style={{ color: '#94a3b8' }}>Select department</span>
-                </MenuItem>
-                {['Engineering', 'HR', 'Finance', 'Sales', 'Marketing', 'IT Support', 'Operations', 'Customer Support', 'Legal', 'Product', 'Research & Development', 'Design', 'Administration'].map((d) => (
-                  <MenuItem key={d} value={d}>{d}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            <FormControl fullWidth size="small" variant="outlined">
-              <InputLabel id="edit-work-position-label" shrink>
-                Position
-              </InputLabel>
-              <Select
-                labelId="edit-work-position-label"
-                value={editWorkForm.position || ''}
-                onChange={handleEditWorkFormChange('position')}
-                label="Position"
-                notched
-                displayEmpty
-                renderValue={(selected) =>
-                  selected ? selected : <span style={{ color: '#94a3b8' }}>Select position</span>
-                }
-              >
-                <MenuItem value="">
-                  <span style={{ color: '#94a3b8' }}>Select position</span>
-                </MenuItem>
-                {ORG_POSITION_LEVELS.map((p) => (
-                  <MenuItem key={p} value={p}>{p}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            {[
+              { field: 'jobTitle', label: 'Job title', options: jobTitleOptions, loading: loadingDropdownOptions },
+              { field: 'department', label: 'Department', options: EMPLOYEE_DEPARTMENTS },
+              { field: 'position', label: 'Position', options: EMPLOYEE_POSITIONS },
+            ].map(({ field, label, options, loading }) => {
+              const value = editWorkForm[field];
+              const isCustom = customWorkFields[field];
+              const labelId = `edit-work-${field}-label`;
+              const placeholder = `Select ${label.toLowerCase()}`;
+              // An object keeps the action distinct from any saved text value.
+              const otherOption = { label: 'Other' };
+              return (
+                <Box key={field} sx={{ display: 'grid', alignContent: 'start', gap: 1, minWidth: 0 }}>
+                  <FormControl fullWidth size="small" variant="outlined">
+                    <InputLabel id={labelId} shrink>{label}</InputLabel>
+                    <Select
+                      labelId={labelId}
+                      label={label}
+                      value={isCustom ? otherOption : value}
+                      onChange={(event) => {
+                        const selected = event.target.value;
+                        const selectingOther = selected === otherOption;
+                        setCustomWorkFields((previous) => ({ ...previous, [field]: selectingOther }));
+                        setEditWorkForm((previous) => ({
+                          ...previous,
+                          [field]: selectingOther ? '' : selected,
+                        }));
+                      }}
+                      notched
+                      displayEmpty
+                      disabled={loading}
+                      renderValue={(selected) => {
+                        if (isCustom) return 'Other';
+                        return selected || <span style={{ color: '#94a3b8' }}>{placeholder}</span>;
+                      }}
+                    >
+                      <MenuItem value="">
+                        <span style={{ color: '#94a3b8' }}>{placeholder}</span>
+                      </MenuItem>
+                      {!isCustom && value && !options.includes(value) && (
+                        <MenuItem value={value}>{value}</MenuItem>
+                      )}
+                      {options.map((option) => (
+                        <MenuItem key={option} value={option}>{option}</MenuItem>
+                      ))}
+                      <MenuItem value={otherOption}>Other</MenuItem>
+                    </Select>
+                  </FormControl>
+                  {isCustom && (
+                    <TextField
+                      fullWidth
+                      required
+                      size="small"
+                      label={`Custom ${label.toLowerCase()}`}
+                      value={value}
+                      onChange={handleEditWorkFormChange(field)}
+                    />
+                  )}
+                </Box>
+              );
+            })}
 
             <FormControl fullWidth size="small" variant="outlined">
               <InputLabel id="edit-work-manager-label" shrink>
