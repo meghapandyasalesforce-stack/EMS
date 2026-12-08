@@ -16,7 +16,6 @@ import {
   FiDollarSign,
   FiDownload,
   FiLayers,
-  FiBell,
   FiHeadphones,
   FiSearch,
   FiTarget,
@@ -553,12 +552,6 @@ const DashboardAdministration = () => {
               <div className="leadership-header-actions">
                 <button type="button" className="leadership-icon-button" onClick={() => navigate("/helpdesk")} aria-label="HR helpdesk">
                   <FiHeadphones aria-hidden="true" />
-                </button>
-                <button type="button" className="leadership-icon-button" onClick={() => navigate("/notifications")} aria-label="Notifications">
-                  <FiBell aria-hidden="true" />
-                </button>
-                <button type="button" className="leadership-icon-button leadership-avatar" onClick={() => navigate("/profile-details")} aria-label="Profile details">
-                  {displayName.charAt(0).toUpperCase()}
                 </button>
               </div>
             </header>
