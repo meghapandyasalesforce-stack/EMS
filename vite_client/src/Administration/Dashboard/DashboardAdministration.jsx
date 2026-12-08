@@ -608,11 +608,15 @@ const DashboardAdministration = () => {
 
               </div>
               <div className="leadership-actions">
-                <button type="button" className="leadership-button leadership-button-primary" onClick={handleDownloadExecutiveReport}>
-                  <FiDownload aria-hidden="true" /> Download executive report
+                <button type="button" className="leadership-button leadership-button-primary" aria-label="Download executive report" onClick={handleDownloadExecutiveReport}>
+                  <FiDownload aria-hidden="true" />
+                  <span className="leadership-action-label">Download executive report</span>
+                  <span className="leadership-action-label-short" aria-hidden="true">Export report</span>
                 </button>
-                <button type="button" className="leadership-button" onClick={handleScheduleBoardMeeting}>
-                  <FiCalendar aria-hidden="true" /> Schedule board meeting
+                <button type="button" className="leadership-button" aria-label="Schedule board meeting" onClick={handleScheduleBoardMeeting}>
+                  <FiCalendar aria-hidden="true" />
+                  <span className="leadership-action-label">Schedule board meeting</span>
+                  <span className="leadership-action-label-short" aria-hidden="true">Board meeting</span>
                 </button>
                 {isCEO && (
                   <>

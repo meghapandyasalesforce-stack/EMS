@@ -84,6 +84,8 @@
   text-align: center;
 }
 
+.leadership-action-label-short { display: none; }
+
 .leadership-button svg, .leadership-search svg { flex: none; }
 .leadership-button:hover, .leadership-icon-button:hover { background: #edf5f2; }
 .leadership-button-primary {
@@ -568,11 +570,41 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
   .leadership-search input { font-size: 16px; }
   .leadership-search input::placeholder { font-size: 13px; }
 
+  .leadership-periods {
+    gap: 0;
+    padding: 0;
+    border-bottom: 1px solid #dce4e8;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .leadership-periods button {
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+  }
+
+  .leadership-periods button[aria-pressed="true"] {
+    border-bottom-color: #137842;
+    background: transparent;
+    color: #116c3e;
+  }
+
   .leadership-actions .leadership-button {
     min-width: 0;
     padding-inline: 8px;
     line-height: 1.3;
   }
+
+  .leadership-actions .leadership-button-primary {
+    border-color: #c9e5d5;
+    background: #e9f6ee;
+    color: #116c3e;
+  }
+
+  .leadership-actions .leadership-button-primary:hover { background: #d9efe2; }
+
+  .leadership-action-label { display: none; }
+  .leadership-action-label-short { display: inline; }
 
   .leadership-chart-frame { column-gap: 5px; }
   .leadership-chart-month { overflow-wrap: anywhere; font-size: 10px; }
