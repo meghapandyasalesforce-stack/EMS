@@ -2,11 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
-  FiActivity,
-  FiAlertTriangle,
   FiArrowRight,
-  FiAward,
-  FiAlertCircle,
   FiArrowUpRight,
   FiBarChart2,
   FiBriefcase,
@@ -18,9 +14,7 @@ import {
   FiLayers,
   FiHeadphones,
   FiSearch,
-  FiTarget,
   FiTrendingUp,
-  FiUsers,
   FiZap
 } from "react-icons/fi";
 import { format } from "date-fns";
@@ -174,30 +168,26 @@ const DashboardAdministration = () => {
       sub:
         inactiveCount > 0
           ? `${activeEmployees.toLocaleString("en-IN")} active · ${inactiveCount} inactive / other`
-          : `${activeEmployees.toLocaleString("en-IN")} active`,
-      icon: <FiUsers className="h-3.5 w-3.5" />
+          : `${activeEmployees.toLocaleString("en-IN")} active`
     },
     {
       id: "completion",
       label: "Project Completion",
       value: `${kpis.projects?.completionRate || 0}%`,
-      sub: `${activeProjects} active / in progress`,
-      icon: <FiTarget className="h-3.5 w-3.5" />
+      sub: `${activeProjects} active / in progress`
     },
     isCEO
       ? {
           id: "attendance",
           label: "Attendance (30d)",
           value: `${attendanceRate}%`,
-          sub: "Org-wide punctuality signal",
-          icon: <FiCalendar className="h-3.5 w-3.5" />
+          sub: "Org-wide punctuality signal"
         }
       : {
           id: "utilization",
           label: "Workforce utilization",
           value: `${kpis.employees?.utilizationRate ?? "—"}${kpis.employees?.utilizationRate != null ? "%" : ""}`,
-          sub: "From executive KPIs",
-          icon: <FiActivity className="h-3.5 w-3.5" />
+          sub: "From executive KPIs"
         }
   ];
 
@@ -273,6 +263,34 @@ const DashboardAdministration = () => {
   const supportingMetrics = kpiCards.filter((card) => card.id !== view.metric);
   const showForecast = alerts.length > 0 || !predictiveLoading;
   const panels = {
+    insights: (
+      <section className="leadership-panel">
+        <h2 className="mb-3 leadership-panel-title">Key insights</h2>
+        {insightsLoading ? (
+          <div className="h-28 animate-pulse rounded-xl bg-slate-100" />
+        ) : (
+          <div className="leadership-insights">
+            {filteredInsights.map((insight, idx) => (
+              <div
+                key={`${insight.title}-${idx}`}
+                className="leadership-insight"
+              >
+                <p className="break-words text-sm font-medium text-slate-800">{insight.message || insight.title}</p>
+                <button
+                  onClick={() => handleInsightDetails(insight)}
+                  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:opacity-80"
+                >
+                  View details <FiArrowUpRight className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+            {filteredInsights.length === 0 && (
+              <p className="text-xs text-slate-500">{normalizedSearch ? "No insights match your search." : "No strategic insights yet."}</p>
+            )}
+          </div>
+        )}
+      </section>
+    ),
     trend: (
       <section className="leadership-panel">
         <h2 className="leadership-panel-title">Headcount trend</h2>
@@ -338,7 +356,7 @@ const DashboardAdministration = () => {
     projects: (
       <section className="leadership-panel">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="leadership-panel-title"><FiAward aria-hidden="true" />Top performing projects</h2>
+          <h2 className="leadership-panel-title">Top performing projects</h2>
           <button onClick={() => navigate("/projects")} className="leadership-text-button">
             View all <FiArrowRight aria-hidden="true" />
           </button>
@@ -550,6 +568,11 @@ const DashboardAdministration = () => {
                 <p className="leadership-greeting">{greeting}</p>
               </div>
               <div className="leadership-header-actions">
+                <label className="leadership-search">
+                  <FiSearch aria-hidden="true" />
+                  <span className="sr-only">Search insights, projects, and departments</span>
+                  <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search insights, projects, departments" />
+                </label>
                 <button type="button" className="leadership-icon-button" onClick={() => navigate("/helpdesk")} aria-label="HR helpdesk">
                   <FiHeadphones aria-hidden="true" />
                 </button>
@@ -565,11 +588,7 @@ const DashboardAdministration = () => {
                     </button>
                   ))}
                 </div>
-                <label className="leadership-search">
-                  <FiSearch aria-hidden="true" />
-                  <span className="sr-only">Search insights, projects, and departments</span>
-                  <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search insights, projects, departments" />
-                </label>
+
               </div>
               <div className="leadership-actions">
                 <button type="button" className="leadership-button leadership-button-primary" onClick={handleDownloadExecutiveReport}>
@@ -594,13 +613,11 @@ const DashboardAdministration = () => {
             <section aria-label="Key metrics" className="leadership-metrics">
               {[featuredMetric, ...supportingMetrics].map((card) => (
                 <article key={card.id} className={`leadership-metric ${card === featuredMetric ? "leadership-metric-featured" : ""}`}>
-                  <span className="leadership-metric-icon" aria-hidden="true">{card.icon}</span>
                   <div className="leadership-metric-copy">
                     <h2>{card.label}</h2>
                     <p className="leadership-metric-value">{card.value}</p>
                     <p className="leadership-metric-caption">{card.sub}</p>
                   </div>
-                  <span className="leadership-metric-watermark" aria-hidden="true">{card.icon}</span>
                 </article>
               ))}
             </section>
@@ -609,7 +626,7 @@ const DashboardAdministration = () => {
               {panels[firstPanel]}
               <aside className="leadership-panel" aria-label="Critical alerts">
             <div className="leadership-side-section">
-              <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
+              <h2 className="leadership-panel-title">Critical alerts</h2>
               <div className="space-y-1.5">
                 {alerts.slice(0, 4).map((alert, idx) => (
                   <button
@@ -618,7 +635,6 @@ const DashboardAdministration = () => {
                     type="button"
                     className="leadership-alert-row"
                   >
-                    <span className="leadership-alert-icon" aria-hidden="true"><FiAlertCircle /></span>
                     <div className="min-w-0 flex-1">
                       <p className="leadership-row-title">{alert.title || "Alert"}</p>
                       <p className="leadership-row-description">{alert.message || "Action required."}</p>
@@ -641,35 +657,24 @@ const DashboardAdministration = () => {
               </section>
             )}
 
-            <div className="leadership-detail-grid">
-              <section className="leadership-panel">
-            <h2 className="mb-3 leadership-panel-title">Key insights</h2>
-            {insightsLoading ? (
-              <div className="h-52 animate-pulse rounded-xl bg-slate-100" />
+            {viewKey === "cto" ? (
+              <div className="leadership-technology-details">
+                {panels.insights}
+                {panels.trend}
+                {showForecast && panels.forecast}
+                <div className="leadership-technology-stack">
+                  {panels.portfolio}
+                  {panels.departments}
+                </div>
+                {panels.roster}
+                {panels.approvals}
+              </div>
             ) : (
-              <div className="space-y-2">
-                {filteredInsights.map((insight, idx) => (
-                  <div
-                    key={`${insight.title}-${idx}`}
-                    className="rounded-xl bg-slate-50 p-3"
-                  >
-                    <p className="break-words text-sm font-medium text-slate-800">{insight.message || insight.title}</p>
-                    <button
-                      onClick={() => handleInsightDetails(insight)}
-                      className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:opacity-80"
-                    >
-                      View details <FiArrowUpRight className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-                {filteredInsights.length === 0 && (
-                  <p className="text-xs text-slate-500">{normalizedSearch ? "No insights match your search." : "No strategic insights yet."}</p>
-                )}
+              <div className="leadership-detail-grid">
+                {panels.insights}
+                {remainingPanels.map((panel) => <React.Fragment key={panel}>{panels[panel]}</React.Fragment>)}
               </div>
             )}
-          </section>
-              {remainingPanels.map((panel) => <React.Fragment key={panel}>{panels[panel]}</React.Fragment>)}
-            </div>
           </div>
         </div>
       </div>

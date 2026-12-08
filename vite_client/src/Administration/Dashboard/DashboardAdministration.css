@@ -1,5 +1,5 @@
 .leadership-dashboard {
-  background: #f7f8fb;
+  background: #f8faf9;
   color: var(--ui-heading, #0e2b3d);
 }
 
@@ -15,10 +15,10 @@
 .leadership-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding-inline: 2px;
+  gap: 10px;
+  padding-inline: 4px;
 }
 
 .leadership-context,
@@ -30,6 +30,9 @@
   align-items: center;
   gap: 8px;
 }
+
+.leadership-header-actions { flex: 0 1 390px; min-width: 0; }
+.leadership-header-actions .leadership-search { flex: 1; min-width: 0; }
 
 .leadership-context {
   color: #53677a;
@@ -99,8 +102,6 @@
 .leadership-tools {
   display: grid;
   gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid #dce3ea;
 }
 
 .leadership-tools-row { justify-content: space-between; min-width: 0; }
@@ -188,9 +189,17 @@
   isolation: isolate;
   display: flex;
   align-items: flex-start;
-  gap: clamp(8px, 1.5cqi, 20px);
-  overflow: hidden;
-  padding: clamp(10px, 1.2cqi, 16px);
+  padding: 12px 12px 12px 29px;
+}
+
+.leadership-metric::before,
+.leadership-alert-row::before {
+  position: absolute;
+  inset: 10px auto 10px 9px;
+  width: 4px;
+  border-radius: 4px;
+  background: #087744;
+  content: "";
 }
 
 .leadership-metric-featured {
@@ -199,18 +208,6 @@
   background: linear-gradient(140deg, #f4fbf8, #e8f5ee);
 }
 
-.leadership-metric-icon {
-  display: grid;
-  width: clamp(27px, 4cqi, 46px);
-  aspect-ratio: 1;
-  flex: none;
-  place-items: center;
-  border-radius: 13px;
-  background: #ddf5e5;
-  color: #08772e;
-}
-
-.leadership-metric-icon svg { width: 55%; height: 55%; }
 .leadership-metric-copy { min-width: 0; overflow-wrap: anywhere; }
 .leadership-metric h2 { font-size: clamp(13px, 1.2cqi, 16px); font-weight: 750; line-height: 1.2; }
 .leadership-metric-value {
@@ -223,16 +220,6 @@
 }
 
 .leadership-metric-caption { color: #42566b; font-size: 12px; line-height: 1.4; }
-.leadership-metric-watermark {
-  position: absolute;
-  right: 18px;
-  bottom: 14px;
-  z-index: -1;
-  color: #168d4a;
-  opacity: .12;
-}
-.leadership-metric-watermark svg { width: clamp(38px, 6cqi, 82px); height: auto; }
-
 .leadership-panel {
   padding: clamp(12px, 1.25cqi, 17px);
   overflow-wrap: anywhere;
@@ -282,23 +269,41 @@
   display: flex;
   width: 100%;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
+  padding: 7px 11px 7px 25px;
+  background: #fff4f5;
   text-align: start;
 }
 
-.leadership-alert-row:hover { background: #eaf0f5; }
-.leadership-alert-icon {
-  display: grid;
-  width: 35px;
-  height: 35px;
-  flex: none;
-  place-items: center;
-  border-radius: 50%;
-  background: #fde8ea;
-  color: #c91c2d;
+.leadership-alert-row::before { inset-block: 5px; background: #df263b; }
+.leadership-alert-row:hover { background: #ffecef; }
+
+.leadership-insight {
+  position: relative;
+  padding: 5px 0 5px 20px;
 }
 
-.leadership-alert-icon svg { width: 20px; height: 20px; }
+.leadership-insight + .leadership-insight { border-top: 1px solid #e9eef0; }
+.leadership-insight::before {
+  position: absolute;
+  top: 11px;
+  left: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #087744;
+  content: "";
+}
+
+.leadership-technology-details,
+.leadership-technology-stack {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.leadership-technology-stack { align-content: start; }
+
 .leadership-row-title { color: #13283a; font-size: 14px; font-weight: 750; }
 .leadership-row-description { margin-top: 2px; color: #506377; font-size: 12px; }
 
@@ -356,14 +361,15 @@
 }
 
 @container (min-width: 800px) {
-  .leadership-overview { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .leadership-overview { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: stretch; }
+  .leadership-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .leadership-tools:has(.leadership-actions > :nth-child(3)) { grid-template-columns: 1fr; }
+  .leadership-header-actions .leadership-search { width: auto; }
+  .leadership-technology-details { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .leadership-technology-details > :nth-child(n + 4) { align-self: start; }
 }
 
 @container (min-width: 1050px) {
-  .leadership-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .leadership-tools:has(.leadership-actions > :nth-child(3)) { grid-template-columns: 1fr; }
-  .leadership-tools-row { justify-content: space-between; }
-  .leadership-search { width: min(49%, 330px); }
   .leadership-detail-grid { column-count: 3; }
 }
 
