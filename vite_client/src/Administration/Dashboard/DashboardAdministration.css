@@ -506,3 +506,75 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
     grid-column: span 6;
   }
 }
+
+/* Use available workspace width, including iPad layouts with the sidebar open. */
+@container (max-width: 959px) {
+  .leadership-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .leadership-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .leadership-periods {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .leadership-periods button {
+    min-height: 44px;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+
+  .leadership-header-actions .leadership-search,
+  .leadership-icon-button,
+  .leadership-button,
+  .leadership-dashboard--cto [aria-label="Approval shortcuts"] button {
+    min-height: 44px;
+  }
+
+  .leadership-icon-button { width: 44px; }
+
+  .leadership-panel .leadership-text-button,
+  .leadership-insight button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .leadership-alert-row { min-height: 44px; }
+}
+
+@container (max-width: 579px) {
+  .leadership-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-inline: 0;
+  }
+
+  .leadership-header-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+
+  .leadership-header-actions .leadership-search { width: 100%; }
+  /* iOS Safari zooms focused inputs whose computed font size is below 16px. */
+  .leadership-search input { font-size: 16px; }
+  .leadership-search input::placeholder { font-size: 13px; }
+
+  .leadership-actions .leadership-button {
+    min-width: 0;
+    padding-inline: 8px;
+    line-height: 1.3;
+  }
+
+  .leadership-chart-frame { column-gap: 5px; }
+  .leadership-chart-month { overflow-wrap: anywhere; font-size: 10px; }
+  .leadership-panel :is(.leadership-row-title, .leadership-row-description) { overflow-wrap: anywhere; }
+}
