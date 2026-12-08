@@ -151,8 +151,7 @@
 }
 
 .leadership-metrics,
-.leadership-overview,
-.leadership-detail-grid {
+.leadership-overview {
   display: grid;
   min-width: 0;
   gap: 12px;
@@ -161,12 +160,18 @@
 .leadership-overview { align-items: start; }
 
 .leadership-detail-grid {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  min-width: 0;
+  column-count: 1;
+  column-gap: 12px;
 }
 
-.leadership-detail-grid > .leadership-panel { flex: 1 1 100%; }
+.leadership-detail-grid > .leadership-panel {
+  display: inline-block;
+  width: 100%;
+  margin-bottom: 12px;
+  vertical-align: top;
+  break-inside: avoid;
+}
 
 .leadership-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .leadership-metric,
@@ -347,7 +352,7 @@
 @container (min-width: 580px) {
   .leadership-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .leadership-metric-featured { grid-column: auto; }
-  .leadership-detail-grid > .leadership-panel { flex-basis: calc((100% - 12px) / 2); }
+  .leadership-detail-grid { column-count: 2; }
 }
 
 @container (min-width: 800px) {
@@ -359,7 +364,7 @@
   .leadership-tools:has(.leadership-actions > :nth-child(3)) { grid-template-columns: 1fr; }
   .leadership-tools-row { justify-content: space-between; }
   .leadership-search { width: min(49%, 330px); }
-  .leadership-detail-grid > .leadership-panel { flex-basis: calc((100% - 36px) / 4); }
+  .leadership-detail-grid { column-count: 3; }
 }
 
 
