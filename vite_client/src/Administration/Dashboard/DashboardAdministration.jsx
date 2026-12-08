@@ -570,7 +570,7 @@ const DashboardAdministration = () => {
   const [firstPanel, ...remainingPanels] = view.panels.filter((panel) => panel !== "forecast" || showForecast);
 
   return (
-    <div className="leadership-dashboard">
+    <div className={`leadership-dashboard${viewKey === "cto" ? " leadership-dashboard--cto" : ""}`}>
       <AnnouncementBanner />
       <div className="page-shell">
         <div className="page-shell-inner">
@@ -627,79 +627,81 @@ const DashboardAdministration = () => {
               </div>
             </section>
 
-            <section aria-label="Key metrics" className="leadership-metrics">
-              {[featuredMetric, ...supportingMetrics].map((card) => {
-                const Icon = METRIC_ICONS[card.id];
-                return (
-                <article key={card.id} className={`leadership-metric ${card === featuredMetric ? "leadership-metric-featured" : ""}`}>
-                  <span className="leadership-metric-icon" aria-hidden="true"><Icon /></span>
-                  <div className="leadership-metric-copy">
-                    <h2>{card.label}</h2>
-                    <p className="leadership-metric-value">{card.value}</p>
-                    <p className="leadership-metric-caption">{card.sub}</p>
-                  </div>
-                </article>
-                );
-              })}
-            </section>
-
-            <div className="leadership-overview">
-              {panels[firstPanel]}
-              <aside className="leadership-panel" aria-label="Critical alerts">
-            <div className="leadership-side-section">
-              <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
-              <div className="space-y-1.5">
-                {alerts.slice(0, 4).map((alert, idx) => (
-                  <button
-                    key={`${alert.title}-${idx}`}
-                    onClick={() => alert.action && navigate(alert.action)}
-                    type="button"
-                    className="leadership-alert-row"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="leadership-row-title">{alert.title || "Alert"}</p>
-                      <p className="leadership-row-description">{alert.message || "Action required."}</p>
+            <div className="leadership-sections">
+              <section aria-label="Key metrics" className="leadership-metrics">
+                {[featuredMetric, ...supportingMetrics].map((card) => {
+                  const Icon = METRIC_ICONS[card.id];
+                  return (
+                  <article key={card.id} className={`leadership-metric ${card === featuredMetric ? "leadership-metric-featured" : ""}`}>
+                    <span className="leadership-metric-icon" aria-hidden="true"><Icon /></span>
+                    <div className="leadership-metric-copy">
+                      <h2>{card.label}</h2>
+                      <p className="leadership-metric-value">{card.value}</p>
+                      <p className="leadership-metric-caption">{card.sub}</p>
                     </div>
-                    {alert.action && <FiChevronRight className="shrink-0" aria-hidden="true" />}
-                  </button>
-                ))}
-                {alerts.length === 0 && (
-                  <p className="text-xs text-slate-500">No critical alerts at the moment.</p>
-                )}
-              </div>
-            </div>
-              </aside>
-            </div>
-
-            {isCEO && (
-              <section className="leadership-panel">
-                <h2 className={`mb-2 ${UI_FORM_LABEL_CLASS}`}>Punch in / punch out</h2>
-                <AttendanceBox variant="dashboard" />
+                  </article>
+                  );
+                })}
               </section>
-            )}
 
-            {viewKey === "cto" ? (
-              <div className="leadership-technology-details">
-                <div className="leadership-technology-stack">
+              <div className="leadership-overview">
+                {panels[firstPanel]}
+                <aside className="leadership-panel" aria-label="Critical alerts">
+              <div className="leadership-side-section">
+                <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
+                <div className="space-y-1.5">
+                  {alerts.slice(0, 4).map((alert, idx) => (
+                    <button
+                      key={`${alert.title}-${idx}`}
+                      onClick={() => alert.action && navigate(alert.action)}
+                      type="button"
+                      className="leadership-alert-row"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="leadership-row-title">{alert.title || "Alert"}</p>
+                        <p className="leadership-row-description">{alert.message || "Action required."}</p>
+                      </div>
+                      {alert.action && <FiChevronRight className="shrink-0" aria-hidden="true" />}
+                    </button>
+                  ))}
+                  {alerts.length === 0 && (
+                    <p className="text-xs text-slate-500">No critical alerts at the moment.</p>
+                  )}
+                </div>
+              </div>
+                </aside>
+              </div>
+
+              {isCEO && (
+                <section className="leadership-panel">
+                  <h2 className={`mb-2 ${UI_FORM_LABEL_CLASS}`}>Punch in / punch out</h2>
+                  <AttendanceBox variant="dashboard" />
+                </section>
+              )}
+
+              {viewKey === "cto" ? (
+                <>
+                  <div className="leadership-technology-row leadership-technology-row--thirds">
+                    {panels.insights}
+                    {panels.trend}
+                    {showForecast && panels.forecast}
+                  </div>
+                  <div className="leadership-technology-row">
+                    {panels.roster}
+                    {panels.departments}
+                  </div>
+                  <div className="leadership-technology-row">
+                    {panels.portfolio}
+                    {panels.approvals}
+                  </div>
+                </>
+              ) : (
+                <div className="leadership-detail-grid">
                   {panels.insights}
-                  {panels.portfolio}
-                  {panels.departments}
+                  {remainingPanels.map((panel) => <React.Fragment key={panel}>{panels[panel]}</React.Fragment>)}
                 </div>
-                <div className="leadership-technology-stack">
-                  {panels.trend}
-                  {panels.roster}
-                </div>
-                <div className="leadership-technology-stack">
-                  {showForecast && panels.forecast}
-                  {panels.approvals}
-                </div>
-              </div>
-            ) : (
-              <div className="leadership-detail-grid">
-                {panels.insights}
-                {remainingPanels.map((panel) => <React.Fragment key={panel}>{panels[panel]}</React.Fragment>)}
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>

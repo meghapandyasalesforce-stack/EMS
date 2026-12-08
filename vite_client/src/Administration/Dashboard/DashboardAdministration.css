@@ -325,16 +325,6 @@
   content: "";
 }
 
-.leadership-technology-details,
-.leadership-technology-stack {
-  display: grid;
-  min-width: 0;
-  align-content: start;
-  gap: 10px;
-}
-
-.leadership-technology-details { align-items: start; }
-
 .leadership-row-title { color: #13283a; font-size: 14px; font-weight: 750; }
 .leadership-row-description { margin-top: 2px; color: #506377; font-size: 12px; }
 
@@ -427,7 +417,6 @@
   .leadership-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .leadership-tools:has(.leadership-actions > :nth-child(3)) { grid-template-columns: 1fr; }
   .leadership-header-actions .leadership-search { width: auto; }
-  .leadership-technology-details { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @container (min-width: 1050px) {
@@ -444,4 +433,76 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
   border-radius: 10px;
   background: #157a43;
   color: #fff;
+}
+
+.leadership-sections { display: contents; }
+
+/* Every CTO card participates in the same intrinsic-height grid. */
+.leadership-dashboard--cto > .page-shell { padding-bottom: 12px; }
+.leadership-dashboard--cto .leadership-content { gap: 12px; }
+
+.leadership-dashboard--cto .leadership-sections {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: auto;
+  gap: 12px;
+}
+
+.leadership-dashboard--cto :is(.leadership-metrics, .leadership-overview, .leadership-technology-row) {
+  display: contents;
+}
+
+.leadership-dashboard--cto :is(.leadership-metric, .leadership-panel) {
+  grid-column: 1 / -1;
+  padding: 12px;
+  border-color: #dce4e8;
+  border-radius: 9px;
+  background: white;
+  box-shadow: 0 1px 2px #0e2b3d08;
+}
+
+.leadership-dashboard--cto .leadership-metric::after { content: none; }
+.leadership-dashboard--cto .leadership-header h1 { font-size: 24px; }
+.leadership-dashboard--cto .leadership-metric h2,
+.leadership-dashboard--cto .leadership-panel-title { font-size: 16px; }
+.leadership-dashboard--cto .leadership-metric-value { font-size: 28px; }
+.leadership-dashboard--cto :is(.leadership-metric-caption, .leadership-panel) { font-size: 13px; }
+.leadership-dashboard--cto .leadership-metric-icon { width: 30px; }
+
+.leadership-dashboard--cto :is(.leadership-project-row, .leadership-alert-row, .leadership-insight, .leadership-panel .text-xs) {
+  font-size: 13px;
+}
+
+.leadership-dashboard--cto :is(.leadership-project-row, .leadership-alert-row) {
+  padding-block: 5px;
+  border-radius: 6px;
+}
+
+.leadership-dashboard--cto .leadership-panel > :is(.leadership-panel-title, .mb-3) { margin-bottom: 8px; }
+.leadership-dashboard--cto .leadership-panel .leadership-panel-title svg { width: 15px; height: 15px; }
+.leadership-dashboard--cto :is(.leadership-insight > p, .leadership-row-title, .leadership-row-description) { font-size: 13px; }
+.leadership-dashboard--cto .leadership-insight { padding-block: 3px; }
+.leadership-dashboard--cto .leadership-insight button { margin-top: 2px; font-size: 13px; }
+.leadership-dashboard--cto .leadership-chart-frame { --leadership-chart-height: 96px; }
+
+@container (min-width: 580px) {
+  .leadership-dashboard--cto :is(.leadership-metric, .leadership-panel) { grid-column: span 6; }
+  .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > :nth-child(3):last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@container (min-width: 960px) {
+  .leadership-dashboard--cto [aria-label="Approval shortcuts"] button { min-height: 36px; padding-block: 5px; }
+
+  .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > *,
+  .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > :nth-child(3):last-child {
+    grid-column: span 4;
+  }
+
+  .leadership-dashboard--cto .leadership-technology-row--thirds > :nth-child(2):last-child,
+  .leadership-dashboard--cto .leadership-technology-row--thirds:has(> :nth-child(2):last-child) > :first-child {
+    grid-column: span 6;
+  }
 }
