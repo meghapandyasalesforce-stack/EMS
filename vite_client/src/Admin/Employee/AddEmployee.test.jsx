@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AddEmployee from './AddEmployee';
+import axios from '../../utils/axios';
 
 const { dispatch, create, catalog } = vi.hoisted(() => ({
     dispatch: vi.fn(async () => ({ type: 'employees/createEmployee/fulfilled', payload: { employee: { _id: 'new-employee' } } })),
@@ -31,6 +32,7 @@ describe('embedded employee creation', () => {
         fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Alex' } });
         fireEvent.change(screen.getByLabelText('Work email *'), { target: { value: 'alex@example.com' } });
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await screen.findByRole('button', { name: 'Employee → Employee home' });
         for (const [placeholder, option] of [['Select department', 'Engineering'], ['Select job role', 'Developer'], ['Select designation', 'Engineer']]) {
             fireEvent.click(screen.getByRole('button', { name: placeholder }));
             fireEvent.click(within(screen.getByRole('listbox')).getByText(option));
@@ -57,10 +59,12 @@ describe('embedded employee creation', () => {
 
     it('supports expanded options and submits custom work details with only real catalog IDs', async () => {
         const onCreated = vi.fn();
+        axios.get.mockImplementation(async () => ({ data: { data: [] } }));
         render(<MemoryRouter><AddEmployee embedded onCreated={onCreated} /></MemoryRouter>);
         fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Taylor' } });
         fireEvent.change(screen.getByLabelText('Work email *'), { target: { value: 'taylor@example.com' } });
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await screen.findByRole('button', { name: 'Employee → Employee home' });
 
         const select = (button, option) => {
             fireEvent.click(screen.getByRole('button', { name: button, exact: true }));
@@ -70,6 +74,8 @@ describe('embedded employee creation', () => {
         select('Select department', 'Delivery');
         select('Select job role', 'Delivery Lead');
         select('Select designation', 'Associate Director');
+        select('Employee → Employee home', 'Line Manager → Manager home');
+        expect(screen.getByText('Manager home', { exact: true })).toBeInTheDocument();
         select('Delivery', 'Other');
         fireEvent.change(screen.getByLabelText('Custom department *'), { target: { value: '  Client Delivery  ' } });
         select('Select job role', 'Other');
@@ -81,6 +87,7 @@ describe('embedded employee creation', () => {
 
         fireEvent.change(screen.getByLabelText('Custom job role *'), { target: { value: '  Regional Delivery Lead  ' } });
         fireEvent.change(screen.getByLabelText('Custom designation *'), { target: { value: '  Regional Lead  ' } });
+        select('Employee → Employee home', 'Line Manager → Manager home');
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
         await screen.findByLabelText('Primary phone');
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -88,11 +95,30 @@ describe('embedded employee creation', () => {
         await waitFor(() => expect(onCreated).toHaveBeenCalled());
         const payload = create.mock.lastCall[0];
         expect(payload).toMatchObject({
-            department: 'Client Delivery', jobTitle: 'Regional Delivery Lead', position: 'Regional Lead',
+            department: 'Client Delivery', jobTitle: 'Regional Delivery Lead', position: 'Regional Lead', systemRole: 'line_manager',
         });
         for (const key of ['departmentId', 'jobRoleId', 'designationId', 'teamId']) {
             expect(payload).not.toHaveProperty(key);
         }
+    });
+
+    it('shows a retry action when the role catalog denies access', async () => {
+        axios.get.mockImplementation(async (url) => {
+            if (url.endsWith('/platform-roles/catalog')) throw { response: { status: 403 } };
+            return { data: { data: [] } };
+        });
+        render(<MemoryRouter><AddEmployee embedded /></MemoryRouter>);
+        fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Alex' } });
+        fireEvent.change(screen.getByLabelText('Work email *'), { target: { value: 'alex@example.com' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        const error = await screen.findByRole('alert');
+        expect(error).toHaveTextContent('Your account could not load access options');
+        expect(screen.getByRole('button', { name: 'Select access & home' })).toBeDisabled();
+
+        axios.get.mockResolvedValue({ data: { catalog: [{ id: 'employee', label: 'Employee' }] } });
+        fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+        const select = await screen.findByRole('button', { name: 'Employee → Employee home' });
+        expect(select).toBeEnabled();
     });
 
 });

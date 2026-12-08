@@ -9,7 +9,7 @@ import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
 import ReplaceProfileConfirmModal from '../../components/ReplaceProfileConfirmModal';
 import ElevatedRoleConfirmModal from '../../components/ElevatedRoleConfirmModal';
-import { DEFAULT_SYSTEM_ROLE } from '../../utils/systemRoles';
+import { DEFAULT_SYSTEM_ROLE, SYSTEM_ROLE_IDS } from '../../utils/systemRoles';
 import useSuggestedSystemRole from '../../Hooks/useSuggestedSystemRole';
 import useAuthPermissions from '../../Hooks/useAuthPermissions';
 import { PERMISSIONS } from '../../utils/permissions';
@@ -38,6 +38,15 @@ const VISIBLE_STEPS = [
 
 const inputClass = 'emp-add-input';
 const selectClass = inputClass;
+const BUILT_IN_ROLE_OPTIONS = [
+    { id: SYSTEM_ROLE_IDS.EMPLOYEE, label: 'Employee' },
+    { id: SYSTEM_ROLE_IDS.LINE_MANAGER, label: 'Line Manager' },
+    { id: SYSTEM_ROLE_IDS.PROJECT_MANAGER, label: 'Project Manager' },
+    { id: SYSTEM_ROLE_IDS.HR_EXECUTIVE, label: 'HR Executive' },
+    { id: SYSTEM_ROLE_IDS.HR_MANAGER, label: 'HR Manager' },
+    { id: SYSTEM_ROLE_IDS.PAYROLL_ADMIN, label: 'Payroll Admin' },
+    { id: SYSTEM_ROLE_IDS.EXECUTIVE, label: 'Executive' },
+];
 
 const OTHER_WORK_OPTION = 'other';
 const workFields = {
@@ -222,6 +231,7 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         { key: 'shift2', name: 'Shift 2', startTime: '21:00', endTime: '06:00' },
     ]);
     const [roleCatalog, setRoleCatalog] = useState([]);
+    const [roleCatalogError, setRoleCatalogError] = useState('');
     const [systemRoleManual, setSystemRoleManual] = useState(false);
     const [loadingRoles, setLoadingRoles] = useState(true);
     const [roleSuggestionReason, setRoleSuggestionReason] = useState(null);
@@ -459,21 +469,31 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         return form.manager;
     }, [form.manager, managers]);
 
-    useEffect(() => {
-        const loadCatalog = async () => {
-            try {
-                setLoadingRoles(true);
-                const res = await axios.get('/v1/admin/platform-roles/catalog', { withCredentials: true });
-                const data = res.data?.data || res.data;
-                setRoleCatalog(data.catalog || []);
-            } catch {
+    const loadRoleCatalog = useCallback(async () => {
+        setLoadingRoles(true);
+        setRoleCatalogError('');
+        try {
+            const res = await axios.get('/v1/admin/platform-roles/catalog', { withCredentials: true });
+            const catalog = res.data?.data?.catalog ?? res.data?.catalog;
+            const roles = Array.isArray(catalog) ? catalog.filter((role) => role?.id && role?.label) : [];
+            setRoleCatalog(roles.length ? roles : BUILT_IN_ROLE_OPTIONS);
+        } catch (err) {
+            if ([401, 403].includes(err.response?.status)) {
                 setRoleCatalog([]);
-            } finally {
-                setLoadingRoles(false);
+                setRoleCatalogError(err.response.status === 401
+                    ? 'Sign in again to load access options.'
+                    : 'Your account could not load access options. Check your permissions and retry.');
+            } else {
+                setRoleCatalog(BUILT_IN_ROLE_OPTIONS);
             }
-        };
-        loadCatalog();
+        } finally {
+            setLoadingRoles(false);
+        }
     }, []);
+
+    useEffect(() => {
+        if (canAddEmployee) loadRoleCatalog();
+    }, [canAddEmployee, loadRoleCatalog]);
 
     useEffect(() => {
         const onFocus = () => fetchManagers();
@@ -564,6 +584,10 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         if (stepIndex === 1) {
             if (!selectedDepartmentName || !selectedJobRoleName || !selectedDesignationName || !form.jobCategory || !form.salary) {
                 toast.error('Please complete department, job role, designation, category, and salary.');
+                return false;
+            }
+            if (loadingRoles || roleCatalogError) {
+                toast.error(roleCatalogError || 'Wait for access options to load.');
                 return false;
             }
             if (!form.systemRole) {
@@ -1049,7 +1073,7 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
                         value={form.systemRole || DEFAULT_SYSTEM_ROLE}
                         onChange={handleChange}
                         required
-                        disabled={loadingRoles}
+                        disabled={loadingRoles || Boolean(roleCatalogError)}
                         placeholder={loadingRoles ? 'Loading access options…' : 'Select access & home'}
                         options={roleCatalog.map((role) => ({
                             value: role.id,
@@ -1057,7 +1081,13 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
                         }))}
                     />
                 </div>
-                {form.systemRole ? (
+                {roleCatalogError && (
+                    <div className="emp-add__hint" role="alert">
+                        {roleCatalogError}{' '}
+                        <button type="button" className="underline" onClick={loadRoleCatalog}>Retry</button>
+                    </div>
+                )}
+                {form.systemRole && !roleCatalogError ? (
                     <p className="emp-add__hint">
                         Opens <span className="font-medium text-slate-800">{getSystemRoleHome(form.systemRole).label}</span>
                         {' '}({getSystemRoleHome(form.systemRole).path})
