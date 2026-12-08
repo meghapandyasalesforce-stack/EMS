@@ -202,3 +202,16 @@ describe('navigationConfig — Me portal', () => {
     expect(items.some((item) => item.path === '/workforce')).toBe(true);
   });
 });
+
+describe('navigationConfig — executive portal', () => {
+  it('shows a single dashboard entry for a CTO and keeps project navigation', () => {
+    const items = getNavigationItems(
+      { role: 'employee', position: 'CTO' }, null, [], {}, 'executive'
+    );
+
+    expect(items.filter(({ path }) => path.startsWith('/dashboard'))).toEqual([
+      expect.objectContaining({ path: '/dashboard-administration', name: 'Dashboard' }),
+    ]);
+    expect(items).toContainEqual(expect.objectContaining({ path: '/projects' }));
+  });
+});

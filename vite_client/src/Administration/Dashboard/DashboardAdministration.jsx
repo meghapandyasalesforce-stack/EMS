@@ -2,6 +2,8 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
+  FiActivity,
+  FiAlertTriangle,
   FiArrowRight,
   FiArrowUpRight,
   FiBarChart2,
@@ -12,6 +14,8 @@ import {
   FiDollarSign,
   FiDownload,
   FiLayers,
+  FiTarget,
+  FiUsers,
   FiHeadphones,
   FiSearch,
   FiTrendingUp,
@@ -43,6 +47,12 @@ import { getTimeGreeting } from "../../utils/timeGreeting";
 import "./DashboardAdministration.css";
 
 const EMPTY_EMPLOYEES = [];
+const METRIC_ICONS = {
+  completion: FiTarget,
+  headcount: FiUsers,
+  utilization: FiActivity,
+  attendance: FiCalendar
+};
 
 const LEADERSHIP_VIEWS = {
   ceo: { title: "Organization overview", metric: "headcount", panels: ["trend", "approvals", "departments", "projects", "forecast", "roster", "portfolio"] },
@@ -193,6 +203,8 @@ const DashboardAdministration = () => {
 
   const employeeGrowth = (trendsData?.trends?.employeeGrowth || []).slice(-6);
   const maxHeadcount = Math.max(1, ...employeeGrowth.map((point) => Number(point.count) || 0));
+  const tickInterval = Math.ceil(maxHeadcount / 4);
+  const chartTicks = [4, 3, 2, 1, 0].map((step) => step * tickInterval);
   const executiveInsights = (insightsData?.insights || []).slice(0, 4);
   const normalizedSearch = searchTerm.trim().toLowerCase();
   const filteredInsights = executiveInsights.filter((insight) => {
@@ -265,7 +277,7 @@ const DashboardAdministration = () => {
   const panels = {
     insights: (
       <section className="leadership-panel">
-        <h2 className="mb-3 leadership-panel-title">Key insights</h2>
+        <h2 className="mb-3 leadership-panel-title"><FiZap aria-hidden="true" />Key insights</h2>
         {insightsLoading ? (
           <div className="h-28 animate-pulse rounded-xl bg-slate-100" />
         ) : (
@@ -293,25 +305,30 @@ const DashboardAdministration = () => {
     ),
     trend: (
       <section className="leadership-panel">
-        <h2 className="leadership-panel-title">Headcount trend</h2>
+        <h2 className="leadership-panel-title"><FiBarChart2 aria-hidden="true" />Headcount trend</h2>
         {trendsLoading ? (
           <div className="h-44 animate-pulse rounded-xl bg-slate-100" />
         ) : employeeGrowth.length > 0 ? (
-          <ul className="leadership-chart" aria-label="Monthly employee counts">
-            {employeeGrowth.map((point, idx) => (
-              <li key={`${point.month}-${idx}`}>
-                <div className="leadership-chart-track">
-                  <div
-                    aria-hidden="true"
-                    className="leadership-chart-bar"
-                    style={{ height: `${Math.max(0, Number(point.count) || 0) / maxHeadcount * 100}%` }}
-                  />
-                  <span className="leadership-chart-value">{point.count || 0}</span>
-                </div>
-                <span className="leadership-chart-month">{point.month}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="leadership-chart-frame">
+            <div className="leadership-chart-axis" aria-hidden="true">
+              {chartTicks.map((tick) => <span key={tick}>{tick}</span>)}
+            </div>
+            <ul className="leadership-chart" aria-label="Monthly employee counts">
+              {employeeGrowth.map((point, idx) => {
+                const count = Math.max(0, Number(point.count) || 0);
+                return (
+                  <li key={`${point.month}-${idx}`}>
+                    <div className="leadership-chart-track">
+                      <div className="leadership-chart-bar" style={{ height: `${count / chartTicks[0] * 100}%` }}>
+                        <span className="leadership-chart-value">{count}</span>
+                      </div>
+                    </div>
+                    <span className="leadership-chart-month">{point.month}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ) : (
           <p className="text-sm text-slate-600">No headcount trend data available.</p>
         )}
@@ -320,7 +337,7 @@ const DashboardAdministration = () => {
     departments: (
       <section className="leadership-panel">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="leadership-panel-title">Department health index</h2>
+          <h2 className="leadership-panel-title"><FiActivity aria-hidden="true" />Department health index</h2>
           <button
             onClick={handleAllDepartments}
             className="leadership-text-button"
@@ -356,7 +373,7 @@ const DashboardAdministration = () => {
     projects: (
       <section className="leadership-panel">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="leadership-panel-title">Top performing projects</h2>
+          <h2 className="leadership-panel-title"><FiBriefcase aria-hidden="true" />Top performing projects</h2>
           <button onClick={() => navigate("/projects")} className="leadership-text-button">
             View all <FiArrowRight aria-hidden="true" />
           </button>
@@ -520,15 +537,15 @@ const DashboardAdministration = () => {
     ),
     forecast: (
       <section className="leadership-panel">
-        <h2 className="mb-2 leadership-panel-title">Forecast snapshot</h2>
+        <h2 className="mb-2 leadership-panel-title"><FiLayers aria-hidden="true" />Forecast snapshot</h2>
         {predictiveLoading ? (
           <div className="h-28 animate-pulse rounded-xl bg-slate-100" />
         ) : (
           <div className="space-y-1.5 text-xs">
             <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5">
               <span className="text-slate-600">Headcount trend</span>
-              <span className="font-semibold text-slate-900">
-                {predictiveData.trends?.employees?.direction || "stable"}
+              <span className="leadership-forecast-tag">
+                {formatUiLabel(predictiveData.trends?.employees?.direction || "stable")}
               </span>
             </div>
             <div className="flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1.5">
@@ -611,22 +628,26 @@ const DashboardAdministration = () => {
             </section>
 
             <section aria-label="Key metrics" className="leadership-metrics">
-              {[featuredMetric, ...supportingMetrics].map((card) => (
+              {[featuredMetric, ...supportingMetrics].map((card) => {
+                const Icon = METRIC_ICONS[card.id];
+                return (
                 <article key={card.id} className={`leadership-metric ${card === featuredMetric ? "leadership-metric-featured" : ""}`}>
+                  <span className="leadership-metric-icon" aria-hidden="true"><Icon /></span>
                   <div className="leadership-metric-copy">
                     <h2>{card.label}</h2>
                     <p className="leadership-metric-value">{card.value}</p>
                     <p className="leadership-metric-caption">{card.sub}</p>
                   </div>
                 </article>
-              ))}
+                );
+              })}
             </section>
 
             <div className="leadership-overview">
               {panels[firstPanel]}
               <aside className="leadership-panel" aria-label="Critical alerts">
             <div className="leadership-side-section">
-              <h2 className="leadership-panel-title">Critical alerts</h2>
+              <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
               <div className="space-y-1.5">
                 {alerts.slice(0, 4).map((alert, idx) => (
                   <button

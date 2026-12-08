@@ -344,13 +344,6 @@ const getExecutiveNavigation = (position) => {
         );
     }
 
-    // Add CTO-specific items
-    if (position === 'cto' || position.includes('technology')) {
-        baseItems.splice(1, 0,
-            { path: "/dashboard/tech", name: "Tech dashboard", icon: <FaProjectDiagram /> }
-        );
-    }
-
     return baseItems;
 };
 
