@@ -26,6 +26,7 @@ import {
 } from '../../utils/systemRoleHelpers';
 import { getSystemRoleHome } from '../../utils/systemRoleHome';
 import useOrgStructureCatalog from '../../Hooks/useOrgStructureCatalog';
+import { EMPLOYEE_DEPARTMENTS, EMPLOYEE_JOB_TITLES, EMPLOYEE_POSITIONS } from './employeeWorkOptions';
 import '../../styles/directoryUI.css';
 
 const VISIBLE_STEPS = [
@@ -37,6 +38,24 @@ const VISIBLE_STEPS = [
 
 const inputClass = 'emp-add-input';
 const selectClass = inputClass;
+
+const OTHER_WORK_OPTION = 'other';
+const workFields = {
+    departmentId: { field: 'department', label: 'department', defaults: EMPLOYEE_DEPARTMENTS },
+    jobRoleId: { field: 'jobTitle', label: 'job role', defaults: EMPLOYEE_JOB_TITLES },
+    designationId: { field: 'position', label: 'designation', defaults: EMPLOYEE_POSITIONS },
+};
+
+function getWorkOptions(records, defaults) {
+    const catalogNames = new Set(records.map(({ name }) => name.trim().toLowerCase()));
+    return [
+        ...records.map(({ _id, name }) => ({ value: _id, label: name, id: _id })),
+        ...defaults
+            .filter((name) => !catalogNames.has(name.toLowerCase()))
+            .map((name) => ({ value: `name:${name}`, label: name })),
+        { value: OTHER_WORK_OPTION, label: 'Other' },
+    ];
+}
 
 function ResponsiveSelect({ name, value, onChange, required, disabled, options, placeholder }) {
     const rootRef = useRef(null);
@@ -266,11 +285,11 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         return '/dashboard-admin';
     }, [user, employee]);
 
+    const [customWorkFields, setCustomWorkFields] = useState({});
     const { catalog, loading: catalogLoading } = useOrgStructureCatalog(form.departmentId || null);
 
     const filteredJobRoles = useMemo(() => {
         const roles = catalog.jobRoles || [];
-        if (!form.departmentId) return roles;
         return roles.filter(
             (r) =>
                 !Array.isArray(r.departmentIds) ||
@@ -288,17 +307,17 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
 
     const selectedDepartmentName = useMemo(() => {
         const d = (catalog.departments || []).find((x) => String(x._id) === String(form.departmentId));
-        return d?.name || form.department;
+        return d?.name || form.department.trim();
     }, [catalog.departments, form.departmentId, form.department]);
 
     const selectedJobRoleName = useMemo(() => {
         const r = filteredJobRoles.find((x) => String(x._id) === String(form.jobRoleId));
-        return r?.name || form.jobTitle;
+        return r?.name || form.jobTitle.trim();
     }, [filteredJobRoles, form.jobRoleId, form.jobTitle]);
 
     const selectedDesignationName = useMemo(() => {
         const d = (catalog.designations || []).find((x) => String(x._id) === String(form.designationId));
-        return d?.name || form.position;
+        return d?.name || form.position.trim();
     }, [catalog.designations, form.designationId, form.position]);
     const jobCategories = [
         'Information Technology', 'Human Resources', 'Finance', 'Marketing', 'Sales', 'Operations',
@@ -482,38 +501,30 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
             return;
         }
 
-        if (name === 'departmentId') {
-            const dept = (catalog.departments || []).find((d) => String(d._id) === String(value));
+        if (Object.hasOwn(workFields, name)) {
+            const { field, defaults } = workFields[name];
+            const records = name === 'departmentId' ? catalog.departments
+                : name === 'jobRoleId' ? filteredJobRoles
+                    : catalog.designations;
+            const option = getWorkOptions(records || [], defaults)
+                .find((entry) => String(entry.value) === String(value));
+            const isCustom = value === OTHER_WORK_OPTION;
             setSystemRoleManual(false);
+            setCustomWorkFields((prev) => ({
+                ...prev,
+                [name]: isCustom,
+                ...(name === 'departmentId' ? { jobRoleId: false } : {}),
+            }));
             setForm((prev) => ({
                 ...prev,
-                departmentId: value,
-                department: dept?.name || '',
-                teamId: '',
-                jobRoleId: '',
-                jobTitle: '',
+                [name]: option?.id || '',
+                [field]: isCustom ? '' : option?.label || '',
+                ...(name === 'departmentId' ? { teamId: '', jobRoleId: '', jobTitle: '' } : {}),
             }));
             return;
         }
-        if (name === 'jobRoleId') {
-            const role = filteredJobRoles.find((r) => String(r._id) === String(value));
+        if (name === 'department' || name === 'jobTitle' || name === 'position') {
             setSystemRoleManual(false);
-            setForm((prev) => ({
-                ...prev,
-                jobRoleId: value,
-                jobTitle: role?.name || '',
-            }));
-            return;
-        }
-        if (name === 'designationId') {
-            const des = (catalog.designations || []).find((d) => String(d._id) === String(value));
-            setSystemRoleManual(false);
-            setForm((prev) => ({
-                ...prev,
-                designationId: value,
-                position: des?.name || '',
-            }));
-            return;
         }
         if (name === 'systemRole') {
             setSystemRoleManual(true);
@@ -551,7 +562,7 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         }
 
         if (stepIndex === 1) {
-            if (!form.departmentId || !form.jobRoleId || !form.designationId || !form.jobCategory || !form.salary) {
+            if (!selectedDepartmentName || !selectedJobRoleName || !selectedDesignationName || !form.jobCategory || !form.salary) {
                 toast.error('Please complete department, job role, designation, category, and salary.');
                 return false;
             }
@@ -845,6 +856,47 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         </div>
     );
 
+    const renderWorkField = (name, records, disabled) => {
+        const { field, label, defaults } = workFields[name];
+        const options = getWorkOptions(records || [], defaults);
+        const isCustom = customWorkFields[name];
+        const currentName = form[field];
+        const selectedNameOption = options.find((option) =>
+            !option.id && option.value !== OTHER_WORK_OPTION && option.label === currentName
+        );
+        const isPrefilledName = !form[name] && currentName && !selectedNameOption;
+        const showCustom = isCustom || isPrefilledName;
+        const customInputId = `add-emp-custom-${field}`;
+        return (
+            <div className="emp-add__field">
+                <span className="emp-add__label">Select {label} *</span>
+                <ResponsiveSelect
+                    name={name}
+                    value={showCustom ? OTHER_WORK_OPTION : form[name] || selectedNameOption?.value || ''}
+                    onChange={handleChange}
+                    required
+                    disabled={disabled}
+                    placeholder={`Select ${label}`}
+                    options={options}
+                />
+                {showCustom && (
+                    <>
+                        <label className="emp-add__label" htmlFor={customInputId}>Custom {label} *</label>
+                        <input
+                            id={customInputId}
+                            name={field}
+                            className={inputClass}
+                            value={currentName}
+                            onChange={handleChange}
+                            disabled={disabled}
+                            required
+                        />
+                    </>
+                )}
+            </div>
+        );
+    };
+
     const renderJobStep = () => (
         <div className="space-y-4">
             {catalogLoading ? (
@@ -855,17 +907,7 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
                     <label className="emp-add__label" htmlFor="add-emp-joiningDate">Date of joining</label>
                     <input id="add-emp-joiningDate" name="joiningDate" type="date" className={inputClass} value={form.joiningDate} onChange={handleChange} />
                 </div>
-                <div className="emp-add__field">
-                    <span className="emp-add__label">Select department *</span>
-                    <ResponsiveSelect
-                        name="departmentId"
-                        value={form.departmentId}
-                        onChange={handleChange}
-                        required
-                        placeholder="Select department"
-                        options={(catalog.departments || []).map((dep) => ({ value: dep._id, label: dep.name }))}
-                    />
-                </div>
+                {renderWorkField('departmentId', catalog.departments)}
                 <div className="emp-add__field">
                     <span className="emp-add__label">Team (optional)</span>
                     <ResponsiveSelect
@@ -877,29 +919,8 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
                         options={filteredTeams.map((team) => ({ value: team._id, label: team.name }))}
                     />
                 </div>
-                <div className="emp-add__field">
-                    <span className="emp-add__label">Select job role *</span>
-                    <ResponsiveSelect
-                        name="jobRoleId"
-                        value={form.jobRoleId}
-                        onChange={handleChange}
-                        required
-                        disabled={!form.departmentId}
-                        placeholder="Select job role"
-                        options={filteredJobRoles.map((role) => ({ value: role._id, label: role.name }))}
-                    />
-                </div>
-                <div className="emp-add__field">
-                    <span className="emp-add__label">Select designation *</span>
-                    <ResponsiveSelect
-                        name="designationId"
-                        value={form.designationId}
-                        onChange={handleChange}
-                        required
-                        placeholder="Select designation"
-                        options={(catalog.designations || []).map((des) => ({ value: des._id, label: des.name }))}
-                    />
-                </div>
+                {renderWorkField('jobRoleId', filteredJobRoles, !selectedDepartmentName)}
+                {renderWorkField('designationId', catalog.designations)}
                 <div className="emp-add__field">
                     <span className="emp-add__label">Employment type (optional)</span>
                     <ResponsiveSelect

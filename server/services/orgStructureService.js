@@ -740,6 +740,50 @@ const loadMasterById = async (Model, organizationId, id, label) => {
 /**
  * Resolve master IDs to legacy string fields + store refs on employee payload.
  */
+// Work-info edits accept names. Keep catalog references aligned when those names change.
+export const synchronizeEmployeeWorkReferences = async (organizationId, employee, update) => {
+    const departmentChanged = update.department !== undefined && update.department !== employee.department;
+    const titleChanged = update.jobTitle !== undefined && update.jobTitle !== employee.jobTitle;
+    const positionChanged = update.position !== undefined && update.position !== employee.position;
+    const active = { organizationId, status: 'active' };
+    const lookup = (Model, name, criteria = {}) =>
+        Model.findOne({ ...active, ...criteria, name }).select('_id').lean();
+    const setReference = (field, id) => {
+        if (id) {
+            update[field] = id;
+        } else if (employee[field]) {
+            update.$unset = { ...update.$unset, [field]: '' };
+        }
+    };
+
+    const department = departmentChanged ? await lookup(OrgDepartment, update.department) : null;
+    const departmentId = departmentChanged ? department?._id : employee.departmentId;
+    if (departmentChanged) {
+        setReference('departmentId', departmentId);
+        if (employee.teamId) {
+            const team = departmentId && await OrgTeam.findOne({
+                ...active, _id: employee.teamId, departmentId,
+            }).select('_id').lean();
+            if (!team) setReference('teamId');
+        }
+    }
+
+    const [role, designation] = await Promise.all([
+        titleChanged || departmentChanged
+            ? lookup(OrgJobRole, update.jobTitle ?? employee.jobTitle, {
+                $or: [
+                    { departmentIds: { $size: 0 } },
+                    { departmentIds: { $exists: false } },
+                    ...(departmentId ? [{ departmentIds: departmentId }] : []),
+                ],
+            })
+            : null,
+        positionChanged ? lookup(OrgDesignation, update.position) : null,
+    ]);
+    if (titleChanged || departmentChanged) setReference('jobRoleId', role?._id);
+    if (positionChanged) setReference('designationId', designation?._id);
+};
+
 export const resolveEmployeeOrgFields = async (organizationId, input = {}) => {
     const out = { ...input };
 

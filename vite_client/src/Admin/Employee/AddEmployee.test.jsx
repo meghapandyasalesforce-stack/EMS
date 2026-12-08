@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import AddEmployee from './AddEmployee';
 
@@ -33,7 +33,7 @@ describe('embedded employee creation', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
         for (const [placeholder, option] of [['Select department', 'Engineering'], ['Select job role', 'Developer'], ['Select designation', 'Engineer']]) {
             fireEvent.click(screen.getByRole('button', { name: placeholder }));
-            fireEvent.click(screen.getByRole('option', { name: option }));
+            fireEvent.click(within(screen.getByRole('listbox')).getByText(option));
         }
         fireEvent.change(screen.getByLabelText('Date of joining'), { target: { value: '2026-11-03' } });
         // Category and salary are mandatory before additional profile details.
@@ -50,7 +50,49 @@ describe('embedded employee creation', () => {
         await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ _id: 'new-employee' }));
         expect(create).toHaveBeenCalledWith(expect.objectContaining({
             joiningDate: '2026-11-03', phone1: '9876543210', emergencyContactName: 'Sam',
+            departmentId: 'dept', jobRoleId: 'job', designationId: 'title',
             financialDetails: { accountNo: '001234567' },
         }));
     });
+
+    it('supports expanded options and submits custom work details with only real catalog IDs', async () => {
+        const onCreated = vi.fn();
+        render(<MemoryRouter><AddEmployee embedded onCreated={onCreated} /></MemoryRouter>);
+        fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Taylor' } });
+        fireEvent.change(screen.getByLabelText('Work email *'), { target: { value: 'taylor@example.com' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+        const select = (button, option) => {
+            fireEvent.click(screen.getByRole('button', { name: button, exact: true }));
+            fireEvent.click(within(screen.getByRole('listbox')).getByText(option));
+        };
+
+        select('Select department', 'Delivery');
+        select('Select job role', 'Delivery Lead');
+        select('Select designation', 'Associate Director');
+        select('Delivery', 'Other');
+        fireEvent.change(screen.getByLabelText('Custom department *'), { target: { value: '  Client Delivery  ' } });
+        select('Select job role', 'Other');
+        select('Associate Director', 'Other');
+        select('Select job category', 'Engineering');
+        fireEvent.change(document.querySelector('[name="salary"]'), { target: { value: '50000' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        expect(screen.getByLabelText('Custom job role *')).toBeInTheDocument();
+
+        fireEvent.change(screen.getByLabelText('Custom job role *'), { target: { value: '  Regional Delivery Lead  ' } });
+        fireEvent.change(screen.getByLabelText('Custom designation *'), { target: { value: '  Regional Lead  ' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        await screen.findByLabelText('Primary phone');
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create & Provision Employee' }));
+        await waitFor(() => expect(onCreated).toHaveBeenCalled());
+        const payload = create.mock.lastCall[0];
+        expect(payload).toMatchObject({
+            department: 'Client Delivery', jobTitle: 'Regional Delivery Lead', position: 'Regional Lead',
+        });
+        for (const key of ['departmentId', 'jobRoleId', 'designationId', 'teamId']) {
+            expect(payload).not.toHaveProperty(key);
+        }
+    });
+
 });

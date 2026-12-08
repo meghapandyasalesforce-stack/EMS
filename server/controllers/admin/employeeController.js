@@ -21,6 +21,7 @@ import {
 } from '../../helpers/employeeProbationSyncHelper.js';
 import AttendanceRule from '../../models/attendanceRule.model.js';
 import OrgLocation from '../../models/orgMasters/location.model.js';
+import { synchronizeEmployeeWorkReferences } from '../../services/orgStructureService.js';
 import { parseEmployeeShiftAssignment } from '../../helpers/shiftHelper.js';
 import {
   isTopLevelManagerLabel,
@@ -48,7 +49,7 @@ const JOB_CATEGORY_BY_DEPARTMENT = {
 
 function resolveJobCategoryFromDepartment(department) {
   const key = String(department || '').trim().toLowerCase();
-  return JOB_CATEGORY_BY_DEPARTMENT[key] || 'Administration';
+  return Object.hasOwn(JOB_CATEGORY_BY_DEPARTMENT, key) ? JOB_CATEGORY_BY_DEPARTMENT[key] : undefined;
 }
 
 async function resolveManagerReference(organizationId, managerInput) {
@@ -166,7 +167,13 @@ export const updateEmployeeWorkInfo = async (req, res) => {
     }
     // runValidators re-checks required fields on the whole doc — always keep jobCategory valid
     const nextDepartment = updateData.department || employee.department;
-    updateData.jobCategory = resolveJobCategoryFromDepartment(nextDepartment);
+    const derivedCategory = resolveJobCategoryFromDepartment(nextDepartment);
+    const savedCategory = Employee.schema.path('jobCategory').enumValues.includes(employee.jobCategory)
+      ? employee.jobCategory
+      : undefined;
+    updateData.jobCategory = (nextDepartment !== employee.department && derivedCategory)
+      || savedCategory || derivedCategory || 'Administration';
+    await synchronizeEmployeeWorkReferences(organizationId, employee, updateData);
     if (manager !== undefined) {
       // Admin Me / org-owner root must stay top-level — never nest under another employee
       if (employee.isOrgOwnerRoot === true) {
