@@ -1,17 +1,15 @@
 .leadership-dashboard {
-  min-height: 100vh;
   background: #f7f8fb;
   color: var(--ui-heading, #0e2b3d);
 }
 
-.leadership-dashboard > .page-shell { padding-block-start: clamp(12px, 1.4vw, 20px); }
+.leadership-dashboard > .page-shell { padding-block: 12px; }
 
 .leadership-content {
   container-type: inline-size;
   display: grid;
   min-width: 0;
-  gap: clamp(14px, 1.5cqi, 22px);
-  padding-block-end: 24px;
+  gap: clamp(10px, 1cqi, 14px);
 }
 
 .leadership-header {
@@ -49,7 +47,7 @@
 
 .leadership-header h1 {
   margin: 8px 0 3px;
-  font-size: clamp(27px, 3cqi, 40px);
+  font-size: clamp(24px, 2.4cqi, 32px);
   font-weight: 750;
   letter-spacing: -.035em;
   line-height: 1.12;
@@ -58,7 +56,7 @@
 
 .leadership-greeting {
   color: #526579;
-  font-size: clamp(14px, 1.4cqi, 17px);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
@@ -157,8 +155,18 @@
 .leadership-detail-grid {
   display: grid;
   min-width: 0;
-  gap: clamp(12px, 1.75cqi, 24px);
+  gap: 12px;
 }
+
+.leadership-overview { align-items: start; }
+
+.leadership-detail-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.leadership-detail-grid > .leadership-panel { flex: 1 1 100%; }
 
 .leadership-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .leadership-metric,
@@ -174,11 +182,10 @@
   position: relative;
   isolation: isolate;
   display: flex;
-  min-height: 138px;
   align-items: flex-start;
   gap: clamp(8px, 1.5cqi, 20px);
   overflow: hidden;
-  padding: clamp(12px, 1.8cqi, 24px);
+  padding: clamp(10px, 1.2cqi, 16px);
 }
 
 .leadership-metric-featured {
@@ -200,17 +207,17 @@
 
 .leadership-metric-icon svg { width: 55%; height: 55%; }
 .leadership-metric-copy { min-width: 0; overflow-wrap: anywhere; }
-.leadership-metric h2 { font-size: clamp(13px, 1.45cqi, 19px); font-weight: 750; line-height: 1.2; }
+.leadership-metric h2 { font-size: clamp(13px, 1.2cqi, 16px); font-weight: 750; line-height: 1.2; }
 .leadership-metric-value {
   margin-block: 7px 3px;
-  font-size: clamp(25px, 3.35cqi, 42px);
+  font-size: clamp(23px, 2.6cqi, 34px);
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.045em;
   line-height: 1.1;
 }
 
-.leadership-metric-caption { color: #42566b; font-size: clamp(12px, 1.25cqi, 16px); line-height: 1.4; }
+.leadership-metric-caption { color: #42566b; font-size: 12px; line-height: 1.4; }
 .leadership-metric-watermark {
   position: absolute;
   right: 18px;
@@ -222,7 +229,7 @@
 .leadership-metric-watermark svg { width: clamp(38px, 6cqi, 82px); height: auto; }
 
 .leadership-panel {
-  padding: clamp(14px, 2.5cqi, 23px);
+  padding: clamp(12px, 1.25cqi, 17px);
   overflow-wrap: anywhere;
 }
 
@@ -231,13 +238,13 @@
   align-items: center;
   gap: 10px;
   color: var(--ui-heading, #0e2b3d);
-  font-size: clamp(17px, 1.9cqi, 25px);
+  font-size: clamp(15px, 1.35cqi, 18px);
   font-weight: 750;
   line-height: 1.3;
 }
 
 .leadership-panel-title svg { flex: none; color: #08772e; }
-.leadership-panel > .leadership-panel-title { margin-bottom: 14px; }
+.leadership-panel > .leadership-panel-title { margin-bottom: 10px; }
 .leadership-text-button {
   display: inline-flex;
   align-items: center;
@@ -253,7 +260,7 @@
   position: relative;
   border-radius: 12px;
   background: #f2f5f9;
-  padding: 11px 13px;
+  padding: 8px 11px;
 }
 
 .leadership-project-row { padding-inline-start: 24px; }
@@ -287,8 +294,8 @@
 }
 
 .leadership-alert-icon svg { width: 20px; height: 20px; }
-.leadership-row-title { color: #13283a; font-size: clamp(13px, 1.35cqi, 17px); font-weight: 750; }
-.leadership-row-description { margin-top: 2px; color: #506377; font-size: clamp(12px, 1.2cqi, 15px); }
+.leadership-row-title { color: #13283a; font-size: 14px; font-weight: 750; }
+.leadership-row-description { margin-top: 2px; color: #506377; font-size: 12px; }
 
 .leadership-chart {
   display: grid;
@@ -302,7 +309,7 @@
 .leadership-chart-track {
   position: relative;
   display: flex;
-  height: 160px;
+  height: 125px;
   align-items: flex-end;
   justify-content: center;
   padding-top: 20px;
@@ -340,12 +347,11 @@
 @container (min-width: 580px) {
   .leadership-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .leadership-metric-featured { grid-column: auto; }
-  .leadership-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .leadership-detail-grid > .leadership-panel { flex-basis: calc((100% - 12px) / 2); }
 }
 
 @container (min-width: 800px) {
   .leadership-overview { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
-  .leadership-chart-track { height: 200px; }
 }
 
 @container (min-width: 1050px) {
@@ -353,7 +359,7 @@
   .leadership-tools:has(.leadership-actions > :nth-child(3)) { grid-template-columns: 1fr; }
   .leadership-tools-row { justify-content: space-between; }
   .leadership-search { width: min(49%, 330px); }
-  .leadership-detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .leadership-detail-grid > .leadership-panel { flex-basis: calc((100% - 36px) / 4); }
 }
 
 
