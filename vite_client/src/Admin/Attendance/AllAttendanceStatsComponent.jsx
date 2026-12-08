@@ -267,7 +267,6 @@ const AllAttendanceStatsComponent = () => {
     ...monthRange(now.getFullYear(), now.getMonth()),
   }));
   const [search, setSearch] = useState('');
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -697,7 +696,6 @@ const AllAttendanceStatsComponent = () => {
       };
       const rowsOut = [];
       let p = 1;
-      /* eslint-disable no-await-in-loop */
       while (true) {
         const { data } = await axios.get(`${BOTH_ATTENDANCE_ENDPOINT}/team-attendance-history`, {
           params: { ...paramsBase, page: p },
@@ -708,7 +706,6 @@ const AllAttendanceStatsComponent = () => {
         p += 1;
         if (p > 40) break;
       }
-      /* eslint-enable no-await-in-loop */
 
       const exportData = rowsOut.map((r) => {
         const name = [r.employee?.name, r.employee?.lastName].filter(Boolean).join(' ').trim();
@@ -880,54 +877,56 @@ const AllAttendanceStatsComponent = () => {
 
 
   return (
-    <div className="attendance-suite page-shell min-h-screen">
-      <div className="page-shell-inner hrms-stack">
-        <header className="attendance-suite__header">
-          <h1 className="text-2xl lg:text-3xl font-bold text-slate-900 tracking-tight">Attendance &amp; Time Tracking</h1>
-          <div className="attendance-suite__actions">
-            <button
-              type="button"
-              onClick={() => navigate('/attendance-regularization')}
-              className="attendance-suite__regularization"
-            >
-              <FiActivity aria-hidden="true" />
-              Regularization &amp; WFH
-            </button>
-            <div className="attendance-suite__export">
+    <div className="attendance-suite attendance-suite--workspace page-shell">
+      <div className="page-shell-inner attendance-suite__content">
+        <div className="attendance-suite__masthead">
+          <header className="attendance-suite__header">
+            <h1 className="attendance-suite__title">Attendance &amp; Time Tracking</h1>
+            <div className="attendance-suite__actions">
               <button
                 type="button"
-                aria-expanded={exportMenuOpen}
-                onClick={() => setExportMenuOpen((open) => !open)}
-                className="attendance-suite__export-trigger"
+                onClick={() => navigate('/attendance-regularization')}
+                className="attendance-suite__regularization"
               >
-                <FiDownload aria-hidden="true" />
-                {exporting ? 'Exporting…' : 'Export'}
-                <FiChevronDown aria-hidden="true" />
+                <FiActivity aria-hidden="true" />
+                Regularization &amp; WFH
               </button>
-              {exportMenuOpen && (
-                <div className="attendance-suite__export-menu">
-                  <button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('date'); }}>
-                    Export by date
-                  </button>
-                  <button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('month'); }}>
-                    Export by month
-                  </button>
-                  <button
-                    type="button"
-                    disabled={exporting || team.loading}
-                    onClick={() => { setExportMenuOpen(false); handleExportCsv(); }}
-                  >
-                    Export filtered history
-                  </button>
-                </div>
-              )}
+              <div className="attendance-suite__export">
+                <button
+                  type="button"
+                  aria-expanded={exportMenuOpen}
+                  onClick={() => setExportMenuOpen((open) => !open)}
+                  className="attendance-suite__export-trigger"
+                >
+                  <FiDownload aria-hidden="true" />
+                  {exporting ? 'Exporting…' : 'Export'}
+                  <FiChevronDown aria-hidden="true" />
+                </button>
+                {exportMenuOpen && (
+                  <div className="attendance-suite__export-menu">
+                    <button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('date'); }}>
+                      Export by date
+                    </button>
+                    <button type="button" onClick={() => { setExportMenuOpen(false); handleExportClick('month'); }}>
+                      Export by month
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exporting || team.loading}
+                      onClick={() => { setExportMenuOpen(false); handleExportCsv(); }}
+                    >
+                      Export filtered history
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </header>
-        <nav className="attendance-suite__tabs" aria-label="Attendance views">
-          <button type="button" aria-pressed={suiteView === 'overview'} onClick={() => setSuiteView('overview')}>Today</button>
-          <button type="button" aria-pressed={suiteView === 'history'} onClick={() => setSuiteView('history')}>Attendance History</button>
-        </nav>
+          </header>
+          <nav className="attendance-suite__tabs" aria-label="Attendance views">
+            <button type="button" aria-pressed={suiteView === 'overview'} onClick={() => setSuiteView('overview')}>Today</button>
+            <button type="button" aria-pressed={suiteView === 'history'} onClick={() => setSuiteView('history')}>Attendance History</button>
+          </nav>
+        </div>
         {suiteView === 'overview' && <TodayStatusComponent embedded onHistory={() => setSuiteView('history')} />}
         <div className="attendance-suite__history" hidden={suiteView !== 'history'}>
 

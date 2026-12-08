@@ -19,6 +19,7 @@ const TEAL = '#0a8f6c';
 const ORANGE = '#ea580c';
 const RED = '#dc2626';
 const AMBER = '#ca8a04';
+const EMPTY_ROSTER = [];
 
 function initials(emp) {
   const bits = [emp?.name, emp?.lastName].filter(Boolean).join(' ').trim();
@@ -108,7 +109,7 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
     }
   };
 
-  const rawStatusData = todayStatus?.data || [];
+  const rawStatusData = todayStatus?.data || EMPTY_ROSTER;
   const statusData = useMemo(() => {
     if (shiftFilter === 'all') return rawStatusData;
     return rawStatusData.filter((row) => {
@@ -151,7 +152,7 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
 
   return (
     <div className={`attendance-suite ${embedded ? 'attendance-suite__today' : 'page-shell min-h-screen'}`}>
-      <div className={embedded ? 'hrms-stack' : 'page-shell-inner hrms-stack'}>
+      <div className={embedded ? 'attendance-suite__today-content' : 'page-shell-inner hrms-stack'}>
         <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div>
             {embedded ? null : (
@@ -161,7 +162,7 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
                 <p className="mt-1 text-sm text-slate-600">Who's in, on break, or absent right now</p>
               </>
             )}
-            <div className={`${embedded ? '' : 'mt-3 '}flex flex-wrap gap-2`}>
+            <div role="group" aria-label="Filter by shift" className={`${embedded ? 'attendance-suite__shift-options ' : 'mt-3 '}flex flex-wrap gap-2`}>
               {[
                 { id: 'all', label: 'All shifts' },
                 { id: 'shift1', label: 'Shift 1' },
@@ -172,6 +173,7 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
                   key={opt.id}
                   type="button"
                   onClick={() => setShiftFilter(opt.id)}
+                  aria-pressed={shiftFilter === opt.id}
                   className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                     shiftFilter === opt.id
                       ? 'bg-[#0a8f6c] text-white'
@@ -236,8 +238,8 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
           ].map((card) => (
             <div
               key={card.title}
-              className="rounded-2xl border border-slate-200 p-5 shadow-sm"
-              style={{ backgroundColor: '#ffffff' }}
+              className="attendance-suite__live-metric rounded-2xl border border-slate-200 p-5 shadow-sm"
+              style={{ '--attendance-accent': card.accent }}
             >
               <div className="mb-3 flex items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-slate-500">{card.title}</p>
@@ -254,7 +256,7 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
           ))}
         </div>
 
-        <section className="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden mb-6">
+        <section className="attendance-suite__roster rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden mb-6">
           <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/80">
             <h2 className="text-lg font-semibold text-slate-900">Present ({presentEmployees.length})</h2>
           </div>
@@ -358,12 +360,12 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
             </table>
           </div>
           {presentEmployees.length === 0 ? (
-            <p className="py-8 sm:py-10 text-center text-slate-500 text-sm">No employees are checked in yet.</p>
+            <p className="attendance-suite__empty-roster py-8 sm:py-10 text-center text-slate-500 text-sm">No employees are checked in yet.</p>
           ) : null}
         </section>
 
         {onBreakEmployees.length > 0 ? (
-          <section className="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden mb-6">
+          <section className="attendance-suite__roster rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden mb-6">
             <div className="px-5 py-4 border-b border-slate-100 bg-amber-50/50">
               <h2 className="text-lg font-semibold text-slate-900">On break ({onBreakEmployees.length})</h2>
             </div>
@@ -419,7 +421,7 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
           </section>
         ) : null}
 
-        <section className="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden">
+        <section className="attendance-suite__roster attendance-suite__roster--absent rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-100 bg-slate-50/80">
             <h2 className="text-lg font-semibold text-slate-900">Absent ({absentEmployees.length})</h2>
           </div>
@@ -464,7 +466,7 @@ const TodayStatusComponent = ({ embedded = false, onHistory }) => {
             </table>
           </div>
           {absentEmployees.length === 0 ? (
-            <p className="py-8 sm:py-10 text-center text-slate-500 text-sm">Everyone checked in.</p>
+            <p className="attendance-suite__empty-roster py-8 sm:py-10 text-center text-slate-500 text-sm">Everyone checked in.</p>
           ) : null}
         </section>
       </div>

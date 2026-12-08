@@ -79,3 +79,135 @@
   .attendance-suite__tabs { display: grid; width: 100%; }
   .attendance-suite__detail { padding: 16px; }
 }
+
+/* Keep the Attendance & Time Tracking workspace separate from standalone roster views. */
+.attendance-suite--workspace {
+  background: #f5f8f8;
+  container-type: inline-size;
+}
+
+.attendance-suite--workspace .attendance-suite__content,
+.attendance-suite--workspace .attendance-suite__today-content {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.attendance-suite--workspace .attendance-suite__masthead {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid #dae5e8;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.attendance-suite--workspace .attendance-suite__title {
+  color: #0e2b3d;
+  font-size: clamp(21px, 2.3cqi, 28px);
+  font-weight: 750;
+  letter-spacing: -.025em;
+  line-height: 1.2;
+}
+
+.attendance-suite--workspace .attendance-suite__tabs {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 9px;
+}
+
+.attendance-suite--workspace .attendance-suite__tabs button {
+  min-height: 36px;
+  padding-inline: 12px;
+}
+
+.attendance-suite--workspace .attendance-suite__tabs button[aria-pressed=true] {
+  color: #fff;
+  background: #007b5c;
+  box-shadow: none;
+}
+
+.attendance-suite--workspace .attendance-suite__today > div > header { padding: 0; }
+.attendance-suite--workspace .attendance-suite__shift-options { gap: 6px; }
+.attendance-suite--workspace .attendance-suite__shift-options button {
+  min-height: 34px;
+  border-radius: 8px;
+}
+
+.attendance-suite--workspace .attendance-suite__today .attendance-suite__stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.attendance-suite--workspace .attendance-suite__stats > .attendance-suite__live-metric {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid #dae5e8;
+  border-inline-start: 3px solid var(--attendance-accent);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: none;
+}
+
+.attendance-suite--workspace .attendance-suite__live-metric > div:first-child { margin-bottom: 3px; }
+.attendance-suite--workspace .attendance-suite__live-metric > p:first-of-type {
+  margin-top: 0;
+  padding: 0;
+  color: #0e2b3d;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.attendance-suite--workspace .attendance-suite__live-metric > p:last-of-type { margin-top: 4px; }
+
+.attendance-suite--workspace .attendance-suite__roster,
+.attendance-suite--workspace .attendance-history__ledger {
+  min-width: 0;
+  margin-bottom: 0;
+  border: 1px solid #dae5e8;
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.attendance-suite--workspace .attendance-suite__roster > div:first-child { padding: 9px 12px; }
+.attendance-suite--workspace .attendance-suite__roster h2 {
+  color: #0e2b3d;
+  font-size: 15px;
+}
+
+.attendance-suite--workspace :is(.attendance-suite__roster, .attendance-history__ledger) table th {
+  padding-block: 8px;
+  background: #edf4f5;
+  color: #3b5366;
+  font-size: 11px;
+}
+
+.attendance-suite--workspace :is(.attendance-suite__roster, .attendance-history__ledger) table td {
+  height: auto;
+  padding-block: 7px;
+  overflow-wrap: anywhere;
+}
+
+.attendance-suite--workspace .attendance-suite__roster tbody tr:nth-child(even) { background: #f7faf9; }
+.attendance-suite--workspace .attendance-suite__roster td:first-child .shrink-0 { width: 32px; height: 32px; }
+.attendance-suite--workspace .attendance-suite__empty-roster { padding: 14px 12px; }
+
+.attendance-suite--workspace .attendance-suite__history:not([hidden]) { gap: 12px; }
+.attendance-suite--workspace .attendance-history__filterbar { gap: 10px; padding: 12px; border-radius: 10px; box-shadow: none; }
+.attendance-suite--workspace .attendance-history__range { margin: 0; }
+
+@container (min-width: 760px) {
+  .attendance-suite--workspace .attendance-suite__today .attendance-suite__stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.kinetic-hrms .hrms-page-canvas:not(:has(> .org-chart-page)) .attendance-suite--workspace.page-shell {
+  background-color: #f5f8f8 !important;
+}
+
+@media (max-width: 767px) {
+  .attendance-suite--workspace .attendance-suite__roster--absent table { min-width: 0; table-layout: fixed; }
+  .attendance-suite--workspace .attendance-suite__roster--absent :is(th, td) { padding-inline: 9px; }
+  .attendance-suite--workspace .attendance-suite__roster--absent td:first-child { white-space: normal; }
+  .attendance-suite--workspace .attendance-suite__roster--absent td:first-child > div { gap: 7px; }
+}

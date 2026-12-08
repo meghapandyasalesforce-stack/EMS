@@ -55,15 +55,18 @@ describe('Attendance history UI behavior', () => {
     expect(document.querySelector('[data-extra-columns]')).toHaveAttribute('data-extra-columns', 'true'); fireEvent.click(screen.getByRole('button', { name: 'View Breaks' }));
     expect(screen.getByRole('heading', { name: /Break/ })).toBeInTheDocument(); expect(screen.getAllByText('Test Employee', { selector: 'p' }).length).toBeGreaterThan(0);
   });
-  it('exports CSV using the active filters and creates a download', async () => {
-    await openHistory(); const create = vi.fn(() => 'blob:attendance'); Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: create }); Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() }); const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    fireEvent.change(screen.getByLabelText('Filter attendance status'), { target: { value: 'present' } }); fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
-    await waitFor(() => expect(click).toHaveBeenCalled()); expect(create).toHaveBeenCalled(); expect(mocks.get).toHaveBeenCalledWith(expect.stringContaining('team-attendance-history'), expect.objectContaining({ params: expect.objectContaining({ status: 'present', limit: 500, page: 1 }) })); click.mockRestore();
+  it('exports an Excel workbook using the active history filters', async () => {
+    await openHistory();
+    fireEvent.change(screen.getByLabelText('Filter attendance status'), { target: { value: 'present' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Export', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export filtered history' }));
+    await waitFor(() => expect(mocks.write).toHaveBeenCalledWith(expect.anything(), expect.stringMatching(/attendance-history-.*\.xlsx$/)));
+    expect(mocks.get).toHaveBeenCalledWith(expect.stringContaining('team-attendance-history'), expect.objectContaining({ params: expect.objectContaining({ status: 'present', limit: 500, page: 1 }) }));
   });
   it.each(['date', 'month'])('exports %s-wise Excel through the existing export dialog', async (type) => {
-    await openHistory(); fireEvent.click(screen.getByRole('button', { name: 'Export Excel' })); fireEvent.click(screen.getByRole('button', { name: `Export by ${type}` }));
+    await openHistory(); fireEvent.click(screen.getByRole('button', { name: 'Export', exact: true })); fireEvent.click(screen.getByRole('button', { name: `Export by ${type}` }));
     await screen.findByRole('button', { name: /All Employees/ }); fireEvent.click(screen.getByRole('button', { name: /All Employees/ }));
-    const buttons = screen.getAllByRole('button'); const confirm = buttons.find((el) => /Export/.test(el.textContent) && !/CSV|Excel|date|month/.test(el.textContent));
+    const confirm = screen.getByRole('button', { name: 'Export Data' });
     expect(confirm).toBeTruthy(); fireEvent.click(confirm); await waitFor(() => expect(mocks.write).toHaveBeenCalled()); expect(mocks.sheet).toHaveBeenCalledWith([expect.objectContaining({ 'Employee Name': 'Test Employee', 'Employee ID': 'E-001', 'Total Break Time': '30m' })]);
   });
 });
