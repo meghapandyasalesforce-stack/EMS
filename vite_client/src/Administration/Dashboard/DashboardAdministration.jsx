@@ -659,15 +659,19 @@ const DashboardAdministration = () => {
 
             {viewKey === "cto" ? (
               <div className="leadership-technology-details">
-                {panels.insights}
-                {panels.trend}
-                {showForecast && panels.forecast}
                 <div className="leadership-technology-stack">
+                  {panels.insights}
                   {panels.portfolio}
                   {panels.departments}
                 </div>
-                {panels.roster}
-                {panels.approvals}
+                <div className="leadership-technology-stack">
+                  {panels.trend}
+                  {panels.roster}
+                </div>
+                <div className="leadership-technology-stack">
+                  {showForecast && panels.forecast}
+                  {panels.approvals}
+                </div>
               </div>
             ) : (
               <div className="leadership-detail-grid">

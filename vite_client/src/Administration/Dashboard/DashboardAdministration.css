@@ -299,10 +299,11 @@
 .leadership-technology-stack {
   display: grid;
   min-width: 0;
-  gap: 12px;
+  align-content: start;
+  gap: 10px;
 }
 
-.leadership-technology-stack { align-content: start; }
+.leadership-technology-details { align-items: start; }
 
 .leadership-row-title { color: #13283a; font-size: 14px; font-weight: 750; }
 .leadership-row-description { margin-top: 2px; color: #506377; font-size: 12px; }
@@ -361,12 +362,11 @@
 }
 
 @container (min-width: 800px) {
-  .leadership-overview { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); align-items: stretch; }
+  .leadership-overview { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
   .leadership-tools { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
   .leadership-tools:has(.leadership-actions > :nth-child(3)) { grid-template-columns: 1fr; }
   .leadership-header-actions .leadership-search { width: auto; }
   .leadership-technology-details { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .leadership-technology-details > :nth-child(n + 4) { align-self: start; }
 }
 
 @container (min-width: 1050px) {
