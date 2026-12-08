@@ -6,6 +6,7 @@ import {
   isMeSectionActive,
 } from './navigationConfig';
 import { SYSTEM_ROLE_IDS } from './systemRoles';
+import { PERMISSIONS } from './permissions';
 
 describe('navigationConfig — Me portal', () => {
   it('defaults to employee role when no functional roles are set', () => {
@@ -214,4 +215,17 @@ describe('navigationConfig — executive portal', () => {
     ]);
     expect(items).toContainEqual(expect.objectContaining({ path: '/projects' }));
   });
+
+  it.each([
+    [[PERMISSIONS.EXECUTIVE_DASHBOARD], false],
+    [[PERMISSIONS.EXECUTIVE_DASHBOARD, PERMISSIONS.ORG_SETTINGS_MANAGE], true],
+  ])('matches Settings visibility to the executive account permissions', (permissions, expected) => {
+    const items = getNavigationItems(
+      { role: 'employee', position: 'CTO' }, null, permissions, {}, 'executive'
+    );
+
+    expect(items.some(({ path }) => path === '/admin-settings')).toBe(expected);
+    expect(items.some(({ path }) => path === '/dashboard-administration')).toBe(true);
+  });
+
 });

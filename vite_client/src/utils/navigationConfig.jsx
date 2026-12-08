@@ -16,7 +16,7 @@ import { CgProfile } from 'react-icons/cg';
 import { VscProject } from 'react-icons/vsc';
 import { mergeSessionProfile } from './profileUtils';
 import { isProjectManager } from './projectManagerHelper';
-import { PERMISSIONS, filterNavByPermissions } from './permissions';
+import { PERMISSIONS, ROUTE_PERMISSIONS, filterNavByPermissions } from './permissions';
 import { SYSTEM_ROLE_IDS } from './systemRoles';
 import { filterNavBySaasFeatures } from '../constants/saasFeatures';
 
@@ -334,7 +334,7 @@ const getExecutiveNavigation = (position) => {
         { path: "/learning", name: "Learning & development", icon: <FaGraduationCap /> },
         { path: "/calendar-management", name: "Calendar", icon: <FaCalendarAlt /> },
         { path: "/organization/subscription", name: "Subscription", icon: <FaCreditCard /> },
-        { path: "/admin-settings", name: "Settings", icon: <FaCog /> }
+        { path: "/admin-settings", name: "Settings", icon: <FaCog />, permissions: ROUTE_PERMISSIONS.adminSettings }
     ];
 
     // Add CFO-specific items
