@@ -1,4 +1,4 @@
-import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
+import { formatLeaveHrReviewer, formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
@@ -110,6 +110,17 @@ const isSlaBreached = (item) => {
   if (!due) return false;
   const dueDate = new Date(due);
   return !Number.isNaN(dueDate.getTime()) && dueDate.getTime() < Date.now();
+};
+
+const leaveReviewerGuidance = (row) => {
+  if (row.category !== 'leave') return null;
+  if (row.source !== 'workflow') return formatLeaveHrReviewer(row);
+
+  return formatLeaveHrReviewer({
+    ...row,
+    status: 'pending',
+    workflowSummary: { hasWorkflow: true, pendingStep: row.currentPendingStep },
+  });
 };
 
 const normalizeWorkflow = (approval) => {
@@ -827,6 +838,7 @@ const PendingApprovals = () => {
                 <div className="ats-gov-suite__th ats-gov-suite__th--actions">Actions</div>
               </div>
               {filtered.map((row) => {
+                const reviewerGuidance = leaveReviewerGuidance(row);
                 const canAct = canDecideApproval(row);
                 return (
                   <div key={row.rowId} className="ats-gov-suite__trow">
@@ -857,6 +869,9 @@ const PendingApprovals = () => {
                     <div className="ats-gov-suite__td">
                       <p className="ats-gov-suite__req-title">{row.displayTitle}</p>
                       <p className="ats-gov-suite__meta">{row.displayDetails}</p>
+                      {reviewerGuidance ? (
+                        <p className="ats-gov-suite__meta">{reviewerGuidance}</p>
+                      ) : null}
                     </div>
                     <div className="ats-gov-suite__td ats-gov-suite__td--muted">
                       {relativeSubmitted(row.submittedAt)}
