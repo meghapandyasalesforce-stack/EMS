@@ -84,17 +84,24 @@ export function formatLeaveApprovalStageDisplay(leave = {}) {
   return sanitizeApprovalStatusText(leave?.approvalStage || leave?.status || '—') || '—';
 }
 
+/** Describe the primary HR contact and the shared review policy. */
+export function formatPrimaryHrReviewer(request, { showReviewPolicy = true } = {}) {
+  const name = request.assignedHr?.name?.trim();
+  const primary = name ? `Primary HR: ${name}.` : 'No primary HR assigned.';
+  if (!showReviewPolicy) return primary;
+  if (request.requiresAdminApproval) {
+    return `${primary} Another eligible HR reviewer or an organization admin can review.`;
+  }
+  return `${primary} Any eligible HR can review.`;
+}
+
 /** Explain who can act on a leave request waiting for HR. */
 export function formatLeaveHrReviewer(leave) {
   if (formatLeaveApprovalStageDisplay(leave) !== APPROVER_TYPE_WAITING.HR) return null;
   if (leave.requiresAdminApproval) {
     return 'Another eligible HR reviewer or an organization admin can review.';
   }
-
-  const name = leave.assignedHr?.name?.trim();
-  return name
-    ? `Primary HR: ${name}. Any eligible HR can review.`
-    : 'No primary HR assigned. Any eligible HR can review.';
+  return formatPrimaryHrReviewer(leave);
 }
 
 /** WFH records use a manager timestamp; leave and regularization have workflow steps. */

@@ -34,7 +34,7 @@ const InfoItem = ({ label, value, children }) => (
   </div>
 );
 
-const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true }) => {
+const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true, reviewerGuidance }) => {
   const [isRejecting, setIsRejecting] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
 
@@ -135,6 +135,7 @@ const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true }) => 
         <div className="ats-approval-modal__body">
           <section className="ats-approval-modal__section">
             <h3 className="ats-approval-modal__section-title">Request information</h3>
+            {reviewerGuidance ? <p className="mb-2 text-xs text-slate-600">{reviewerGuidance}</p> : null}
             <div className="ats-approval-modal__requester">
               <AtsAvatar name={requesterName || requesterEmail} />
               <div className="min-w-0">

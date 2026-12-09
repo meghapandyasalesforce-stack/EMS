@@ -1,4 +1,4 @@
-import { formatLeaveHrReviewer, formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
+import { formatPrimaryHrReviewer, formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
@@ -110,17 +110,6 @@ const isSlaBreached = (item) => {
   if (!due) return false;
   const dueDate = new Date(due);
   return !Number.isNaN(dueDate.getTime()) && dueDate.getTime() < Date.now();
-};
-
-const leaveReviewerGuidance = (row) => {
-  if (row.category !== 'leave') return null;
-  if (row.source !== 'workflow') return formatLeaveHrReviewer(row);
-
-  return formatLeaveHrReviewer({
-    ...row,
-    status: 'pending',
-    workflowSummary: { hasWorkflow: true, pendingStep: row.currentPendingStep },
-  });
 };
 
 const normalizeWorkflow = (approval) => {
@@ -838,7 +827,7 @@ const PendingApprovals = () => {
                 <div className="ats-gov-suite__th ats-gov-suite__th--actions">Actions</div>
               </div>
               {filtered.map((row) => {
-                const reviewerGuidance = leaveReviewerGuidance(row);
+                const reviewerGuidance = formatPrimaryHrReviewer(row, { showReviewPolicy: centralHrReview });
                 const canAct = canDecideApproval(row);
                 return (
                   <div key={row.rowId} className="ats-gov-suite__trow">
@@ -861,7 +850,6 @@ const PendingApprovals = () => {
                       >
                         {row.displayName}
                       </button>
-                      {row.assignedHr ? <p className="text-xs text-slate-600">Assigned HR: {row.assignedHr.name}</p> : null}
                       <p className="ats-gov-suite__meta">
                         {[row.displayRole, row.displayDepartment].filter(Boolean).join(' · ') || '—'}
                       </p>
@@ -869,9 +857,7 @@ const PendingApprovals = () => {
                     <div className="ats-gov-suite__td">
                       <p className="ats-gov-suite__req-title">{row.displayTitle}</p>
                       <p className="ats-gov-suite__meta">{row.displayDetails}</p>
-                      {reviewerGuidance ? (
-                        <p className="ats-gov-suite__meta">{reviewerGuidance}</p>
-                      ) : null}
+                      <p className="ats-gov-suite__meta">{reviewerGuidance}</p>
                     </div>
                     <div className="ats-gov-suite__td ats-gov-suite__td--muted">
                       {relativeSubmitted(row.submittedAt)}
@@ -991,7 +977,9 @@ const PendingApprovals = () => {
                       </span>
                       <div className="ats-gov-suite__drawer-head-text">
                         <h4 title={drawerItem.displayName}>{drawerItem.displayName}</h4>
-                        {drawerItem.assignedHr ? <p className="text-xs text-slate-600">Assigned HR: {drawerItem.assignedHr.name}</p> : null}
+                        <p className="text-xs text-slate-600">
+                          {formatPrimaryHrReviewer(drawerItem, { showReviewPolicy: centralHrReview })}
+                        </p>
                         <p className="ats-gov-suite__drawer-sub">
                           {[drawerItem.displayRole, drawerItem.displayDepartment]
                             .filter(Boolean)
@@ -1198,6 +1186,7 @@ const PendingApprovals = () => {
         <ApprovalDetailModal
           approval={selectedApproval}
           canAct={canDecideApproval(selectedApproval)}
+          reviewerGuidance={formatPrimaryHrReviewer(selectedApproval, { showReviewPolicy: centralHrReview })}
           onClose={() => {
             setShowDetail(false);
             setSelectedApproval(null);
