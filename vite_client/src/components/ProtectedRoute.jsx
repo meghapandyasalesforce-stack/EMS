@@ -51,11 +51,12 @@ const ProtectedRoute = ({
   const userRole = user?.role || employee?.role || 'employee';
   const isAdmin = userRole === 'admin';
   const userObj = user || employee;
-  const userIsManager = isManager(userObj);
-  const userIsProjectManager = isProjectManager(userObj);
-  const userIsHR = isHR(userObj) || !!permissionFlags.isHrManager || !!permissionFlags.isHrExecutive;
+  const userIsManager = permissionFlags.systemRole ? permissionFlags.isLineManager : isManager(userObj);
+  const userIsProjectManager = permissionFlags.systemRole ? permissionFlags.isProjectManager : isProjectManager(userObj);
+  const userIsHR = !!permissionFlags.isHrManager || !!permissionFlags.isHrExecutive ||
+    (!permissionFlags.systemRole && isHR(userObj));
   const position = (userObj?.position || '').toLowerCase().trim();
-  const userIsExecutive = isExecutive(position);
+  const userIsExecutive = permissionFlags.systemRole ? permissionFlags.isExecutive : isExecutive(position);
 
   const department = (userObj?.department || '').toLowerCase().trim();
   const isFinanceDept =
@@ -75,7 +76,7 @@ const ProtectedRoute = ({
   if (userIsProjectManager) effectiveRoles.push('project_manager');
   if (userIsHR) effectiveRoles.push('hr');
   if (userIsExecutive) effectiveRoles.push('executive');
-  if (isFinanceDept || permissionFlags.isPayrollAdmin) effectiveRoles.push('finance');
+  if ((!permissionFlags.systemRole && isFinanceDept) || permissionFlags.isPayrollAdmin) effectiveRoles.push('finance');
   if (isTechDept) effectiveRoles.push('tech');
   effectiveRoles.push('employee');
 

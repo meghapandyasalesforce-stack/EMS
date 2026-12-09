@@ -66,7 +66,9 @@ import {
   getAttendanceRate,
   getFullName,
 } from './employeeDetails/utils';
-import { promoteEmployeeToHrManager } from '../../utils/systemRoleApi';
+import SystemRolePicker from '../../components/SystemRolePicker';
+import { getElevatedRoleConfirmMessage, isElevatedSystemRole } from '../../utils/systemRoleHelpers';
+import { fetchEmployeeAccess, promoteEmployeeToHrManager } from '../../utils/systemRoleApi';
 import { fetchOrganizationProfile } from '../../context/organizationSlice';
 import '../../styles/employeeDetailsUI.css';
 
@@ -119,6 +121,10 @@ const EmployeeDetailsPage = () => {
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [openTerminateDialog, setOpenTerminateDialog] = useState(false);
   const [openEditWorkDialog, setOpenEditWorkDialog] = useState(false);
+  const [workAccess, setWorkAccess] = useState(null);
+  const [workAccessError, setWorkAccessError] = useState('');
+  const [draftWorkRole, setDraftWorkRole] = useState('');
+  const [confirmWorkRole, setConfirmWorkRole] = useState(false);
   const [openEditNameDialog, setOpenEditNameDialog] = useState(false);
   const [openEditPerformanceDialog, setOpenEditPerformanceDialog] = useState(false);
   const [openEditPayrollSettingsDialog, setOpenEditPayrollSettingsDialog] = useState(false);
@@ -195,6 +201,22 @@ const EmployeeDetailsPage = () => {
   const canManageAccess =
     isOrgOwner ||
     hasAnyPermission([PERMISSIONS.ORG_SETTINGS_MANAGE, PERMISSIONS.EMPLOYEE_EDIT_SENSITIVE]);
+  const showWorkAccess = canManageAccess && !employee?.isOrgOwnerRoot;
+  const workRoleChanged = showWorkAccess && workAccess && draftWorkRole !== workAccess.systemRoleId;
+
+  useEffect(() => {
+    if (!openEditWorkDialog || !showWorkAccess || !employeeId) return undefined;
+    let current = true;
+    fetchEmployeeAccess(employeeId).then((access) => {
+      if (!current) return;
+      setWorkAccess(access);
+      setDraftWorkRole(access.systemRoleId);
+    }).catch(() => {
+      if (current) setWorkAccessError('Access options could not be loaded. Other work information can still be saved.');
+    });
+    return () => { current = false; };
+  }, [employeeId, openEditWorkDialog, showWorkAccess]);
+
   const canManageEmployeeActions =
     !isManagerReadOnly &&
     (isOrgOwner ||
@@ -424,6 +446,9 @@ const EmployeeDetailsPage = () => {
       locationId: employee.locationId?._id || employee.locationId || '',
     });
     setCustomWorkFields({});
+    setWorkAccess(null);
+    setWorkAccessError('');
+    setDraftWorkRole('');
     setOpenEditWorkDialog(true);
   };
 
@@ -505,7 +530,7 @@ const EmployeeDetailsPage = () => {
     }
   };
 
-  const handleSaveWorkInfo = async () => {
+  const handleSaveWorkInfo = async (accessConfirmed = false) => {
     if (!String(editWorkForm.jobTitle || '').trim()) {
       setSnackbar({ open: true, message: 'Please select a job title.', severity: 'error' });
       return;
@@ -561,6 +586,14 @@ const EmployeeDetailsPage = () => {
       workData.joiningDate = new Date(editWorkForm.joiningDate).toISOString();
     }
 
+    if (workRoleChanged) {
+      if (isElevatedSystemRole(draftWorkRole) && !accessConfirmed) {
+        setConfirmWorkRole(true);
+        return;
+      }
+      workData.systemRole = draftWorkRole;
+    }
+
     const resultAction = await dispatch(
       updateEmployeeWorkInfo({
         employeeId,
@@ -570,7 +603,9 @@ const EmployeeDetailsPage = () => {
     if (updateEmployeeWorkInfo.fulfilled.match(resultAction)) {
       setSnackbar({
         open: true,
-        message: 'Work information and system access updated. Ask them to log out and back in.',
+        message: workRoleChanged
+          ? 'Work information and access updated. Ask the employee to sign out and back in.'
+          : 'Work information updated.',
         severity: 'success',
       });
       setOpenEditWorkDialog(false);
@@ -1125,6 +1160,25 @@ const EmployeeDetailsPage = () => {
             </FormControl>
           </Box>
 
+          {showWorkAccess ? (
+            <Box sx={{ mt: 2, p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>
+              <p className="mb-2 text-sm text-slate-600">
+                Sets the employee’s dashboard and available modules after sign-in.
+              </p>
+              {workAccess ? (
+                <SystemRolePicker
+                  catalog={workAccess.catalog}
+                  value={draftWorkRole}
+                  onChange={setDraftWorkRole}
+                  disabled={updatingWorkInfo || workAccess.platformRoles?.includes('org_owner')}
+                  showPreview={false}
+                />
+              ) : (
+                <p role="status" className="text-sm">{workAccessError || 'Loading access options…'}</p>
+              )}
+            </Box>
+          ) : null}
+
           <Box
             sx={{
               display: 'grid',
@@ -1328,9 +1382,27 @@ const EmployeeDetailsPage = () => {
           <Button onClick={() => setOpenEditWorkDialog(false)} disabled={updatingWorkInfo}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleSaveWorkInfo} disabled={updatingWorkInfo}>
+          <Button variant="contained" onClick={() => handleSaveWorkInfo()} disabled={updatingWorkInfo}>
             {updatingWorkInfo ? 'Saving…' : 'Save'}
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={confirmWorkRole}
+        onClose={() => setConfirmWorkRole(false)}
+        aria-labelledby="confirm-work-access-title"
+      >
+        <DialogTitle id="confirm-work-access-title">Confirm system access</DialogTitle>
+        <DialogContent>
+          {getElevatedRoleConfirmMessage(draftWorkRole, workAccess?.catalog?.find((role) => role.id === draftWorkRole)?.label)}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setConfirmWorkRole(false)}>Go back</Button>
+          <Button variant="contained" onClick={() => {
+            setConfirmWorkRole(false);
+            handleSaveWorkInfo(true);
+          }}>Confirm access</Button>
         </DialogActions>
       </Dialog>
 

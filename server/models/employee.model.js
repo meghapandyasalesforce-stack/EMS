@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { hashPassword, comparePassword } from "../helpers/passwordUtils.js";
 import User from "./user.model.js";
+import { ALL_SYSTEM_ROLE_IDS } from "../config/systemRole.constants.js";
 import { organizationIsolationPlugin } from "../plugins/organizationIsolation.js";
 
 /**
@@ -136,6 +137,8 @@ const employeeSchema = new mongoose.Schema({
      */
     role: { type: String, enum: ['admin', 'employee'], default: 'employee' },
     
+    systemRole: { type: String, enum: ALL_SYSTEM_ROLE_IDS },
+
     /**
      * Explicit functional roles array for security
      * SECURITY: This replaces insecure string matching on department/position fields
@@ -730,7 +733,7 @@ employeeSchema.plugin(organizationIsolationPlugin, { requireOrganizationId: fals
 // Pre-save hook to auto-populate functionalRoles based on department/position (backward compatibility)
 // SECURITY: This is for migration only. New code should explicitly set functionalRoles
 employeeSchema.pre('save', async function(next) {
-    if (this._skipFunctionalRoleInference) {
+    if (this._skipFunctionalRoleInference || this.systemRole) {
         return next();
     }
     // Only auto-populate if functionalRoles is empty (new employee or migration)

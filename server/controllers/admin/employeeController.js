@@ -1,6 +1,6 @@
 import Employee from '../../models/employee.model.js';
 import User from '../../models/user.model.js';
-import { shouldScopeDataToManagedTeam } from '../../helpers/permissionService.js';
+import { hasAnyPermission, shouldScopeDataToManagedTeam } from '../../helpers/permissionService.js';
 import mongoose from 'mongoose';
 import Attendance from '../../models/attendance.model.js';
 import Project from '../../models/project.model.js';
@@ -8,10 +8,11 @@ import logger from '../../helpers/logger.js';
 import { invalidateEmployeesCache } from '../../helpers/cacheHelper.js';
 import { getOrganizationId } from '../../helpers/organizationHelper.js';
 import { isEmployeeLinkedToManager } from '../../helpers/managerHelper.js';
-import { assignSystemRoleToEmployee } from '../../helpers/systemRoleService.js';
-import { SYSTEM_ROLE_IDS } from '../../config/systemRole.constants.js';
+import { assignSystemRoleToEmployee, systemRoleRequiresLinkedUser } from '../../helpers/systemRoleService.js';
+import { ALL_SYSTEM_ROLE_IDS, SYSTEM_ROLE_IDS } from '../../config/systemRole.constants.js';
 import { buildSalaryRevisionEntries } from '../../helpers/salaryRevisionHelper.js';
-import { inferSystemRoleFromWorkInfo } from '../../helpers/inferSystemRoleFromWorkInfo.js';
+import { PERMISSIONS } from '../../config/permissions.constants.js';
+import { PLATFORM_ROLES } from '../../config/identity.constants.js';
 import {
   evaluateProbationStartLock,
   isActiveProbationStatus,
@@ -93,7 +94,7 @@ async function resolveManagerReference(organizationId, managerInput) {
 export const updateEmployeeWorkInfo = async (req, res) => {
   try {
     const { employeeId } = req.params;
-    const { name, lastName, jobTitle, department, position, manager, salary, joiningDate, performanceScore, salaryEffectiveFrom, salaryRevisionNote, probation, shiftId, shiftName, locationId } = req.body;
+    const { name, lastName, jobTitle, department, position, manager, salary, joiningDate, performanceScore, salaryEffectiveFrom, salaryRevisionNote, probation, shiftId, shiftName, locationId, systemRole } = req.body;
 
     // Validate employee ID
     if (!mongoose.Types.ObjectId.isValid(employeeId)) {
@@ -122,6 +123,27 @@ export const updateEmployeeWorkInfo = async (req, res) => {
           success: false,
           message: 'Access denied. You can only update employees linked to you.'
         });
+      }
+    }
+
+    if (systemRole !== undefined) {
+      if (!hasAnyPermission(req.authContext, [PERMISSIONS.EMPLOYEE_EDIT_SENSITIVE, PERMISSIONS.ORG_SETTINGS_MANAGE])) {
+        return res.status(403).json({ success: false, message: 'You cannot change employee system access.' });
+      }
+      if (!ALL_SYSTEM_ROLE_IDS.includes(systemRole)) {
+        return res.status(400).json({ success: false, message: 'Select a valid access and home screen option.' });
+      }
+      const linkedUser = employee.userId || employee.email
+        ? await User.findOne({
+            organizationId,
+            ...(employee.userId ? { _id: employee.userId } : { email: employee.email }),
+          }).select('roles').lean()
+        : null;
+      if (employee.isOrgOwnerRoot || linkedUser?.roles?.includes(PLATFORM_ROLES.ORG_OWNER)) {
+        return res.status(403).json({ success: false, message: 'Organization owner access cannot be changed here.' });
+      }
+      if (!linkedUser && (employee.userId || systemRoleRequiresLinkedUser(systemRole))) {
+        return res.status(400).json({ success: false, message: 'Link a login account before assigning this access.' });
       }
     }
 
@@ -362,8 +384,6 @@ export const updateEmployeeWorkInfo = async (req, res) => {
       updateData.probation = nextProbation;
     }
 
-    const workProfileChanged =
-      jobTitle !== undefined || department !== undefined || position !== undefined;
     const probationChanged = updateData.probation !== undefined;
 
   let updatedEmployee = await Employee.findOneAndUpdate(
@@ -388,16 +408,10 @@ export const updateEmployeeWorkInfo = async (req, res) => {
     }
   }
 
-  // Job Details → sync system role from job fields; keep the title/position the user saved
-  if (workProfileChanged && updatedEmployee) {
-    const { systemRoleId } = inferSystemRoleFromWorkInfo({
-      department: updatedEmployee.department,
-      jobTitle: updatedEmployee.jobTitle,
-      position: updatedEmployee.position,
-    });
+  if (systemRole !== undefined && updatedEmployee) {
     await assignSystemRoleToEmployee({
       employeeId,
-      systemRoleId,
+      systemRoleId: systemRole,
       organizationId,
       syncJobProfile: false,
     });

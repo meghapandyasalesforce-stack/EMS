@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { formatPermissionLabel } from '../utils/systemRoles';
 import { getSystemRoleHome } from '../utils/systemRoleHome';
 
@@ -14,14 +14,16 @@ const SystemRolePicker = ({
   label = 'Access & home screen',
   className = '',
 }) => {
+  const inputId = useId();
   const selected = catalog.find((r) => r.id === value) || catalog[0];
   const home = getSystemRoleHome(selected?.id || value);
 
   return (
     <div className={`space-y-3 ${className}`}>
       <div>
-        <label className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+        <label htmlFor={inputId} className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
         <select
+          id={inputId}
           value={value}
           onChange={(e) => onChange?.(e.target.value)}
           disabled={disabled || !catalog.length}

@@ -53,7 +53,7 @@ export const resolveRoleBuckets = async (decoded, req = {}) => {
     if (decoded.employeeProfileId && !employee) {
       employee = await Employee.findById(decoded.employeeProfileId)
         .select(
-          'name lastName email employeeId functionalRoles department departmentId position jobTitle organizationId status active isManager isHR manager managerId userId accessDataScope accessDepartmentIds'
+          'name lastName email employeeId systemRole functionalRoles department departmentId position jobTitle organizationId status active isManager isHR manager managerId userId accessDataScope accessDepartmentIds'
         )
         .lean();
     }
@@ -61,7 +61,7 @@ export const resolveRoleBuckets = async (decoded, req = {}) => {
     if (!employee) {
       employee = await Employee.findById(decoded.userId)
         .select(
-          'name lastName email employeeId functionalRoles department departmentId position jobTitle organizationId status active isManager isHR manager managerId userId accessDataScope accessDepartmentIds'
+          'name lastName email employeeId systemRole functionalRoles department departmentId position jobTitle organizationId status active isManager isHR manager managerId userId accessDataScope accessDepartmentIds'
         )
         .lean();
     }
@@ -98,7 +98,7 @@ export const resolveRoleBuckets = async (decoded, req = {}) => {
   }
 
   const functionalRoles = employee ? getEffectiveFunctionalRoles(employee) : [];
-  const jobTitle = String(employee?.jobTitle || '').toLowerCase().trim();
+  const jobTitle = employee?.systemRole ? '' : String(employee?.jobTitle || '').toLowerCase().trim();
 
   // Job title distinguishes HR Manager vs HR Executive (both use functionalRoles: ['hr'])
   if (jobTitle === 'hr manager') {

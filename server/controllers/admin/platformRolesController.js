@@ -86,6 +86,7 @@ export const updateEmployeeFunctionalRoles = asyncHandler(async (req, res) => {
   }
 
   employee.functionalRoles = [...new Set(functionalRoles)];
+  employee.systemRole = undefined;
   await employee.save();
 
   logger.info('Functional roles updated', {

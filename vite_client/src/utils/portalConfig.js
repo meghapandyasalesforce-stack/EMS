@@ -140,7 +140,7 @@ export const deriveEntitledPortalIds = ({
 
   if (isAdminUser) ids.add('admin');
 
-  if (buckets.has('executive') || permissionFlags.isExecutive || isExecutive(position)) {
+  if (buckets.has('executive') || permissionFlags.isExecutive || (!permissionFlags.systemRole && isExecutive(position))) {
     ids.add('executive');
   }
 

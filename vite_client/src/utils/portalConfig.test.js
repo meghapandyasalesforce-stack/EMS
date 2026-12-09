@@ -32,6 +32,15 @@ describe('portalConfig — SaaS portal switching policy', () => {
     permissionFlags: {},
   };
 
+  it('keeps an assigned employee on Employee home even with a leadership position', () => {
+    const portals = deriveAvailablePortals({
+      ...pureEmployee,
+      employee: { ...pureEmployee.employee, position: 'CEO' },
+      permissionFlags: { systemRole: 'employee' },
+    });
+    expect(portals.map(({ home }) => home)).toEqual(['/dashboard-employee']);
+  });
+
   it('allows portal switching only for org owners on an admin session', () => {
     const orgOwnerAdminFlags = { isOrgOwner: true, jwtRole: 'admin' };
     expect(canSwitchPortals(orgAdmin, orgOwnerAdminFlags, orgAdminBuckets)).toBe(true);

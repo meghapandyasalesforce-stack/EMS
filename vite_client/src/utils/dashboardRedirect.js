@@ -3,6 +3,7 @@
  * SaaS rule: assignedRole / functionalRoles first — not department name.
  */
 
+import { getSystemRoleHome } from './systemRoleHome';
 import { resolveDashboardFromAccessProfile } from './resolveDashboardFromAccess';
 
 export function getDefaultDashboardRoute(user, employee) {
@@ -20,6 +21,9 @@ export function getDefaultDashboardRoute(user, employee) {
   if ((isOrganizationLogin || isGmailUser) && userRole === 'admin') {
     return '/organization/dashboard';
   }
+
+  const systemRole = employee?.systemRole || userObj.systemRole;
+  if (systemRole && userRole !== 'admin') return getSystemRoleHome(systemRole).path;
 
   return resolveDashboardFromAccessProfile({
     functionalRoles,

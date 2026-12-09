@@ -65,6 +65,7 @@ export const getMyPermissions = asyncHandler(async (req, res) => {
       isLineManager: authContext.isLineManager,
       isProjectManager: authContext.isProjectManager,
       isExecutive: authContext.isExecutive,
+      systemRole: authContext.employee?.systemRole || null,
       jwtRole: authContext.jwtRole || decoded?.role || null,
     },
     saasFeatures,

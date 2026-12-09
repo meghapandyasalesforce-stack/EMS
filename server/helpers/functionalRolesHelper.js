@@ -83,7 +83,7 @@ const deriveFunctionalRolesFromLegacy = (employee) => {
 
 export const getEffectiveFunctionalRoles = (employee) => {
   const roles = Array.isArray(employee?.functionalRoles) ? employee.functionalRoles : [];
-  return roles.length > 0 ? roles : deriveFunctionalRolesFromLegacy(employee);
+  return employee?.systemRole || roles.length > 0 ? roles : deriveFunctionalRolesFromLegacy(employee);
 };
 
 /** True when employee record resolves to HR functional role (platform admin role ignored). */

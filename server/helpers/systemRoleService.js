@@ -28,6 +28,7 @@ export const systemRoleRequiresLinkedUser = (systemRoleId) => {
 /** Apply functional roles from system role (skips auto dept/position guessing). */
 export const applySystemRoleToEmployee = (employee, systemRoleId) => {
   const def = getSystemRoleDefinition(systemRoleId);
+  employee.systemRole = ALL_SYSTEM_ROLE_IDS.includes(systemRoleId) ? systemRoleId : SYSTEM_ROLE_IDS.EMPLOYEE;
   employee.functionalRoles = [...(def.functionalRoles || [])];
   // Prevent dept/job-title guessing from overriding an explicit SaaS role pick
   employee._skipFunctionalRoleInference = true;
@@ -39,6 +40,7 @@ export const applySystemRoleToEmployee = (employee, systemRoleId) => {
  */
 export const resolveSystemRoleFromRecords = (employee, user = null) => {
   if (!employee) return SYSTEM_ROLE_IDS.EMPLOYEE;
+  if (employee.systemRole) return employee.systemRole;
 
   const platformRoles = new Set([
     ...(Array.isArray(user?.roles) ? user.roles : []),

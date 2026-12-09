@@ -369,6 +369,7 @@ export const performUnifiedLogin = async ({ email, password, requestId }) => {
     isLineManager: authContext.isLineManager,
     isProjectManager: authContext.isProjectManager,
     isExecutive: authContext.isExecutive,
+    systemRole: authContext.employee?.systemRole || null,
     jwtRole: session.jwtRole,
   };
 
@@ -406,6 +407,7 @@ export const performUnifiedLogin = async ({ email, password, requestId }) => {
         jobTitle: employee.jobTitle,
         jobCategory: employee.jobCategory,
         functionalRoles: employee.functionalRoles || [],
+        systemRole: employee.systemRole || null,
         mustResetPassword: employee.mustResetPassword,
         unifiedAuth: !!employee.userId,
         organizationId: employee.organizationId,
