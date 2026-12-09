@@ -744,6 +744,8 @@ function OrganizationChartPage() {
         ) : (
           <p className="empty-copy">{stateLabel || 'Top-level employee · No reporting manager'}</p>
         )}
+        <div className="section-label">Assigned HR</div>
+        <p className="empty-copy">{selected.assignedHr?.name || 'Unassigned'}</p>
         <div className="section-label">
           DIRECT REPORTS <span>{String(reports.length).padStart(2, '0')}</span>
         </div>

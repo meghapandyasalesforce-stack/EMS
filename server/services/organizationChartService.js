@@ -1,11 +1,12 @@
 import Employee from '../models/employee.model.js';
 import OrgDepartment from '../models/orgMasters/department.model.js';
+import { attachAssignedHr } from '../helpers/hrAssignment.js';
 import { applyEmployeeListDataScope } from '../helpers/employeeListScopeHelper.js';
 import { hasAnyPermission } from '../helpers/permissionService.js';
 import { PERMISSIONS } from '../config/permissions.constants.js';
 
 const CHART_SELECT =
-  'name lastName employeeId jobTitle position department departmentId managerId manager status active profilePhoto isOrgOwnerRoot';
+  'name lastName employeeId jobTitle position department departmentId managerId manager status active profilePhoto isOrgOwnerRoot assignedHrId';
 
 function sanitizeProfilePhoto(profilePhoto) {
   if (!profilePhoto || typeof profilePhoto !== 'object') return null;
@@ -83,7 +84,8 @@ export async function getOrganizationChartPayload(organizationId, req) {
   const visibleIds = new Set(rowsById.keys());
   const employeeById = new Map();
 
-  const nodes = rows.map((row) => {
+  const employeesWithHr = await attachAssignedHr(rows, organizationId);
+  const nodes = employeesWithHr.map((row) => {
     const id = String(row._id);
     return {
       id,
@@ -96,6 +98,7 @@ export async function getOrganizationChartPayload(organizationId, req) {
       departmentId: row.departmentId ? String(row.departmentId) : null,
       managerId: row.managerId ? String(row.managerId) : null,
       managerName: row.manager || null,
+      assignedHr: row.assignedHr,
       status: row.status,
       active: row.active !== false,
       city: recordsById.get(id)?.city || null,
