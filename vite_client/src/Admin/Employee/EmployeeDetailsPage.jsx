@@ -1025,12 +1025,12 @@ const EmployeeDetailsPage = () => {
         open={openEditWorkDialog}
         onClose={() => setOpenEditWorkDialog(false)}
         maxWidth="md"
+        scroll="paper"
         fullWidth
         PaperProps={{
           sx: {
             borderRadius: '12px',
             maxWidth: 760,
-            overflow: 'visible',
           },
         }}
       >
@@ -1045,7 +1045,6 @@ const EmployeeDetailsPage = () => {
             // MUI sets padding-top: 0 when DialogContent follows DialogTitle, which clips outlined labels
             pt: '24px !important',
             pb: 1,
-            overflow: 'visible',
           }}
         >
           <Box
