@@ -137,6 +137,8 @@ const employeeSchema = new mongoose.Schema({
      */
     role: { type: String, enum: ['admin', 'employee'], default: 'employee' },
     
+    assignedHrId: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee', default: null },
+
     systemRole: { type: String, enum: ALL_SYSTEM_ROLE_IDS },
 
     /**

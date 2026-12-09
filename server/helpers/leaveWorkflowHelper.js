@@ -143,10 +143,7 @@ export const resolveLeaveWorkflowAction = async ({
     }
 
     /** HR may jump early on any non-HR pending step */
-    const hrEarlyOverride =
-        Boolean(approverType) &&
-        approverType !== 'HR' &&
-        isHrEmployee(req);
+    const hrEarlyOverride = isHrEmployee(req);
 
     if (hrEarlyOverride) {
         return {
@@ -253,7 +250,7 @@ export const executeLeaveWorkflowAction = async ({
         const actor = req.employee;
         const performedByName = actor
             ? [actor.name, actor.lastName].filter(Boolean).join(' ').trim()
-            : params.overrideLabel || 'Approver';
+            : req.user?.name || params.overrideLabel || 'Approver';
         const timeoutEscalation =
             Boolean(currentStep?.escalated) && params.overrideLabel !== 'HR';
         return hrOverrideFinalizeApproval({

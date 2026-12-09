@@ -28,8 +28,6 @@ const TABS = [
   { id: 'documents', label: 'Documents' },
 ];
 
-const VISIBLE_CATEGORIES = new Set(TABS.map((tab) => tab.id));
-
 const categoryFromEntityType = (entityType) => {
   switch (entityType) {
     case 'Leave':
@@ -39,7 +37,7 @@ const categoryFromEntityType = (entityType) => {
     case 'Document':
       return 'documents';
     default:
-      return null;
+      return 'all';
   }
 };
 
@@ -175,6 +173,33 @@ const normalizeWfh = (request) => {
   };
 };
 
+const normalizeDirectRequest = (request, source, category, title) => {
+  const employee = request.employeeId || request.employee || {};
+  return {
+    ...request,
+    rowId: `${source}-${request._id}`,
+    source,
+    category,
+    displayName: requesterNameOf(employee),
+    displayDepartment: employee.department || '',
+    displayTitle: title,
+    displayDetails: request.reason || '',
+    submittedAt: request.createdAt,
+    requestedBy: employee,
+  };
+};
+
+const loadPendingRequestRows = async (path, field = 'data') => {
+  const rows = [];
+  for (let page = 1; ; page += 1) {
+    const { data } = await axios.get(path, { params: { status: 'pending', page, limit: 100 } });
+    rows.push(...(data[field] || []));
+    const pages = data.pagination?.totalPages ?? data.pagination?.pages ??
+      Math.ceil((data.total ?? rows.length) / (data.limit || 100));
+    if (page >= pages || !data[field]?.length) return rows;
+  }
+};
+
 const normalizeDocVerify = (doc) => {
   const employee = doc.employeeId || doc.uploadedBy || {};
   const name = requesterNameOf(employee);
@@ -222,7 +247,8 @@ const normalizeDocRequest = (item) => {
 const emptyCatch = () => ({ data: { data: [] } });
 
 const PendingApprovals = () => {
-  const { isOrgOwner } = useAuthPermissions();
+  const { isOrgOwner, isHrManager, isHrExecutive } = useAuthPermissions();
+  const centralHrReview = isOrgOwner || isHrManager || isHrExecutive;
   const [approvals, setApprovals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('all');
@@ -258,36 +284,34 @@ const PendingApprovals = () => {
     try {
       setLoading(true);
       setLoadError(null);
-      const [workflowRes, docsRes, docReqRes, wfhRes, linkedWfhRes] = await Promise.all([
+      const [workflowRes, docRows, docReqRes, wfhRows, linkedWfhRes, leaves, regularizations, compOffs] = await Promise.all([
         axios.get('/v1/admin/approvals/my-pending'),
-        axios.get('/v1/admin/documents/pending', { withCredentials: true }).catch(emptyCatch),
+        loadPendingRequestRows('/v1/admin/documents/pending').catch(() => []),
         axios
           .get(`${BOTH_EMPLOYEE_DOCUMENT_REQUEST_ENDPOINT}/approvals`, { withCredentials: true })
           .catch(emptyCatch),
-        axios
-          .get('/v1/both/wfh-requests/all', {
-            params: { page: 1, limit: 100, status: 'pending' },
-            withCredentials: true,
-          })
-          .catch(() => ({ data: { requests: [] } })),
+        loadPendingRequestRows('/v1/both/wfh-requests/all', 'requests').catch(() => []),
         linkedWfhId
           ? axios.get('/v1/both/wfh-requests/all', {
               params: { requestId: linkedWfhId, status: 'pendingHr', limit: 1 },
               withCredentials: true,
             }).catch(emptyCatch)
           : null,
+        centralHrReview ? loadPendingRequestRows('/v1/admin/leave/get-all-leaves', 'leaves').catch(() => []) : [],
+        centralHrReview ? loadPendingRequestRows('/v1/both/attendance-regularization/manager/requests').catch(() => []) : [],
+        centralHrReview ? loadPendingRequestRows('/v1/admin/comp-off/requests').catch(() => []) : [],
       ]);
 
       const workflowApprovals = (workflowRes.data?.data || [])
         .map(normalizeWorkflow)
-        .filter((item) => item && VISIBLE_CATEGORIES.has(item.category));
+        .filter(item => item && (centralHrReview || item.category !== 'all'));
 
       const workflowDocIds = new Set(
         workflowApprovals
           .filter((a) => a.entityType === 'Document')
           .map((a) => String(a.entityId))
       );
-      const pendingDocs = (docsRes.data?.data || docsRes.data?.documents || [])
+      const pendingDocs = docRows
         .filter((doc) => doc?._id && !workflowDocIds.has(String(doc._id)))
         .map(normalizeDocVerify);
 
@@ -296,17 +320,22 @@ const PendingApprovals = () => {
         .map(normalizeDocRequest);
 
       const wfhById = new Map(
-        [...(wfhRes.data?.requests || []), ...(linkedWfhRes?.data?.requests || [])]
+        [...wfhRows, ...(linkedWfhRes?.data?.requests || [])]
           .filter((item) => item.canReview !== false &&
             ['pending', 'submitted'].includes(String(item.status || '').toLowerCase()))
           .map((item) => [String(item._id), normalizeWfh(item)])
       );
 
+      const workflowEntities = new Set(workflowApprovals.map(row => String(row.entityId)));
+      const directOnly = rows => rows.filter(row => !workflowEntities.has(String(row._id)) && row.canReview !== false);
       const merged = [
         ...workflowApprovals,
         ...pendingDocs,
         ...pendingDocRequests,
         ...wfhById.values(),
+        ...directOnly(leaves).map(row => normalizeDirectRequest(row, 'leave', 'leave', 'Leave Request')),
+        ...directOnly(regularizations).map(row => normalizeDirectRequest(row, 'regularization', 'regularization', 'Attendance Regularization')),
+        ...compOffs.map(row => normalizeDirectRequest(row, 'compoff', 'all', 'Comp-Off Request')),
       ];
       setApprovals(merged);
       setSelectedIds([]);
@@ -315,7 +344,7 @@ const PendingApprovals = () => {
     } finally {
       setLoading(false);
     }
-  }, [linkedWfhId]);
+  }, [linkedWfhId, centralHrReview]);
 
   useEffect(() => {
     fetchPendingApprovals();
@@ -396,6 +425,25 @@ const PendingApprovals = () => {
       throw new Error('This request can only be decided by an organization admin');
     }
 
+    if (['leave', 'regularization', 'compoff'].includes(approval.source)) {
+      const approve = action === 'Approve';
+      const decision = approve ? 'approve' : 'reject';
+      if (approval.source === 'leave') {
+        const response = await axios.put(`/v1/admin/leave/update-leave-status/${approval._id}`, {
+          status: approve ? 'approved' : 'rejected', rejectionReason: comments,
+        });
+        return response.data?.workflowStillInProgress === true;
+      }
+      if (approval.source === 'regularization') {
+        const response = await axios.patch(`/v1/both/attendance-regularization/manager/${decision}/${approval._id}`, {
+          rejectionReason: comments,
+        });
+        return response.data?.data?.status === 'pending';
+      }
+      await axios.put(`/v1/admin/comp-off/${decision}/${approval._id}`, { rejectionReason: comments });
+      return;
+    }
+
     if (approval.source === 'wfh') {
       const response = await axios.put(
         `/v1/both/wfh-requests/${approval._id}/review`,
@@ -411,7 +459,7 @@ const PendingApprovals = () => {
       } else {
         await axios.post(
           `/v1/admin/documents/${approval._id}/reject`,
-          { note: comments },
+          { rejectionReason: comments },
           { withCredentials: true }
         );
       }
@@ -801,6 +849,7 @@ const PendingApprovals = () => {
                       >
                         {row.displayName}
                       </button>
+                      {row.assignedHr ? <p className="text-xs text-slate-600">Assigned HR: {row.assignedHr.name}</p> : null}
                       <p className="ats-gov-suite__meta">
                         {[row.displayRole, row.displayDepartment].filter(Boolean).join(' · ') || '—'}
                       </p>
@@ -927,6 +976,7 @@ const PendingApprovals = () => {
                       </span>
                       <div className="ats-gov-suite__drawer-head-text">
                         <h4 title={drawerItem.displayName}>{drawerItem.displayName}</h4>
+                        {drawerItem.assignedHr ? <p className="text-xs text-slate-600">Assigned HR: {drawerItem.assignedHr.name}</p> : null}
                         <p className="ats-gov-suite__drawer-sub">
                           {[drawerItem.displayRole, drawerItem.displayDepartment]
                             .filter(Boolean)

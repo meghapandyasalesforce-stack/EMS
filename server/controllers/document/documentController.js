@@ -1,3 +1,5 @@
+import { attachAssignedHr, decisionActorName } from '../../helpers/hrAssignment.js';
+import AuditLog from '../../models/auditLog.model.js';
 import path from 'path';
 import crypto from 'crypto';
 import { Document, DocumentRequest } from '../../models/document.model.js';
@@ -880,7 +882,11 @@ export const approveDocument = asyncHandler(async (req, res) => {
         });
     }
 
+    if (document.approvalStatus !== 'Pending') {
+        return res.status(409).json({ success: false, message: 'This document is no longer pending.' });
+    }
     document.approvalStatus = 'Approved';
+    document.decisionByName = decisionActorName(req);
     document.approvedBy = approvedBy;
     document.approvedAt = new Date();
     document.isActive = true;
@@ -890,7 +896,13 @@ export const approveDocument = asyncHandler(async (req, res) => {
     document.verificationHistory = document.verificationHistory || [];
     document.verificationHistory.push({ status: 'Approved', verifiedBy: approvedBy, verifiedAt: new Date() });
 
-    await document.save();
+    document.$where = { approvalStatus: 'Pending' };
+    try {
+        await document.save();
+    } catch (error) {
+        if (!['DocumentNotFoundError', 'VersionError'].includes(error.name)) throw error;
+        return res.status(409).json({ success: false, message: 'This document is no longer pending.' });
+    }
     synchronizeEmployeeOnboardingDocuments(document);
 
     await notify({
@@ -929,23 +941,10 @@ export const rejectDocument = asyncHandler(async (req, res) => {
         });
     }
 
-    // Employee-uploaded docs (requiresApproval: true) are hard-deleted on rejection —
-    // the employee sees the rejection reason via the notification and can re-upload fresh.
-    // HR-uploaded docs (requiresApproval: false) are soft-deleted so the audit trail is kept.
-    if (document.requiresApproval) {
-        synchronizeEmployeeOnboardingDocuments(document);
-        await notify({
-            type: 'lifecycle_document_rejected',
-            organizationId,
-            data: { document, employeeId: document.uploadedBy, rejectionReason },
-        }).catch(() => {});
-        await Document.deleteOne({ _id: document._id });
-        return res.json({
-            success: true,
-            message: 'Document rejected and removed successfully',
-        });
+    if (document.approvalStatus !== 'Pending') {
+        return res.status(409).json({ success: false, message: 'This document is no longer pending.' });
     }
-
+    document.decisionByName = decisionActorName(req);
     document.approvalStatus = 'Rejected';
     document.approvedBy = rejectedBy;
     document.approvedAt = new Date();
@@ -958,7 +957,13 @@ export const rejectDocument = asyncHandler(async (req, res) => {
     document.verificationHistory = document.verificationHistory || [];
     document.verificationHistory.push({ status: 'Rejected', verifiedBy: rejectedBy, verifiedAt: new Date(), remarks: rejectionReason });
 
-    await document.save();
+    document.$where = { approvalStatus: 'Pending' };
+    try {
+        await document.save();
+    } catch (error) {
+        if (!['DocumentNotFoundError', 'VersionError'].includes(error.name)) throw error;
+        return res.status(409).json({ success: false, message: 'This document is no longer pending.' });
+    }
     synchronizeEmployeeOnboardingDocuments(document);
 
     await notify({
@@ -966,6 +971,20 @@ export const rejectDocument = asyncHandler(async (req, res) => {
         organizationId,
         data: { document, employeeId: document.uploadedBy, rejectionReason },
     }).catch(() => {});
+
+    if (document.requiresApproval) {
+        await AuditLog.create({
+            organizationId,
+            action: 'Reject',
+            entityType: 'Document',
+            entityId: document._id,
+            employeeId: req.employee?._id,
+            userId: req.user?._id,
+            metadata: { decisionByName: document.decisionByName, decidedAt: document.verifiedAt },
+        });
+        await Document.deleteOne({ _id: document._id, organizationId, approvalStatus: 'Rejected' });
+        return res.json({ success: true, message: 'Document rejected and removed successfully' });
+    }
 
     res.json({
         success: true,
@@ -992,10 +1011,10 @@ export const getPendingDocuments = asyncHandler(async (req, res) => {
     const skip = (parseInt(page) - 1) * parseInt(limit);
 
     const documents = await Document.find(query)
-        .populate('uploadedBy', 'name lastName email employeeId department')
+        .populate('uploadedBy', 'name lastName email employeeId department assignedHrId')
         .populate({
             path: 'relatedId',
-            select: 'name lastName email employeeId department',
+            select: 'name lastName email employeeId department assignedHrId',
         })
         .sort({ createdAt: -1 })
         .skip(skip)
@@ -1005,7 +1024,7 @@ export const getPendingDocuments = asyncHandler(async (req, res) => {
 
     res.json({
         success: true,
-        data: documents,
+        data: await attachAssignedHr(documents, organizationId, 'uploadedBy'),
         pagination: {
             page: parseInt(page),
             limit: parseInt(limit),

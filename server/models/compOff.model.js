@@ -90,6 +90,7 @@ const compOffSchema = new mongoose.Schema({
         index: true
     },
     // Approval workflow
+    decisionByName: String,
     approvedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Employee'

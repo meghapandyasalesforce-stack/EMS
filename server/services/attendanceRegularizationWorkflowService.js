@@ -70,6 +70,7 @@ export async function applyRegularizationApproval({
     organizationId,
     reviewerId = null,
     managerResponse = 'Approved',
+    decisionByName = null,
     requirePending = false
 }) {
     if (!regularizationRequest) {
@@ -78,6 +79,7 @@ export async function applyRegularizationApproval({
 
     regularizationRequest.status = 'approved';
     regularizationRequest.reviewedAt = new Date();
+    if (decisionByName) regularizationRequest.decisionByName = decisionByName;
     regularizationRequest.managerResponse = managerResponse;
     if (reviewerId) {
         regularizationRequest.reviewedBy = reviewerId;
@@ -170,6 +172,7 @@ export async function applyRegularizationRejection({
     regularizationRequest,
     reviewerId = null,
     rejectionReason = 'Rejected',
+    decisionByName = null,
     requirePending = false
 }) {
     if (!regularizationRequest) {
@@ -178,6 +181,7 @@ export async function applyRegularizationRejection({
 
     regularizationRequest.status = 'rejected';
     regularizationRequest.reviewedAt = new Date();
+    if (decisionByName) regularizationRequest.decisionByName = decisionByName;
     regularizationRequest.managerResponse = rejectionReason;
     if (reviewerId) {
         regularizationRequest.reviewedBy = reviewerId;

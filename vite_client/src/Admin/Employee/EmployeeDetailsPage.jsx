@@ -121,6 +121,8 @@ const EmployeeDetailsPage = () => {
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [openTerminateDialog, setOpenTerminateDialog] = useState(false);
   const [openEditWorkDialog, setOpenEditWorkDialog] = useState(false);
+  const [hrRepresentatives, setHrRepresentatives] = useState(null);
+  const [hrOptionsError, setHrOptionsError] = useState(false);
   const [workAccess, setWorkAccess] = useState(null);
   const [workAccessError, setWorkAccessError] = useState('');
   const [draftWorkRole, setDraftWorkRole] = useState('');
@@ -201,6 +203,20 @@ const EmployeeDetailsPage = () => {
   const canManageAccess =
     isOrgOwner ||
     hasAnyPermission([PERMISSIONS.ORG_SETTINGS_MANAGE, PERMISSIONS.EMPLOYEE_EDIT_SENSITIVE]);
+  const canEditHrAssignment = isOrgOwner || isHrManager ||
+    (isHrExecutive && hasPermission(PERMISSIONS.EMPLOYEE_EDIT_SENSITIVE));
+
+  useEffect(() => {
+    if (!openEditWorkDialog || !canEditHrAssignment) return undefined;
+    let current = true;
+    axiosInstance.get('/v1/admin/employee/hr-representatives').then(({ data }) => {
+      if (current) setHrRepresentatives(data.representatives);
+    }).catch(() => {
+      if (current) setHrOptionsError(true);
+    });
+    return () => { current = false; };
+  }, [openEditWorkDialog, canEditHrAssignment]);
+
   const showWorkAccess = canManageAccess && !employee?.isOrgOwnerRoot;
   const workRoleChanged = showWorkAccess && workAccess && draftWorkRole !== workAccess.systemRoleId;
 
@@ -444,8 +460,11 @@ const EmployeeDetailsPage = () => {
       probationConfirmedAt: toDateInput(employee.probation?.confirmedAt),
       shiftId: employee.shiftId || '',
       locationId: employee.locationId?._id || employee.locationId || '',
+      assignedHrId: employee.assignedHr?.id || '',
     });
     setCustomWorkFields({});
+    setHrRepresentatives(null);
+    setHrOptionsError(false);
     setWorkAccess(null);
     setWorkAccessError('');
     setDraftWorkRole('');
@@ -586,6 +605,9 @@ const EmployeeDetailsPage = () => {
       workData.joiningDate = new Date(editWorkForm.joiningDate).toISOString();
     }
 
+    if (canEditHrAssignment && hrRepresentatives && editWorkForm.assignedHrId !== (employee.assignedHr?.id || '')) {
+      workData.assignedHrId = editWorkForm.assignedHrId || null;
+    }
     if (workRoleChanged) {
       if (isElevatedSystemRole(draftWorkRole) && !accessConfirmed) {
         setConfirmWorkRole(true);
@@ -1158,6 +1180,27 @@ const EmployeeDetailsPage = () => {
               </Select>
             </FormControl>
           </Box>
+
+          {canEditHrAssignment ? (
+            <FormControl fullWidth size="small" sx={{ mt: 2 }}>
+              <InputLabel id="edit-work-hr-label" shrink>Assigned HR</InputLabel>
+              <Select
+                labelId="edit-work-hr-label"
+                label="Assigned HR"
+                notched
+                displayEmpty
+                value={hrRepresentatives?.length === 1 ? hrRepresentatives[0].id : editWorkForm.assignedHrId || ''}
+                onChange={handleEditWorkFormChange('assignedHrId')}
+                disabled={!hrRepresentatives || hrRepresentatives.length <= 1 || updatingWorkInfo}
+              >
+                <MenuItem value="">Unassigned</MenuItem>
+                {(hrRepresentatives || (employee.assignedHr ? [employee.assignedHr] : [])).map((hr) => (
+                  <MenuItem key={hr.id} value={hr.id}>{hr.name}</MenuItem>
+                ))}
+              </Select>
+              {hrOptionsError ? <p role="status" className="text-sm">HR representatives could not be loaded.</p> : null}
+            </FormControl>
+          ) : null}
 
           {showWorkAccess ? (
             <Box sx={{ mt: 2, p: 2, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}>

@@ -1,3 +1,4 @@
+import { attachAssignedHr, decisionActorName } from '../../helpers/hrAssignment.js';
 import { HR_APPROVAL_MESSAGE } from '../../services/approvalWorkflowService.js';
 import { findPendingHrRequestIds, isHrEmployee, isAdminUser } from '../../helpers/regularizationWorkflowActionHelper.js';
 import { attachManagerHrWorkflow } from '../../helpers/managerHrWorkflow.js';
@@ -90,7 +91,7 @@ export const getAllLeaves = async (req, res) => {
         const [leavesRaw, total] = await Promise.all([
             Leave.find(query)
                 .select('-__v')
-                .populate('employee', 'name lastName email department jobTitle designation position profilePhoto manager managerId functionalRoles userId')
+                .populate('employee', 'name lastName email department jobTitle designation position profilePhoto manager managerId functionalRoles userId assignedHrId systemRole')
                 .sort(sort)
                 .skip(skip)
                 .limit(limit)
@@ -102,12 +103,13 @@ export const getAllLeaves = async (req, res) => {
         const hrApplicantIds = await resolveHrApplicantIds(
             leavesWithWorkflow.map((leave) => leave.employee).filter(Boolean)
         );
-        const leaves = leavesWithWorkflow.map((leave) => ({
+        const leaves = await attachAssignedHr(leavesWithWorkflow.map((leave) => ({
             ...leave,
             approvalStage: getLeaveApprovalStageLabel(leave),
             canReview: !isManager || leave.workflowSummary.pendingStep?.approverType !== 'HR',
-            requiresAdminApproval: hrApplicantIds.has(String(leave.employee?._id || '')),
-        }));
+            requiresAdminApproval: hrApplicantIds.has(String(leave.employee?._id || '')) &&
+                (!isHrEmployee(req) || String(req.employee?._id) === String(leave.employee?._id)),
+        })), organizationId, 'employee');
 
         // Calculate statistics efficiently using aggregation (only for approved leaves)
         const statsQuery = { ...query, status: 'approved' };
@@ -278,7 +280,9 @@ export const updateLeaveStatus = async (req, res) => {
         }
 
         // ✅ SYNC WITH APPROVAL WORKFLOW (Manager → HR)
-        const approverId = req.reportingApproval ? req.employee._id : req.user?._id || req.employee?._id;
+        const approverId = (req.reportingApproval || isHrEmployee(req)) && req.employee?._id
+            ? req.employee._id
+            : req.user?._id || req.employee?._id;
         let workflowProcessed = false;
         let workflowStillInProgress = false;
         let workflowError = false;
@@ -370,7 +374,10 @@ export const updateLeaveStatus = async (req, res) => {
             }
         }
 
-        if (req.reportingApproval && !workflowProcessed) leave.$where = { status: 'pending' };
+        if (['approved', 'rejected'].includes(leave.status) && ['approved', 'rejected'].includes(status)) {
+            leave.decisionByName = decisionActorName(req);
+            if (!workflowProcessed) leave.$where = { status: 'pending' };
+        }
         await leave.save();
         
         // Send email notification to employee (non-blocking)
@@ -563,7 +570,7 @@ export const updateLeaveStatus = async (req, res) => {
         res.json({ success: true, message: responseMessage, leave, workflowStillInProgress });
     } catch (error) {
         logger.error('Update Leave Status Error', { error: error.message, stack: error.stack, leaveId: req.params.id });
-        if (req.reportingApproval && error.name === 'DocumentNotFoundError') {
+        if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) {
             return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
         }
         if (error.statusCode === 409) return res.status(409).json({ success: false, message: error.message });

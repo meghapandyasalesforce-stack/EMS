@@ -584,6 +584,11 @@ export const adminBypassApprovalInstance = async ({
         throw new Error(`Cannot bypass workflow. Current status: ${instance.status}`);
     }
 
+    instance.$where = {
+        status: 'In Progress',
+        ...Object.fromEntries(instance.steps.map((step, index) => [`steps.${index}.status`, step.status])),
+    };
+
     const now = new Date();
     const bypassComment = String(comments || '').trim() || 'Approved by admin (all steps)';
 
@@ -606,7 +611,12 @@ export const adminBypassApprovalInstance = async ({
         action: 'admin_bypass_approved',
         note: bypassComment,
     });
-    await instance.save();
+    try {
+        await instance.save();
+    } catch (error) {
+        if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) throw buildAlreadyProcessedError();
+        throw error;
+    }
 
     const entityUpdated = await updateEntityStatus(instance);
     if (instance.entityType !== 'Leave' && (instance.entityType !== 'AttendanceRegularization' || entityUpdated)) {
@@ -713,6 +723,7 @@ export const hrOverrideFinalizeApproval = async ({
         },
     };
     if (performedByEmployeeId) {
+        updateSet[`steps.${primaryIndex}.performedBy`] = performedByEmployeeId;
         updateSet[`steps.${primaryIndex}.approverId`] = performedByEmployeeId;
         updateSet[`steps.${primaryIndex}.approverName`] = actorName;
     }
@@ -739,6 +750,7 @@ export const hrOverrideFinalizeApproval = async ({
         {
             _id: approvalInstanceId,
             status: 'In Progress',
+            'steps.status': { $ne: 'Rejected' },
             [`steps.${primaryIndex}.status`]: 'Pending',
         },
         { $set: updateSet },
@@ -1117,6 +1129,7 @@ const updateEntityStatus = async (instance, { hrVerified = false } = {}) => {
             const Leave = (await import('../models/leave.model.js')).default;
             const leave = await Leave.findById(instance.entityId);
             if (leave) {
+                if (instance.hrOverride?.byName) leave.decisionByName = instance.hrOverride.byName;
                 const requesterEmployee = await Employee.findById(leave.employee)
                     .select('_id name lastName managerId manager functionalRoles department position jobTitle')
                     .lean();
@@ -1204,7 +1217,8 @@ const updateEntityStatus = async (instance, { hrVerified = false } = {}) => {
                     await applyRegularizationApproval({
                         regularizationRequest,
                         organizationId: regularizationRequest.organizationId,
-                        reviewerId: instance.steps[instance.steps.length - 1]?.approverId || instance.rejectedBy || null,
+                        reviewerId: instance.hrOverride?.by || sortApprovalSteps(instance.steps).findLast(step => step.status === 'Approved')?.approverId || null,
+                        decisionByName: instance.hrOverride?.byName,
                         managerResponse: 'Approved through workflow'
                     });
                     return true;
@@ -1212,6 +1226,7 @@ const updateEntityStatus = async (instance, { hrVerified = false } = {}) => {
                     await applyRegularizationRejection({
                         regularizationRequest,
                         reviewerId: instance.rejectedBy || null,
+                        decisionByName: instance.hrOverride?.byName,
                         rejectionReason: instance.rejectionReason || 'Rejected through approval workflow'
                     });
                 }
@@ -1224,13 +1239,15 @@ const updateEntityStatus = async (instance, { hrVerified = false } = {}) => {
                 if (instance.status === 'Approved') {
                     await applyTaxRegimeChangeApproval({
                         taxRegimeRequest,
-                        reviewerId: instance.steps[instance.steps.length - 1]?.approverId || instance.rejectedBy || null,
+                        reviewerId: instance.hrOverride?.by || sortApprovalSteps(instance.steps).findLast(step => step.status === 'Approved')?.approverId || null,
+                        decisionByName: instance.hrOverride?.byName,
                         comments: 'Approved through workflow'
                     });
                 } else if (instance.status === 'Rejected') {
                     await applyTaxRegimeChangeRejection({
                         taxRegimeRequest,
                         reviewerId: instance.rejectedBy || null,
+                        decisionByName: instance.hrOverride?.byName,
                         rejectionReason: instance.rejectionReason || 'Rejected through approval workflow'
                     });
                 }
@@ -1492,7 +1509,7 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             'steps.status': 'Pending',
             status: 'In Progress',
         })
-            .populate({ path: 'requestedBy', select: 'name email', skipInvalidIds: true })
+            .populate({ path: 'requestedBy', select: 'name email assignedHrId', skipInvalidIds: true })
             .populate({ path: 'workflowId', select: 'name steps.stepNumber steps.stepName steps.approverType escalation', skipInvalidIds: true })
             .sort({ createdAt: -1 })
             .lean();
@@ -1538,7 +1555,7 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             'steps.escalated': true,
             'steps.status': 'Pending',
         })
-            .populate({ path: 'requestedBy', select: 'name email', skipInvalidIds: true })
+            .populate({ path: 'requestedBy', select: 'name email assignedHrId', skipInvalidIds: true })
             .populate({ path: 'workflowId', select: 'name steps.stepNumber steps.stepName steps.approverType escalation', skipInvalidIds: true })
             .sort({ createdAt: -1 })
             .lean();
@@ -1567,7 +1584,7 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             status: 'In Progress',
             'steps.status': 'Pending',
         })
-            .populate({ path: 'requestedBy', select: 'name email', skipInvalidIds: true })
+            .populate({ path: 'requestedBy', select: 'name email assignedHrId', skipInvalidIds: true })
             .populate({ path: 'workflowId', select: 'name steps.stepNumber steps.stepName steps.approverType escalation', skipInvalidIds: true })
             .sort({ createdAt: -1 })
             .lean();
@@ -1583,8 +1600,6 @@ export const getPendingApprovals = async (employeeId, organizationId, options = 
             if (!pendingStep) continue;
 
             const pendingType = pendingStep.approverType || typeByNumber.get(pendingStep.stepNumber);
-            // HR override is for steps that are not naturally HR's own turn
-            if (pendingType === 'HR' && !['Leave', 'AttendanceRegularization'].includes(approval.entityType)) continue;
 
             mapped.push({
                 ...approval,

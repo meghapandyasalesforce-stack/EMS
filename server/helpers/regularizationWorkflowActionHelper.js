@@ -278,10 +278,7 @@ export const resolveRegularizationWorkflowAction = async ({
      * non-HR) step is pending — no confirm dialog required.
      * Legacy confirmEarlyApproval path remains for non-finalize early step use.
      */
-    const hrImmediateOverride =
-        isHrEmployee(req) &&
-        Boolean(approverType) &&
-        approverType !== 'HR';
+    const hrImmediateOverride = isHrEmployee(req);
 
     if (earlyConfirmNeeded && !confirmEarlyApproval && !hrImmediateOverride) {
         const stepLabel = workflowStep?.stepName || approverType || 'current';
@@ -413,13 +410,13 @@ export const executeRegularizationWorkflowAction = async ({
 
     // Additive: HR early override OR next-step actor after timeout — finalize remaining steps
     if (
-        (params.overrideLabel === 'HR' && params.approverType && params.approverType !== 'HR') ||
+        params.overrideLabel === 'HR' ||
         params.useTimeoutFinalize
     ) {
         const actor = req.employee;
         const performedByName = actor
             ? [actor.name, actor.lastName].filter(Boolean).join(' ').trim()
-            : params.overrideLabel || 'Approver';
+            : req.user?.name || params.overrideLabel || 'Approver';
         return hrOverrideFinalizeApproval({
             approvalInstanceId: approvalInstance._id,
             action,

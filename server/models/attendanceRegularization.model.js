@@ -67,6 +67,7 @@ const attendanceRegularizationSchema = new mongoose.Schema({
         maxlength: 500
     },
     // Who approved/rejected
+    decisionByName: String,
     reviewedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Employee'

@@ -122,6 +122,11 @@ const JobDetailsTab = ({
         accent: false,
       },
       {
+        label: 'Assigned HR',
+        value: employee.assignedHr?.name || 'Unassigned',
+        accent: false,
+      },
+      {
         label: 'Shift',
         value: shift && shift !== 'No Shift' ? shift : null,
         hint: employee.employeeId ? `Employee ID ${employee.employeeId}` : null,

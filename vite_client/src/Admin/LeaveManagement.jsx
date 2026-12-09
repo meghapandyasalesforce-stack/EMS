@@ -591,6 +591,8 @@ const LeaveManagement = () => {
                               <p className="truncate font-semibold text-slate-900">
                                 {employeeDisplayName(leave)}
                               </p>
+                              <p className="text-xs text-slate-600">Assigned HR: {leave.assignedHr?.name || 'Unassigned'}</p>
+                              {leave.decisionByName ? <p className="text-xs text-slate-500">Decided by {leave.decisionByName} · {new Date(leave.approvedAt || leave.rejectedAt).toLocaleString()}</p> : null}
                               <p className="truncate text-xs text-slate-500">
                                 {jobTitleLabel(leave)}
                               </p>
@@ -724,6 +726,8 @@ const LeaveManagement = () => {
                                     <p className="truncate font-semibold text-slate-900">
                                       {employeeDisplayName(leave)}
                                     </p>
+                                    <p className="text-xs text-slate-600">Assigned HR: {leave.assignedHr?.name || 'Unassigned'}</p>
+                                    {leave.decisionByName ? <p className="text-xs text-slate-500">Decided by {leave.decisionByName} · {new Date(leave.approvedAt || leave.rejectedAt).toLocaleString()}</p> : null}
                                     <p className="truncate text-xs text-slate-500">
                                       {jobTitleLabel(leave)}
                                     </p>
@@ -900,6 +904,7 @@ const LeaveManagement = () => {
                       <p className="truncate text-lg font-bold text-slate-900">
                         {employeeDisplayName(selectedLeave)}
                       </p>
+                      <p className="text-xs text-slate-600">Assigned HR: {selectedLeave.assignedHr?.name || 'Unassigned'}</p>
                       <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                         {(selectedLeave.employee?.department || '—').toUpperCase()}
                       </p>

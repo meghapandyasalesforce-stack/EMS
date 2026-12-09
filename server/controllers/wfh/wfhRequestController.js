@@ -1,3 +1,4 @@
+import { attachAssignedHr } from '../../helpers/hrAssignment.js';
 import { notifyEmployeeApprovalStage, notifyHrVerification } from '../../services/approvalWorkflowService.js';
 import { checkEmployeeDayRequest } from '../../helpers/employeeDayRequestConflict.js';
 import { withWfhWriteLock } from '../../helpers/wfhWriteLock.js';
@@ -318,7 +319,7 @@ export const getAllWfhRequests = async (req, res) => {
             WfhRequest.find(filter)
                 .populate({
                     path: 'employeeId',
-                    select: 'name lastName email department position employeeId manager managerId profilePhoto',
+                    select: 'name lastName email department position employeeId manager managerId profilePhoto assignedHrId',
                     populate: {
                         path: 'managerId',
                         select: 'name lastName employeeId'
@@ -336,10 +337,10 @@ export const getAllWfhRequests = async (req, res) => {
 
         return res.json({
             success: true,
-            requests: requests.map((request) => ({
+            requests: await attachAssignedHr(requests.map((request) => ({
                 ...request,
                 canReview: ['pending', 'submitted'].includes(request.status) && (!isManager || !request.managerApprovedAt),
-            })),
+            })), getOrganizationId(req), 'employeeId'),
             total,
             allTotal,
             statusCounts: { pendingManager, pendingHr },

@@ -122,6 +122,7 @@ function ProfileDetails() {
     return String(managerName).trim() || 'N/A';
   })();
   const hrContactName = String(
+    employeeDetails?.assignedHr?.name ||
     profileSource?.hrContact ||
     employeeDetails?.hrContact ||
     user?.hrContact ||

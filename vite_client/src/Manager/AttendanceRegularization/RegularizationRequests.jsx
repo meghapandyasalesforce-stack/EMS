@@ -107,7 +107,7 @@ function formatAttendanceDateLine(date) {
 /**
  * Returns true if the current viewer can act on the pending workflow step.
  * Admin always gets full actions. HR may override while Manager step is pending.
- * Requests raised by HR staff are admin-only, whatever the viewer's role.
+ * The request flags any decision reserved for the organization owner.
  * No workflow = always actionable.
  */
 function isMyTurn(req, { isAdmin, isHr, isExecutive, isManager }) {
@@ -117,7 +117,7 @@ function isMyTurn(req, { isAdmin, isHr, isExecutive, isManager }) {
   if (!summary?.hasWorkflow || !summary?.pendingStep) return true;
   const type = summary.pendingStep.approverType;
   if (type === 'HR') return isHr;
-  if (type === 'Executive') return isExecutive;
+  if (type === 'Executive') return isExecutive || isHr;
   if (type === 'Manager') return isManager || isHr;
   if (type && type !== 'HR' && isHr) return true;
   return true;
@@ -795,6 +795,8 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                     <RowAvatar employee={emp} />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900">{name}</p>
+                      <p className="text-xs text-slate-600">Assigned HR: {req.assignedHr?.name || 'Unassigned'}</p>
+                      {req.decisionByName ? <p className="text-xs text-slate-500">Decided by {req.decisionByName} · {new Date(req.reviewedAt).toLocaleString()}</p> : null}
                       <p className="text-xs text-slate-500">{dept}</p>
                       <p className="mt-1 text-xs text-slate-600">
                         {format(new Date(req.attendanceDate), 'MMM d, yyyy')}
@@ -918,6 +920,8 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                           <RowAvatar employee={emp} />
                           <div className="min-w-0">
                             <div className="font-semibold text-slate-900">{name}</div>
+                            <p className="text-xs text-slate-600">Assigned HR: {req.assignedHr?.name || 'Unassigned'}</p>
+                            {req.decisionByName ? <p className="text-xs text-slate-500">Decided by {req.decisionByName} · {new Date(req.reviewedAt).toLocaleString()}</p> : null}
                             <div className="text-xs text-slate-500">
                               {[emp?.employeeId, dept].filter((part) => part && part !== '—').join(' · ') || '—'}
                             </div>

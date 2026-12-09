@@ -340,6 +340,8 @@ const CompOffRequests = () => {
                                         <div className="min-w-0 flex-1">
                                             <p className="font-semibold text-slate-900">{name}</p>
                                             <p className="text-xs text-slate-500">{department}</p>
+                                            <p className="text-xs text-slate-600">Assigned HR: {item.assignedHr?.name || 'Unassigned'}</p>
+                                            {item.decisionByName ? <p className="text-xs text-slate-500">Decided by {item.decisionByName} · {new Date(item.approvedAt || item.rejectedAt).toLocaleString()}</p> : null}
                                             <p className="mt-1 text-xs text-slate-600">
                                                 {formatDay(item.workDateKey || item.date)}
                                                 {' · '}
@@ -393,6 +395,8 @@ const CompOffRequests = () => {
                                                     <div className="min-w-0">
                                                         <div className="font-semibold text-slate-900">{name}</div>
                                                         <div className="text-xs text-slate-500">{department}</div>
+                                                        <p className="text-xs text-slate-600">Assigned HR: {item.assignedHr?.name || 'Unassigned'}</p>
+                                                        {item.decisionByName ? <p className="text-xs text-slate-500">Decided by {item.decisionByName} · {new Date(item.approvedAt || item.rejectedAt).toLocaleString()}</p> : null}
                                                     </div>
                                                 </div>
                                             </td>

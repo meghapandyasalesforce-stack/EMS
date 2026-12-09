@@ -1,3 +1,4 @@
+import { canManageHrAssignment, getActiveHrRepresentatives } from '../../helpers/hrAssignment.js';
 import Employee from '../../models/employee.model.js';
 import User from '../../models/user.model.js';
 import { hasAnyPermission, shouldScopeDataToManagedTeam } from '../../helpers/permissionService.js';
@@ -91,10 +92,22 @@ async function resolveManagerReference(organizationId, managerInput) {
 }
 
 // Update employee work information (Admin only)
+export const listHrRepresentatives = async (req, res, next) => {
+  try {
+    if (!canManageHrAssignment(req)) {
+      return res.status(403).json({ success: false, message: 'You cannot manage HR assignments.' });
+    }
+    const representatives = await getActiveHrRepresentatives(getOrganizationId(req));
+    return res.json({ success: true, representatives });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const updateEmployeeWorkInfo = async (req, res) => {
   try {
     const { employeeId } = req.params;
-    const { name, lastName, jobTitle, department, position, manager, salary, joiningDate, performanceScore, salaryEffectiveFrom, salaryRevisionNote, probation, shiftId, shiftName, locationId, systemRole } = req.body;
+    const { name, lastName, jobTitle, department, position, manager, salary, joiningDate, performanceScore, salaryEffectiveFrom, salaryRevisionNote, probation, shiftId, shiftName, locationId, systemRole, assignedHrId } = req.body;
 
     // Validate employee ID
     if (!mongoose.Types.ObjectId.isValid(employeeId)) {
@@ -149,6 +162,16 @@ export const updateEmployeeWorkInfo = async (req, res) => {
 
     // Prepare update data
     const updateData = {};
+    if (assignedHrId !== undefined) {
+      if (!canManageHrAssignment(req)) {
+        return res.status(403).json({ success: false, message: 'You cannot manage HR assignments.' });
+      }
+      const representatives = await getActiveHrRepresentatives(organizationId);
+      if (assignedHrId !== null && !representatives.some(hr => hr.id === assignedHrId)) {
+        return res.status(400).json({ success: false, message: 'Select an active HR representative in this organization.' });
+      }
+      updateData.assignedHrId = representatives.length === 1 ? representatives[0].id : assignedHrId;
+    }
     if (name !== undefined) {
       const nextName = String(name || '').trim();
       if (!nextName) {

@@ -103,6 +103,7 @@ const documentSchema = new mongoose.Schema({
         enum: ['Pending', 'Approved', 'Rejected', 'Withdrawn'],
         default: 'Pending'
     },
+    decisionByName: String,
     approvedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Employee'

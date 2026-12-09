@@ -1,3 +1,4 @@
+import { attachAssignedHr, decisionActorName } from '../helpers/hrAssignment.js';
 import crypto from 'crypto';
 import path from 'path';
 import EmployeeDocumentRequest from '../models/employeeDocumentRequest.model.js';
@@ -191,7 +192,7 @@ const resolveApprovalRequirement = (req) => {
 
 const canApproveRequest = (req, request) => {
   if (isAdmin(req)) return true;
-  if (request.approvalRequiredFrom === 'hr_or_admin' && isHrStaff(req)) return true;
+  if (isHrStaff(req) && !isSelf(req, request.employeeId)) return true;
   return false;
 };
 
@@ -265,13 +266,12 @@ export const listApprovalEmployeeDocumentRequests = async (req, res) => {
     const organizationId = getOrganizationId(req) || req.user?.organizationId || req.employee?.organizationId;
     if (!organizationId || !isHrOrAdmin(req)) return res.status(403).json({ success: false, message: 'Access denied' });
     const filter = { organizationId };
-    if (!isAdmin(req)) filter.approvalRequiredFrom = 'hr_or_admin';
     const data = await EmployeeDocumentRequest.find(filter)
-      .populate('employeeId', 'name lastName email employeeId')
+      .populate('employeeId', 'name lastName email employeeId assignedHrId')
       .populate('requestedBy', 'name lastName email')
       .sort({ createdAt: -1 })
       .lean();
-    res.json({ success: true, data });
+    res.json({ success: true, data: await attachAssignedHr(data, organizationId, 'employeeId') });
   } catch (error) { res.status(500).json({ success: false, message: 'Failed to load approval requests', error: error.message }); }
 };
 
@@ -280,13 +280,17 @@ export const approveEmployeeDocumentRequest = async (req, res) => {
     const organizationId = getOrganizationId(req) || req.user?.organizationId || req.employee?.organizationId;
     const request = await EmployeeDocumentRequest.findOne({ _id: req.params.id, organizationId });
     if (!request) return res.status(404).json({ success: false, message: 'Request not found' });
+    if (request.status !== 'pending') return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
     if (!canApproveRequest(req, request)) return res.status(403).json({ success: false, message: 'Access denied' });
     request.status = 'approved'; request.approvedBy = actorId(req); request.approvedByType = actorType(req); request.approvedAt = new Date();
     if (req.body.remarks) request.adminRemarks = req.body.remarks;
+    request.$where = { status: 'pending' };
+    request.decisionByName = decisionActorName(req);
     await request.save();
     await notifyEmployee(request, 'approved', req);
     res.json({ success: true, data: request });
-  } catch (error) { res.status(500).json({ success: false, message: 'Failed to approve request', error: error.message }); }
+  } catch (error) { if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
+    res.status(500).json({ success: false, message: 'Failed to approve request', error: error.message }); }
 };
 
 export const rejectEmployeeDocumentRequest = async (req, res) => {
@@ -294,13 +298,17 @@ export const rejectEmployeeDocumentRequest = async (req, res) => {
     const organizationId = getOrganizationId(req) || req.user?.organizationId || req.employee?.organizationId;
     const request = await EmployeeDocumentRequest.findOne({ _id: req.params.id, organizationId });
     if (!request) return res.status(404).json({ success: false, message: 'Request not found' });
+    if (request.status !== 'pending') return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
     if (!canApproveRequest(req, request)) return res.status(403).json({ success: false, message: 'Access denied' });
     request.status = 'rejected'; request.rejectedBy = actorId(req); request.rejectedByType = actorType(req); request.rejectedAt = new Date(); request.rejectionReason = req.body.reason || '';
     if (req.body.remarks) request.adminRemarks = req.body.remarks;
+    request.$where = { status: 'pending' };
+    request.decisionByName = decisionActorName(req);
     await request.save();
     await notifyEmployee(request, 'rejected', req);
     res.json({ success: true, data: request });
-  } catch (error) { res.status(500).json({ success: false, message: 'Failed to reject request', error: error.message }); }
+  } catch (error) { if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
+    res.status(500).json({ success: false, message: 'Failed to reject request', error: error.message }); }
 };
 
 export const uploadEmployeeDocumentRequestFile = async (req, res) => {

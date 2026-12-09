@@ -298,6 +298,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                     <EmployeeAvatar employee={employee} />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900">{name}</p>
+                      <p className="text-xs text-slate-600">Assigned HR: {request.assignedHr?.name || 'Unassigned'}</p>
                       <p className="text-xs text-slate-500">{employee.department || employee.email || '—'}</p>
                       <p className="mt-1 text-xs font-medium text-slate-700">
                         {formatWfhDateRange(request.wfhDate, request.wfhDateTo)}
@@ -308,7 +309,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                       <div className="mt-1.5">
                         <WfhStatusPill request={request} />
                         {!isPending && request.reviewerName ? (
-                          <p className="mt-1 text-[11px] text-slate-500">by {request.reviewerName}</p>
+                          <p className="mt-1 text-[11px] text-slate-500">by {request.reviewerName}{request.reviewedAt ? ` · ${new Date(request.reviewedAt).toLocaleString()}` : ''}</p>
                         ) : null}
                       </div>
                       <p className="mt-1 text-xs text-slate-500">Manager: {managerName}</p>
@@ -385,6 +386,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                           <EmployeeAvatar employee={employee} />
                           <div className="min-w-0">
                             <p className="font-semibold text-slate-900">{name}</p>
+                            <p className="text-xs text-slate-600">Assigned HR: {request.assignedHr?.name || 'Unassigned'}</p>
                             <p className="text-xs text-slate-500">{employee.department || employee.email || '—'}</p>
                           </div>
                         </div>
@@ -399,7 +401,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                       <td className="whitespace-nowrap px-4 py-4">
                         <WfhStatusPill request={request} />
                         {!isPending && request.reviewerName ? (
-                          <p className="mt-1 text-[11px] text-slate-500">by {request.reviewerName}</p>
+                          <p className="mt-1 text-[11px] text-slate-500">by {request.reviewerName}{request.reviewedAt ? ` · ${new Date(request.reviewedAt).toLocaleString()}` : ''}</p>
                         ) : null}
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 text-slate-700">

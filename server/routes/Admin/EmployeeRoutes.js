@@ -3,6 +3,7 @@ import { requireFeature } from '../../middlewares/tenantMiddleware.js';
 import { SAAS_FEATURES } from '../../constants/saasFeatures.js';
 import {
   updateEmployeeWorkInfo,
+  listHrRepresentatives,
   getEmployeeWorkInfo,
   calculateEmployeeStats,
   promoteEmployeeToHrManager,
@@ -59,6 +60,8 @@ router.route('/:employeeId/link-as-me-profile')
   .post(requireOrgOwnerOnly, generalWriteLimiter, linkEmployeeAsOrgOwnerMeProfile);
 
 // Update employee work information - write operations have stricter limits
+router.get('/hr-representatives', isAdminOrHROrExecutiveAuthenticated, employeeListLimiter, listHrRepresentatives);
+
 router.route('/:employeeId/work-info')
   .put(isAdminOrHROrExecutiveAuthenticated, generalWriteLimiter, updateEmployeeWorkInfo)
   .get(isAdminAuthenticated, employeeListLimiter, getEmployeeWorkInfo);

@@ -1,3 +1,4 @@
+import { decisionActorName } from '../../helpers/hrAssignment.js';
 import Leave from '../../models/leave.model.js';
 import LeaveBalance from '../../models/leaveBalance.model.js';
 import Employee from '../../models/employee.model.js';
@@ -133,7 +134,7 @@ export const approveLeaveEncashment = async (req, res) => {
         const { id } = req.params;
         const organizationId = req.organizationId || req.user?.organizationId || req.employee?.organizationId;
 
-        const leave = await Leave.findById(id);
+        const leave = await Leave.findOne({ _id: id, organizationId });
         if (!leave) {
             return sendNotFound(res, 'Leave encashment request');
         }
@@ -150,6 +151,8 @@ export const approveLeaveEncashment = async (req, res) => {
         leave.status = 'approved';
         leave.approvedBy = req.user?._id || req.employee?._id;
         leave.approvedAt = new Date();
+        leave.decisionByName = decisionActorName(req);
+        leave.$where = { status: 'pending' };
         await leave.save();
 
         // Update leave balance
@@ -162,6 +165,7 @@ export const approveLeaveEncashment = async (req, res) => {
             'Leave encashment approved successfully'
         );
     } catch (error) {
+        if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) return sendError(res, 'Encashment request is already processed', 409, 'ALREADY_PROCESSED');
         logger.error('Approve Leave Encashment Error', { error: error.message, stack: error.stack });
         return sendError(res, 'Error approving encashment', 500, 'APPROVAL_ERROR');
     }

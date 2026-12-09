@@ -1,3 +1,4 @@
+import { attachAssignedHr } from '../../helpers/hrAssignment.js';
 import Employee from '../../models/employee.model.js';
 import { shouldScopeDataToManagedTeam } from '../../helpers/permissionService.js';
 import User from '../../models/user.model.js';
@@ -1224,7 +1225,8 @@ export const getEmployeeInfoByAdmin = async (req, res) => {
       delete employee.documents;
     }
 
-    res.status(200).json({ employee });
+    const [profile] = await attachAssignedHr([employee], organizationId);
+    res.status(200).json({ employee: profile });
   } catch (error) {
     logger.error('Error fetching employee info', { error: error.message, stack: error.stack });
     res.status(500).json({ 
@@ -1382,9 +1384,10 @@ export const getEmployeeInfoByEmployee = async (req, res) => {
             }
         }
 
+        const [profile] = await attachAssignedHr([employeeObj], organizationId);
         res.status(200).json({
             message: 'Your information has been retrieved successfully.',
-            employee: employeeObj,
+            employee: profile,
             ...(userPayload ? { user: userPayload } : {}),
             timezone: timezoneContext?.timezone || 'UTC',
             timezoneContext,

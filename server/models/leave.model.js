@@ -68,6 +68,7 @@ const leaveSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'ApprovalInstance'
     },
+    decisionByName: String,
     approvedBy: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Employee'

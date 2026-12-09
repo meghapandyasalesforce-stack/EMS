@@ -1,3 +1,4 @@
+import { attachAssignedHr, decisionActorName } from '../../helpers/hrAssignment.js';
 import { ApprovalWorkflow, ApprovalInstance } from '../../models/approvalWorkflow.model.js';
 import {
     initiateApproval,
@@ -268,8 +269,12 @@ export const getMyPendingApprovals = asyncHandler(async (req, res) => {
     const approvals = await getPendingApprovals(approverId, organizationId, {
         includeHrOverrides: isHrEmployee(req),
     });
-    const decorated = await decorateAdminOnlyApprovals(approvals);
-    const visibleApprovals = req.authContext?.isOrgOwner
+    const decorated = (await decorateAdminOnlyApprovals(approvals)).map(approval => (
+        isHrEmployee(req) && String(req.employee?._id) !== String(approval.requestedBy?._id || approval.requestedBy)
+            ? { ...approval, requiresAdminApproval: false, hrOverrideAvailable: true }
+            : approval
+    ));
+    const visibleApprovals = req.authContext?.isOrgOwner || isHrEmployee(req)
         ? decorated
         : decorated.filter((approval) => !approval.requiresAdminApproval);
 
@@ -294,7 +299,7 @@ export const getMyPendingApprovals = asyncHandler(async (req, res) => {
         return details ? { ...approval, metadata: { ...approval.metadata, ...details } } : approval;
     });
 
-    return sendSuccess(res, items, 'Pending approvals retrieved successfully');
+    return sendSuccess(res, await attachAssignedHr(items, organizationId, 'requestedBy'), 'Pending approvals retrieved successfully');
 });
 
 /**
@@ -314,7 +319,7 @@ export const getEscalatedApprovalsMetric = asyncHandler(async (req, res) => {
  */
 export const processApproval = asyncHandler(async (req, res) => {
     const { id } = req.params;
-    const { stepNumber, action, comments, metadata, hrOverride, timeoutEscalation } = req.body;
+    const { stepNumber, action, comments, metadata, timeoutEscalation } = req.body;
     const approverId = req.user?._id || req.employee?._id;
 
     if (!approverId) {
@@ -334,6 +339,7 @@ export const processApproval = asyncHandler(async (req, res) => {
     if (
         ADMIN_ONLY_APPROVAL_TYPES.has(protectedInstance.entityType) &&
         !req.authContext?.isOrgOwner &&
+        (!isHrEmployee(req) || String(req.employee?._id) === String(protectedInstance.requestedBy)) &&
         (await applicantRequiresOrgAdminApproval(protectedInstance.requestedBy))
     ) {
         return sendError(
@@ -349,11 +355,8 @@ export const processApproval = asyncHandler(async (req, res) => {
 
     const managerHrRequest = ['Leave', 'AttendanceRegularization'].includes(protectedInstance.entityType);
     // HR can finalize these requests at either stage.
-    if ((hrOverride || managerHrRequest) && isHrEmployee(req) && ['Approve', 'Reject'].includes(action)) {
-        const actor = req.employee;
-        const performedByName = actor
-            ? [actor.name, actor.lastName].filter(Boolean).join(' ').trim()
-            : 'HR';
+    if (isHrEmployee(req) && ['Approve', 'Reject'].includes(action)) {
+        const performedByName = decisionActorName(req) || 'HR';
         const result = await hrOverrideFinalizeApproval({
             approvalInstanceId: id,
             action,

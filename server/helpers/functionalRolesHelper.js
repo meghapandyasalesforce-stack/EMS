@@ -165,6 +165,8 @@ export const applicantRequiresOrgAdminApproval = async (applicantId) => {
 
 export const assertApplicantApprovalAccess = async (req, applicantId, label = 'this request') => {
   if (req.authContext?.isOrgOwner) return;
+  if ((req.authContext?.isHrManager || req.authContext?.isHrExecutive) &&
+      String(req.employee?._id) !== String(applicantId)) return;
   if (!(await applicantRequiresOrgAdminApproval(applicantId))) return;
   const err = new Error(
     `${label} was raised by HR staff and can only be approved or rejected by an organization admin`

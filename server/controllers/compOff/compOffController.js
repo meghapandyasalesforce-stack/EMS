@@ -1,3 +1,4 @@
+import { attachAssignedHr, decisionActorName } from '../../helpers/hrAssignment.js';
 import { checkEmployeeDayRequest } from '../../helpers/employeeDayRequestConflict.js';
 import CompOff from '../../models/compOff.model.js';
 import Employee from '../../models/employee.model.js';
@@ -299,7 +300,7 @@ export const getAllCompOffRequests = async (req, res) => {
 
         const total = await CompOff.countDocuments(query);
         const compOffs = await CompOff.find(query)
-            .populate('employeeId', 'name lastName email department')
+            .populate('employeeId', 'name lastName email department assignedHrId')
             .populate('approvedBy', 'name email')
             .populate('rejectedBy', 'name email')
             .sort({ createdAt: -1 })
@@ -308,7 +309,7 @@ export const getAllCompOffRequests = async (req, res) => {
 
         return sendPaginatedResponse(
             res,
-            compOffs,
+            await attachAssignedHr(compOffs, organizationId, 'employeeId'),
             page,
             limit,
             total,
@@ -331,7 +332,9 @@ export const approveCompOff = async (req, res) => {
     try {
         const { id } = req.params;
         const organizationId = getOrganizationId(req);
-        const approverId = req.user?._id || req.employee?._id;
+        const approverId = (req.authContext?.isHrManager || req.authContext?.isHrExecutive) && req.employee?._id
+            ? req.employee._id
+            : req.user?._id || req.employee?._id;
 
         const compOff = await CompOff.findById(id);
         if (!compOff) {
@@ -350,6 +353,8 @@ export const approveCompOff = async (req, res) => {
         compOff.approvedBy = approverId;
         compOff.approvedAt = new Date();
 
+        compOff.decisionByName = decisionActorName(req);
+        compOff.$where = { status: 'pending' };
         await compOff.save();
         await grantApprovedCompOff(compOff);
 
@@ -359,6 +364,9 @@ export const approveCompOff = async (req, res) => {
             'Comp-off request approved successfully'
         );
     } catch (error) {
+        if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) {
+            return sendError(res, 'This request is no longer pending.', 409, 'INVALID_STATUS');
+        }
         logger.error('Approve Comp-Off Error', {
             error: error.message,
             stack: error.stack
@@ -376,7 +384,9 @@ export const rejectCompOff = async (req, res) => {
         const { id } = req.params;
         const { rejectionReason } = req.body;
         const organizationId = getOrganizationId(req);
-        const approverId = req.user?._id || req.employee?._id;
+        const approverId = (req.authContext?.isHrManager || req.authContext?.isHrExecutive) && req.employee?._id
+            ? req.employee._id
+            : req.user?._id || req.employee?._id;
 
         const compOff = await CompOff.findById(id);
         if (!compOff) {
@@ -396,6 +406,8 @@ export const rejectCompOff = async (req, res) => {
         compOff.rejectedAt = new Date();
         compOff.rejectionReason = rejectionReason || '';
 
+        compOff.decisionByName = decisionActorName(req);
+        compOff.$where = { status: 'pending' };
         await compOff.save();
 
         return sendSuccess(
@@ -404,6 +416,9 @@ export const rejectCompOff = async (req, res) => {
             'Comp-off request rejected successfully'
         );
     } catch (error) {
+        if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) {
+            return sendError(res, 'This request is no longer pending.', 409, 'INVALID_STATUS');
+        }
         logger.error('Reject Comp-Off Error', {
             error: error.message,
             stack: error.stack

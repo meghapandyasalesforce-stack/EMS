@@ -9,6 +9,7 @@ const employeeDocumentRequestSchema = new mongoose.Schema({
   purpose: { type: String, default: '', trim: true },
   status: { type: String, enum: ['pending', 'approved', 'rejected', 'uploaded', 'generated', 'completed'], default: 'pending', index: true },
   approvalRequiredFrom: { type: String, enum: ['hr_or_admin', 'admin', 'none'], default: 'hr_or_admin' },
+  decisionByName: String,
   approvedBy: { type: mongoose.Schema.Types.ObjectId, refPath: 'approvedByType' },
   approvedByType: { type: String, enum: ['User', 'Employee'], default: 'Employee' },
   approvedAt: Date,

@@ -1,3 +1,4 @@
+import { attachAssignedHr, decisionActorName } from '../../helpers/hrAssignment.js';
 import AttendanceRegularization from '../../models/attendanceRegularization.model.js';
 import { shouldScopeDataToManagedTeam } from '../../helpers/permissionService.js';
 import Employee from '../../models/employee.model.js';
@@ -600,7 +601,7 @@ export const getRegularizationRequestsForManager = async (req, res) => {
         const total = await AttendanceRegularization.countDocuments(query);
 
         const requestsRaw = await AttendanceRegularization.find(query)
-            .populate('employeeId', 'name lastName email employeeId department profilePhoto position jobTitle functionalRoles userId')
+            .populate('employeeId', 'name lastName email employeeId department profilePhoto position jobTitle functionalRoles userId assignedHrId systemRole')
             .populate('managerId', 'name lastName email employeeId')
             .populate('reviewedBy', 'name lastName email employeeId')
             .sort({ createdAt: -1 })
@@ -612,10 +613,11 @@ export const getRegularizationRequestsForManager = async (req, res) => {
         const hrApplicantIds = await resolveHrApplicantIds(
             requestsWithWorkflow.map((request) => request.employeeId).filter(Boolean)
         );
-        const requests = requestsWithWorkflow.map((request) => ({
+        const requests = await attachAssignedHr(requestsWithWorkflow.map((request) => ({
             ...request,
-            requiresAdminApproval: hrApplicantIds.has(String(request.employeeId?._id || '')),
-        }));
+            requiresAdminApproval: hrApplicantIds.has(String(request.employeeId?._id || '')) &&
+                (!isHrEmployee(req) || String(req.employee?._id) === String(request.employeeId?._id)),
+        })), organizationId, 'employeeId');
 
         return res.status(200).json({
             success: true,
@@ -827,7 +829,8 @@ export const approveRegularization = async (req, res) => {
             organizationId,
             reviewerId: reviewerEmployeeId,
             managerResponse: req.body.managerResponse || 'Approved',
-            requirePending: Boolean(req.reportingApproval),
+            requirePending: true,
+            decisionByName: decisionActorName(req),
         });
 
         // Send push notification to employee (non-blocking)
@@ -895,7 +898,7 @@ export const approveRegularization = async (req, res) => {
             stack: error.stack,
             requestId: req.params.id
         });
-        if (req.reportingApproval && error.name === 'DocumentNotFoundError') {
+        if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) {
             return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
         }
         return sendRegularizationActionError(
@@ -1104,7 +1107,8 @@ export const rejectRegularization = async (req, res) => {
             regularizationRequest,
             reviewerId: reviewerEmployeeId,
             rejectionReason,
-            requirePending: Boolean(req.reportingApproval),
+            requirePending: true,
+            decisionByName: decisionActorName(req),
         });
 
         // Send push notification to employee (non-blocking)
@@ -1172,7 +1176,7 @@ export const rejectRegularization = async (req, res) => {
             stack: error.stack,
             requestId: req.params.id
         });
-        if (req.reportingApproval && error.name === 'DocumentNotFoundError') {
+        if (['DocumentNotFoundError', 'VersionError'].includes(error.name)) {
             return res.status(409).json({ success: false, message: 'This request is no longer pending.' });
         }
         return sendRegularizationActionError(

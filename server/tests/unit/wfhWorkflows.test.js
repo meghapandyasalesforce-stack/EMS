@@ -24,6 +24,10 @@ jest.unstable_mockModule("../../models/calendar.model.js", () => ({
 jest.unstable_mockModule("../../models/employee.model.js", () => ({
   default: E,
 }));
+const assignedHr = { id: 'hr-1', name: 'Primary HR' };
+jest.unstable_mockModule('../../helpers/hrAssignment.js', () => ({
+  attachAssignedHr: async (requests) => requests.map(request => ({ ...request, assignedHr })),
+}));
 const runInBackground = jest.fn();
 const notifyHrVerification = jest.fn();
 const notifyEmployeeApprovalStage = jest.fn();
@@ -274,7 +278,7 @@ describe("WFH API and attendance workflows", () => {
       _id: id, organizationId: "org",
       status: { $in: ["pending", "submitted"] }, managerApprovedAt: { $ne: null },
     });
-    expect(out.body.requests).toEqual([{ ...pending, canReview: true }]);
+    expect(out.body.requests).toEqual([{ ...pending, canReview: true, assignedHr }]);
   });
 
   it("rechecks calendar conflicts at approval", async () => {
