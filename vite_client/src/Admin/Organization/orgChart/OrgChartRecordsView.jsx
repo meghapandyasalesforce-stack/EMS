@@ -104,10 +104,12 @@ export default function OrgChartRecordsView({ employees, onViewInChart }) {
                   <button type="button" onClick={() => onViewInChart(e.id)}>
                     View in chart
                   </button>
-                  <Link to={`/employees/${e.id}`} aria-label={`Edit ${getFullName(e)}`}>
-                    <FiEdit2 />
-                    Edit
-                  </Link>
+                  {e.canViewRecord ? (
+                    <Link to={`/employees/${e.id}`} aria-label={`Edit ${getFullName(e)}`}>
+                      <FiEdit2 />
+                      Edit
+                    </Link>
+                  ) : null}
                 </div>
               </article>
             );
@@ -160,13 +162,15 @@ export default function OrgChartRecordsView({ employees, onViewInChart }) {
                         <button type="button" onClick={() => onViewInChart(e.id)}>
                           View in chart
                         </button>
-                        <Link
-                          to={`/employees/${e.id}`}
-                          aria-label={`Edit ${getFullName(e)}`}
-                          title="Edit employee"
-                        >
-                          <FiEdit2 />
-                        </Link>
+                        {e.canViewRecord ? (
+                          <Link
+                            to={`/employees/${e.id}`}
+                            aria-label={`Edit ${getFullName(e)}`}
+                            title="Edit employee"
+                          >
+                            <FiEdit2 />
+                          </Link>
+                        ) : null}
                       </div>
                     </td>
                   </tr>

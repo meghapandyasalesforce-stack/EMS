@@ -1,9 +1,11 @@
 import Employee from '../models/employee.model.js';
 import OrgDepartment from '../models/orgMasters/department.model.js';
 import { applyEmployeeListDataScope } from '../helpers/employeeListScopeHelper.js';
+import { hasAnyPermission } from '../helpers/permissionService.js';
+import { PERMISSIONS } from '../config/permissions.constants.js';
 
 const CHART_SELECT =
-  'name lastName employeeId jobTitle position department departmentId managerId manager status active profilePhoto city isOrgOwnerRoot userId';
+  'name lastName employeeId jobTitle position department departmentId managerId manager status active profilePhoto isOrgOwnerRoot';
 
 function sanitizeProfilePhoto(profilePhoto) {
   if (!profilePhoto || typeof profilePhoto !== 'object') return null;
@@ -57,7 +59,7 @@ function detectCycleStart(empId, employeeById) {
 }
 
 /**
- * Build organization-chart payload scoped to the requester's employee visibility.
+ * Build organization-chart payload scoped to the signed-in organization.
  */
 export async function getOrganizationChartPayload(organizationId, req) {
   const query = {
@@ -65,11 +67,20 @@ export async function getOrganizationChartPayload(organizationId, req) {
     status: { $ne: 'terminated' },
   };
 
-  const { scope } = applyEmployeeListDataScope(req, query);
+  const canViewRecords = hasAnyPermission(req.authContext, [
+    PERMISSIONS.EMPLOYEE_VIEW_ALL,
+    PERMISSIONS.EMPLOYEE_VIEW_TEAM,
+  ]);
+  const recordQuery = { ...query };
+  if (canViewRecords) applyEmployeeListDataScope(req, recordQuery);
+  const [rows, records] = await Promise.all([
+    Employee.find(query).select(CHART_SELECT).sort('name lastName').lean(),
+    canViewRecords ? Employee.find(recordQuery).select('city').lean() : [],
+  ]);
+  const recordsById = new Map(records.map(record => [String(record._id), record]));
+  const rowsById = new Map(rows.map(row => [String(row._id), row]));
 
-  const rows = await Employee.find(query).select(CHART_SELECT).sort('name lastName').lean();
-
-  const visibleIds = new Set(rows.map((r) => String(r._id)));
+  const visibleIds = new Set(rowsById.keys());
   const employeeById = new Map();
 
   const nodes = rows.map((row) => {
@@ -87,7 +98,8 @@ export async function getOrganizationChartPayload(organizationId, req) {
       managerName: row.manager || null,
       status: row.status,
       active: row.active !== false,
-      city: row.city || null,
+      city: recordsById.get(id)?.city || null,
+      canViewRecord: recordsById.has(id),
       profilePhoto: sanitizeProfilePhoto(row.profilePhoto),
       isOrgOwnerRoot: row.isOrgOwnerRoot === true,
       reportsTo: null,
@@ -102,7 +114,7 @@ export async function getOrganizationChartPayload(organizationId, req) {
   }
 
   for (const node of nodes) {
-    const row = rows.find((r) => String(r._id) === node.id);
+    const row = rowsById.get(node.id);
     const { reportsTo, managerState } = resolveManagerLinkState(row, visibleIds, employeeById);
     // Never allow self-reporting links in the chart tree
     if (reportsTo && String(reportsTo) === String(node.id)) {
@@ -201,7 +213,7 @@ export async function getOrganizationChartPayload(organizationId, req) {
     positionLevels,
     meta: {
       total: nodes.length,
-      scope,
+      scope: 'organization',
       organizationId: String(organizationId),
     },
   };

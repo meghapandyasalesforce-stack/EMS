@@ -22,7 +22,6 @@ import {
   FiX,
 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
-import MobileOrgHierarchy from './orgChart/MobileOrgHierarchy';
 import DesktopEmployeeNode from './orgChart/DesktopEmployeeNode';
 import OrgChartMinimap from './orgChart/OrgChartMinimap';
 import {
@@ -198,7 +197,7 @@ function OrganizationChartPage() {
   }, [employees, departmentFilter, scopedHierarchy, allowedIds]);
 
   const { positions, dimensions } = useMemo(
-    () => buildDesktopLayout(scopedHierarchy, expanded, reportLimits, revealedIds),
+    () => buildDesktopLayout(scopedHierarchy, expanded, reportLimits, revealedIds, { horizontal: true }),
     [scopedHierarchy, expanded, reportLimits, revealedIds]
   );
 
@@ -232,15 +231,17 @@ function OrganizationChartPage() {
       floor,
       Math.min(1, (w - 36) / dimensions.width, (h - 125) / dimensions.height)
     );
+    const root = positions.get(String(scopedHierarchy.roots[0]?.id));
+    const rootCenterY = root ? root.y + root.height / 2 : dimensions.height / 2;
     setZoom(nextZoom);
     applyPan(
       {
-        x: (w - dimensions.width * nextZoom) / 2,
-        y: 28,
+        x: Math.max(16, (w - dimensions.width * nextZoom) / 2),
+        y: dimensions.height * nextZoom > h - 56 ? h / 2 - rootCenterY * nextZoom : 28,
       },
       nextZoom
     );
-  }, [dimensions, applyPan, scopedHierarchy.byId.size]);
+  }, [dimensions, applyPan, positions, scopedHierarchy]);
 
   /** Fit viewport to a manager’s currently visible subtree (mock-friendly for 200+). */
   const fitBranch = useCallback(
@@ -416,7 +417,7 @@ function OrganizationChartPage() {
       setExporting(true);
       try {
         const expandIds = new Set([...allowedIds].map(String));
-        const { positions: exportPositions, dimensions: exportDim } = buildDesktopLayout(scopedHierarchy, expandIds);
+        const { positions: exportPositions, dimensions: exportDim } = buildDesktopLayout(scopedHierarchy, expandIds, undefined, undefined, { horizontal: true });
         if (!exportDim.width || !exportDim.height || !exportPositions.size) {
           toast.error('Chart is not ready to export yet.');
           return;
@@ -446,6 +447,7 @@ function OrganizationChartPage() {
               const pageNumber = row * columns + column + 1;
               if (pageNumber > 1) pdf.addPage();
               const tile = renderOrgChartToCanvas({
+                horizontal: true,
                 employees,
                 positions: exportPositions,
                 dimensions: exportDim,
@@ -471,6 +473,7 @@ function OrganizationChartPage() {
         }
 
         const canvas = renderOrgChartToCanvas({
+          horizontal: true,
           employees,
           positions: exportPositions,
           dimensions: exportDim,
@@ -706,10 +709,12 @@ function OrganizationChartPage() {
             <dt>Department</dt>
             <dd>{selected.department || '—'}</dd>
           </div>
-          <div>
-            <dt>Location</dt>
-            <dd>{selected.city || '—'}</dd>
-          </div>
+          {selected.city ? (
+            <div>
+              <dt>Location</dt>
+              <dd>{selected.city}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Direct reports</dt>
             <dd>
@@ -771,9 +776,11 @@ function OrganizationChartPage() {
             </React.Fragment>
           ))}
         </div>
-        <Link to={`/employees/${selected.id}`} className="panel-edit-link">
-          View employee record
-        </Link>
+        {selected.canViewRecord ? (
+          <Link to={`/employees/${selected.id}`} className="panel-edit-link">
+            View employee record
+          </Link>
+        ) : null}
       </>
     );
   };
@@ -1159,18 +1166,8 @@ function OrganizationChartPage() {
 
               {activeView === 'chart' ? (
               <div className="chart-workspace">
-              <div className={`chart-layout${desktopScreen ? '' : ' mobile-vertical-chart'}`}>
+              <div className="chart-layout">
                 <div ref={fullscreenRef} className="canvas-column">
-                  {!desktopScreen ? <MobileOrgHierarchy
-                    index={scopedHierarchy} expanded={expanded} limits={reportLimits} revealed={revealedIds}
-                    selectedId={selectedId} pathEmployees={selectedPath}
-                    departments={departmentList} departmentFilter={departmentFilter} total={employees.length}
-                    onDepartment={key => { pendingFocusRef.current = null; setDepartmentFilter(key); }}
-                    onSelect={(id) => selectEmployee(id, { reveal: true, openPanel: true, center: false })}
-                    onToggle={toggleDesktopBranch} onMore={showMoreReports}
-                    onExpandAll={requestExpandAll} onCollapseAll={() => setExpanded(new Set())}
-                    onExport={exportChart} exporting={exporting} onFullscreen={toggleFullscreen} fullscreen={fullscreen}
-                  /> : <>
                   <div className="canvas-breadcrumb">
                     <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
                     <span className="truncate">
@@ -1207,7 +1204,17 @@ function OrganizationChartPage() {
                     ref={canvasRef}
                     className="chart-canvas"
                     role="region"
-                    aria-label="Interactive reporting chart. Drag to pan; use zoom controls or scroll."
+                    aria-label="Reporting chart, left to right. Drag or use arrow keys to pan."
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      const offset = {
+                        ArrowLeft: [80, 0], ArrowRight: [-80, 0],
+                        ArrowUp: [0, 80], ArrowDown: [0, -80],
+                      }[event.key];
+                      if (!offset) return;
+                      event.preventDefault();
+                      applyPan({ x: pan.x + offset[0], y: pan.y + offset[1] });
+                    }}
                     tabIndex={0}
                     onPointerDown={handlePointerDown}
                     onPointerMove={handlePointerMove}
@@ -1236,6 +1243,7 @@ function OrganizationChartPage() {
                         selectedId={selectedId}
                         width={dimensions.width}
                         height={dimensions.height}
+                        horizontal
                       />
                       <div id="org-chart-nodes">
                         { viewportNodes.map(([id, position]) => {
@@ -1404,7 +1412,6 @@ function OrganizationChartPage() {
                       </div>
                     </div>
                   </div>
-                  </>}
                 </div>
                 {selected ? (
                   <aside

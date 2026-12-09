@@ -159,6 +159,12 @@ const getNavigationForPortal = (portalId, { position, department, jobTitle, prof
     return filterNavByPermissions(getEmployeeNavigation(), permissions);
 };
 
+const withOrganizationChart = (items) => (
+    items.some((item) => item.path === '/organization/chart')
+        ? items
+        : [...items, { path: '/organization/chart', name: 'Organization', icon: <FaBuilding /> }]
+);
+
 export const getNavigationItems = (
     user,
     employee,
@@ -175,14 +181,14 @@ export const getNavigationItems = (
 
     if (activePortal) {
         return filterNavBySaasFeatures(
-            getNavigationForPortal(activePortal, {
+            withOrganizationChart(getNavigationForPortal(activePortal, {
                 position,
                 department,
                 jobTitle,
                 profile,
                 permissions,
                 permissionFlags,
-            }),
+            })),
             saasFeatures
         );
     }
@@ -221,7 +227,7 @@ export const getNavigationItems = (
     }
 
     return filterNavBySaasFeatures(
-        filterNavByPermissions(items, permissions),
+        withOrganizationChart(filterNavByPermissions(items, permissions)),
         saasFeatures
     );
 };
@@ -296,7 +302,7 @@ const getAdminNavigation = () => [
     { path: "/all-attendance-history", name: "Attendance", icon: <IoBookmarks />, permissions: [PERMISSIONS.ATTENDANCE_VIEW_ALL, PERMISSIONS.ATTENDANCE_VIEW_TEAM] },
     { path: "/employees", name: "Employees", icon: <FaUsers />, permissions: [PERMISSIONS.EMPLOYEE_VIEW_ALL, PERMISSIONS.EMPLOYEE_VIEW_TEAM] },
     { path: "/admin-payroll", name: "Payroll", icon: <FaMoneyBill />, permissions: [PERMISSIONS.PAYROLL_VIEW_ALL] },
-    { path: "/organization/chart", name: "Organization", icon: <FaBuilding />, permissions: [PERMISSIONS.ORG_SETTINGS_MANAGE, PERMISSIONS.EXECUTIVE_DASHBOARD, PERMISSIONS.EMPLOYEE_VIEW_ALL, PERMISSIONS.EMPLOYEE_VIEW_TEAM] },
+    { path: "/organization/chart", name: "Organization", icon: <FaBuilding /> },
     // { path: "/organization/structure", name: "Org Structure", icon: <FaBuilding />, permissions: [PERMISSIONS.ORG_SETTINGS_MANAGE] },
     { path: "/onboarding", name: "Employee lifecycle", icon: <FaUserCheck />, permissions: [PERMISSIONS.ONBOARDING_MANAGE, PERMISSIONS.EMPLOYEE_VIEW_ALL, PERMISSIONS.ORG_SETTINGS_MANAGE] },
     { path: "/projects", name: "Projects", icon: <FaProjectDiagram />, permissions: [PERMISSIONS.PROJECT_ADMIN_VIEW, PERMISSIONS.EMPLOYEE_VIEW_ALL] },
@@ -407,7 +413,7 @@ const getManagerNavigation = (profile) => {
 const HR_NAV_ITEMS = [
     { path: "/dashboard-hr", name: "Dashboard", icon: <FaUsers /> },
     { path: "/employees", name: "Employees", icon: <FaUsers />, permissions: [PERMISSIONS.EMPLOYEE_VIEW_ALL, PERMISSIONS.EMPLOYEE_VIEW_TEAM] },
-    { path: "/organization/chart", name: "Organization", icon: <FaBuilding />, permissions: [PERMISSIONS.EMPLOYEE_VIEW_ALL, PERMISSIONS.EMPLOYEE_VIEW_TEAM] },
+    { path: "/organization/chart", name: "Organization", icon: <FaBuilding /> },
     { path: "/recruitment", name: "Recruitment", icon: <FaHandshake />, permissions: [PERMISSIONS.EMPLOYEE_VIEW_ALL] },
     { path: "/onboarding", name: "Employee lifecycle", icon: <FaUserCheck />, permissions: [PERMISSIONS.ONBOARDING_MANAGE, PERMISSIONS.EMPLOYEE_VIEW_ALL] },
     { path: "/benefits", name: "Benefits", icon: <FaGift /> },

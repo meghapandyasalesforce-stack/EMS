@@ -97,6 +97,7 @@ describe('navigationConfig — Me portal', () => {
       '/employee/internal-jobs',
       '/onboarding',
       '/profile-details',
+      '/organization/chart',
     ]);
     for (const destination of items) {
       expect(items.filter(item => isMeSectionActive(item.path, destination.path)))

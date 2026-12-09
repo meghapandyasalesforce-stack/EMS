@@ -1,4 +1,4 @@
-import { getFullName } from './chartUtils';
+import { getFullName, transposeChartPositions } from './chartUtils';
 
 export const DESKTOP_NODE_WIDTH = 244;
 export const DESKTOP_NODE_HEIGHT = 144;
@@ -71,9 +71,12 @@ export function initialDesktopExpansion(index, filtered = false) {
 }
 
 /** Pack sibling subtrees into bounded rows, reserving gutters for reporting edges. */
-export function buildDesktopLayout(index, expanded, limits = new Map(), revealed = new Set()) {
+export function buildDesktopLayout(index, expanded, limits = new Map(), revealed = new Set(), { horizontal = false } = {}) {
   const positions = new Map();
   const measured = new Map();
+  // Measure in tree coordinates, then transpose the positions for a left-to-right chart.
+  const nodeWidth = horizontal ? DESKTOP_NODE_HEIGHT : DESKTOP_NODE_WIDTH;
+  const nodeHeight = horizontal ? DESKTOP_NODE_WIDTH : DESKTOP_NODE_HEIGHT;
   const orgSize = index.byId.size;
   // Tighter gaps for large orgs so 200+ charts stay navigable; airier for small trees.
   const gap = orgSize > 100 ? 28 : 36;
@@ -95,15 +98,15 @@ export function buildDesktopLayout(index, expanded, limits = new Map(), revealed
     const blocks = children.map(child => ({ employee: child, ...measure(child, next) }));
     const leafOnly = blocks.every(block => !block.blocks.length);
     const columns = chooseSiblingColumns(blocks.length, leafOnly, orgSize);
-    const columnWidths = Array(columns).fill(DESKTOP_NODE_WIDTH);
+    const columnWidths = Array(columns).fill(nodeWidth);
     const rowHeights = [];
     blocks.forEach((block, i) => {
       columnWidths[i % columns] = Math.max(columnWidths[i % columns], block.width);
       const row = Math.floor(i / columns);
       rowHeights[row] = Math.max(rowHeights[row] || 0, block.height);
     });
-    const width = Math.max(DESKTOP_NODE_WIDTH, columnWidths.reduce((sum, value) => sum + value, 0) + (columns - 1) * gap);
-    const height = DESKTOP_NODE_HEIGHT + (blocks.length ? branchGap + rowHeights.reduce((sum, value) => sum + value, 0) + (rowHeights.length - 1) * gap : 0);
+    const width = Math.max(nodeWidth, columnWidths.reduce((sum, value) => sum + value, 0) + (columns - 1) * gap);
+    const height = nodeHeight + (blocks.length ? branchGap + rowHeights.reduce((sum, value) => sum + value, 0) + (rowHeights.length - 1) * gap : 0);
     const result = { width, height, blocks, columns, columnWidths, rowHeights, gap, branchGap };
     measured.set(id, result);
     return result;
@@ -114,10 +117,10 @@ export function buildDesktopLayout(index, expanded, limits = new Map(), revealed
     if (positions.has(id)) return;
     const block = measured.get(id);
     const position = {
-      x: left + (block.width - DESKTOP_NODE_WIDTH) / 2,
+      x: left + (block.width - nodeWidth) / 2,
       y: top,
-      width: DESKTOP_NODE_WIDTH,
-      height: DESKTOP_NODE_HEIGHT,
+      width: nodeWidth,
+      height: nodeHeight,
       parentRoute,
     };
     positions.set(id, position);
@@ -125,7 +128,7 @@ export function buildDesktopLayout(index, expanded, limits = new Map(), revealed
       const column = i % block.columns;
       const row = Math.floor(i / block.columns);
       const childLeft = left + block.columnWidths.slice(0, column).reduce((sum, value) => sum + value + block.gap, 0);
-      const childTop = top + DESKTOP_NODE_HEIGHT + block.branchGap + block.rowHeights.slice(0, row).reduce((sum, value) => sum + value + block.gap, 0);
+      const childTop = top + nodeHeight + block.branchGap + block.rowHeights.slice(0, row).reduce((sum, value) => sum + value + block.gap, 0);
       // Lane sits in the gutter left of this child's column — used for wrapped-row routing.
       place(child.employee, childLeft, childTop, {
         parentId: id,
@@ -143,13 +146,11 @@ export function buildDesktopLayout(index, expanded, limits = new Map(), revealed
     left += block.width + gap;
     height = Math.max(height, block.height + gap * 2);
   }
-  return {
-    positions,
-    dimensions: {
-      width: Math.max(left, DESKTOP_NODE_WIDTH + gap * 2),
-      height: Math.max(height, DESKTOP_NODE_HEIGHT + gap * 2),
-    },
-  };
+  const width = Math.max(left, nodeWidth + gap * 2);
+  height = Math.max(height, nodeHeight + gap * 2);
+  return horizontal
+    ? { positions: transposeChartPositions(positions), dimensions: { width: height, height: width } }
+    : { positions, dimensions: { width, height } };
 }
 
 export function hiddenDescendantCounts(index, positions) {

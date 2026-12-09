@@ -219,6 +219,19 @@ export function buildChartLayout(employees, allowedIds, expandedIds) {
  * Orthogonal connectors: T-junction under parent for row 0; left-spine
  * outside the subtree for wrapped rows (avoids lines through sibling cards).
  */
+export function transposeChartPositions(positions) {
+  return new Map([...positions].map(([id, position]) => [
+    id,
+    {
+      ...position,
+      x: position.y,
+      y: position.x,
+      width: position.height,
+      height: position.width,
+    },
+  ]));
+}
+
 export function buildConnectorEdges(positions, employees, pathIds, selectedId = null) {
   const pathSet = new Set([...(pathIds || [])].map(String));
   const selected = selectedId != null ? String(selectedId) : null;
@@ -332,6 +345,7 @@ export function renderOrgChartToCanvas({
   padding = 48,
   title = 'Organization Chart',
   viewport = null,
+  horizontal = false,
 }) {
   const contentW = viewport?.width ?? Math.max(Number(dimensions?.width) || 0, NODE_WIDTH + 80);
   const contentH = viewport?.height ?? Math.max(Number(dimensions?.height) || 0, NODE_HEIGHT + 80);
@@ -372,43 +386,18 @@ export function renderOrgChartToCanvas({
   ctx.rect(padding, padding + titleH, contentW, contentH);
   ctx.clip();
 
-  // Connectors (orthogonal: parent → mid → child)
+  // Draw the same reporting routes as the interactive chart.
+  const routingPositions = horizontal ? transposeChartPositions(positions) : positions;
+  const edges = buildConnectorEdges(routingPositions, employees);
+  ctx.save();
+  ctx.translate(ox, oy);
+  if (horizontal) ctx.transform(0, 1, 1, 0, 0, 0);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  for (const [id, childPos] of positions.entries()) {
-    const emp = byId.get(String(id));
-    if (!emp?.reportsTo) continue;
-    const parentPos = positions.get(String(emp.reportsTo));
-    if (!parentPos) continue;
-
-    const pw = parentPos.width || NODE_WIDTH;
-    const ph = parentPos.height || NODE_HEIGHT;
-    const cw = childPos.width || NODE_WIDTH;
-    const x1 = ox + parentPos.x + pw / 2;
-    const y1 = oy + parentPos.y + ph;
-    const x2 = ox + childPos.x + cw / 2;
-    const y2 = oy + childPos.y;
-    const mid = y1 + Math.max(28, (y2 - y1) * 0.42);
-
-    ctx.beginPath();
-    if (childPos.width) {
-      const path = new Path2D(desktopConnectorPath(childPos, parentPos));
-      ctx.save();
-      ctx.translate(ox, oy);
-      ctx.strokeStyle = '#7f9086';
-      ctx.lineWidth = 1.8;
-      ctx.stroke(path);
-      ctx.restore();
-      continue;
-    }
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x1, mid);
-    ctx.lineTo(x2, mid);
-    ctx.lineTo(x2, y2);
-    ctx.strokeStyle = '#c5cfc0';
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
-  }
+  ctx.strokeStyle = '#7f9086';
+  ctx.lineWidth = 1.8;
+  for (const edge of edges) ctx.stroke(new Path2D(edge.d));
+  ctx.restore();
 
   // Employee cards
   for (const [id, pos] of positions.entries()) {

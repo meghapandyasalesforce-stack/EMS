@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { buildConnectorEdges } from './chartUtils';
+import { buildConnectorEdges, transposeChartPositions } from './chartUtils';
 
 /**
  * Collapse sibling elbows into one trunk + one bus + drops.
@@ -108,11 +108,13 @@ export default function OrgChartConnectors({
   selectedId = null,
   width,
   height,
+  horizontal = false,
 }) {
   const { edges, junctions } = useMemo(() => {
-    const raw = buildConnectorEdges(positions, employees, pathIds || new Set(), selectedId);
+    const routingPositions = horizontal ? transposeChartPositions(positions) : positions;
+    const raw = buildConnectorEdges(routingPositions, employees, pathIds || new Set(), selectedId);
     return normalizeConnectorEdges(raw);
-  }, [positions, employees, pathIds, selectedId]);
+  }, [positions, employees, pathIds, selectedId, horizontal]);
 
   if (!width || !height) return null;
 
@@ -126,40 +128,42 @@ export default function OrgChartConnectors({
       height={height}
       aria-hidden="true"
     >
-      {edges.map((edge) => {
-        const active = Boolean(edge.highlighted);
-        const dimmed = hasFocus && !edge.focused && !active;
-        return (
-          <path
-            key={edge.id}
-            d={edge.d}
-            fill="none"
-            stroke={active ? '#00694f' : '#9aa89f'}
-            strokeWidth={active ? 2.25 : 1.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity={dimmed ? 0.14 : 1}
-            className={`connector${active ? ' selected-path' : ''}${dimmed ? ' is-dimmed' : ''}`}
-          />
-        );
-      })}
-      {junctions.map((dot) => {
-        const active = Boolean(dot.highlighted);
-        const dimmed = hasFocus && !dot.focused && !active;
-        return (
-          <circle
-            key={dot.id}
-            cx={dot.x}
-            cy={dot.y}
-            r={active ? 4 : 3.25}
-            fill={active ? '#00694f' : '#fff'}
-            stroke={active ? '#00694f' : '#7f9086'}
-            strokeWidth={1.5}
-            opacity={dimmed ? 0.14 : 1}
-            className={`connector-junction${active ? ' selected-path' : ''}${dimmed ? ' is-dimmed' : ''}`}
-          />
-        );
-      })}
+      <g transform={horizontal ? 'matrix(0 1 1 0 0 0)' : undefined}>
+        {edges.map((edge) => {
+          const active = Boolean(edge.highlighted);
+          const dimmed = hasFocus && !edge.focused && !active;
+          return (
+            <path
+              key={edge.id}
+              d={edge.d}
+              fill="none"
+              stroke={active ? '#00694f' : '#9aa89f'}
+              strokeWidth={active ? 2.25 : 1.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              opacity={dimmed ? 0.14 : 1}
+              className={`connector${active ? ' selected-path' : ''}${dimmed ? ' is-dimmed' : ''}`}
+            />
+          );
+        })}
+        {junctions.map((dot) => {
+          const active = Boolean(dot.highlighted);
+          const dimmed = hasFocus && !dot.focused && !active;
+          return (
+            <circle
+              key={dot.id}
+              cx={dot.x}
+              cy={dot.y}
+              r={active ? 4 : 3.25}
+              fill={active ? '#00694f' : '#fff'}
+              stroke={active ? '#00694f' : '#7f9086'}
+              strokeWidth={1.5}
+              opacity={dimmed ? 0.14 : 1}
+              className={`connector-junction${active ? ' selected-path' : ''}${dimmed ? ' is-dimmed' : ''}`}
+            />
+          );
+        })}
+      </g>
     </svg>
   );
 }

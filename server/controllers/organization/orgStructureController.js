@@ -13,6 +13,7 @@ import {
 import { getTenantUsageSnapshot } from '../../services/tenantService.js';
 import { SAAS_FEATURE_LABELS } from '../../constants/saasFeatures.js';
 import asyncHandler from '../../helpers/asyncHandler.js';
+import Employee from '../../models/employee.model.js';
 import { getOrganizationChartPayload } from '../../services/organizationChartService.js';
 
 const RESOURCES = Object.keys(MASTER_MODELS);
@@ -116,6 +117,14 @@ export const getTenantFeaturesAndUsage = asyncHandler(async (req, res) => {
 /** GET /api/v1/admin/org-structure/chart — reporting hierarchy for org chart UI */
 export const getOrganizationChart = asyncHandler(async (req, res) => {
     const organizationId = requireOrganizationId(req);
+    if (req.decoded.role === 'employee') {
+        const member = await Employee.exists({
+            _id: req.decoded.userId,
+            organizationId,
+            status: { $ne: 'terminated' },
+        });
+        if (!member) return sendError(res, 'Organization membership required', 403, 'INSUFFICIENT_PERMISSIONS');
+    }
     const payload = await getOrganizationChartPayload(organizationId, req);
     return sendSuccess(res, payload, 'Organization chart data');
 });

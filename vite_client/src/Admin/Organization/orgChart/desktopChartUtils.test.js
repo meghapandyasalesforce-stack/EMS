@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildConnectorEdges, buildChartLayout, getAllowedIds, mergeDepartmentsWithCounts } from './chartUtils';
+import { buildConnectorEdges, buildChartLayout, getAllowedIds, mergeDepartmentsWithCounts, transposeChartPositions } from './chartUtils';
 import { buildDesktopLayout, chooseSiblingColumns, hiddenDescendantCounts, indexHierarchy, initialDesktopExpansion, REPORT_BATCH, safeExportScale } from './desktopChartUtils';
 
 function fixture(count, flat = false) {
@@ -57,6 +57,20 @@ describe('scalable desktop hierarchy', () => {
     const full = buildDesktopLayout(index, new Set(index.byId.keys()));
     expect(full.positions.size).toBe(500); expect(full.dimensions.width).toBeLessThan(4000);
     assertNoOverlap(full.positions);
+  });
+  it('lays out a horizontal hierarchy with upright cards and left-to-right reporting edges', () => {
+    const employees = fixture(20);
+    const index = indexHierarchy(employees);
+    const { positions } = buildDesktopLayout(index, new Set(index.byId.keys()), undefined, undefined, { horizontal: true });
+    assertNoOverlap(positions);
+    for (const employee of employees.slice(1)) {
+      const child = positions.get(employee.id);
+      const parent = positions.get(employee.reportsTo);
+      expect(child.x).toBeGreaterThan(parent.x + parent.width);
+      expect(child.width).toBeGreaterThan(child.height);
+    }
+    const edges = buildConnectorEdges(transposeChartPositions(positions), employees);
+    expect(edges).toHaveLength(employees.length - 1);
   });
   it('reveals a searched ID beyond the batch without expanding unrelated siblings', () => {
     const index = indexHierarchy(fixture(500, true));
