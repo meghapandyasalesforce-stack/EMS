@@ -25,6 +25,7 @@ import RegularizationRequests from '../Manager/AttendanceRegularization/Regulari
 import {
   formatAuditTimelineEvent,
   formatLeaveApprovalStageDisplay,
+  formatLeaveHrReviewer,
 } from '../utils/approvalStatusDisplay';
 import { formatUiLabel, UI_BADGE_TEXT_CLASS } from '../utils/textFormat.js';
 import 'react-toastify/dist/ReactToastify.css';
@@ -44,6 +45,11 @@ function leaveStatusPillStyle(status) {
     return { background: '#fafafa', color: '#737373', border: '1px solid #e5e5e5' };
   }
   return { background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca' };
+}
+
+function LeaveHrReviewer({ leave }) {
+  const reviewer = formatLeaveHrReviewer(leave);
+  return reviewer ? <p className="mt-1 text-xs text-slate-600">{reviewer}</p> : null;
 }
 
 function closeLeavePanel(setSelectedId, setRejectReason) {
@@ -613,6 +619,7 @@ const LeaveManagement = () => {
                                 <span className={`h-2 w-2 rounded-full ${statusDot}`} />
                                 {formatLeaveApprovalStageDisplay(leave)}
                               </p>
+                              <LeaveHrReviewer leave={leave} />
                               {showManagerColumn ? (
                                 <p className="mt-0.5 text-xs text-slate-500">
                                   Manager: {managerDisplayName(leave)}
@@ -755,6 +762,7 @@ const LeaveManagement = () => {
                                     <span className={`h-2 w-2 rounded-full ${statusDot}`} />
                                     {formatLeaveApprovalStageDisplay(leave)}
                                   </span>
+                                  <LeaveHrReviewer leave={leave} />
                                 </div>
                               </td>
                               {showManagerColumn && (
@@ -879,6 +887,7 @@ const LeaveManagement = () => {
                     >
                       {formatLeaveApprovalStageDisplay(selectedLeave)}
                     </span>
+                    <LeaveHrReviewer leave={selectedLeave} />
                   </div>
                 </div>
                 <button
