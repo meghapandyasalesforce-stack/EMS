@@ -1,3 +1,4 @@
+import ManagerHrReviewStatus from '../../components/ManagerHrReviewStatus';
 import React, { useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import axios from '../../utils/axios';
 import { AtsEmpty, AtsPage, AtsPageHeader } from '../../components/recruitment/atsUi';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { getLeaveTypeDisplayName } from '../../constants/leaveConstants';
-import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
+import { formatRequestApprovalStatus, getManagerHrReviewLabels } from '../../utils/approvalStatusDisplay';
 import useReportingApprovals, { reportingApprovalsKey, reportingApprovalsUserId, useReportingApprovalHistory } from '../../Hooks/useReportingApprovals';
 
 import './ReportingPendingApprovals.css';
@@ -145,7 +146,7 @@ export default function ReportingPendingApprovals() {
                           <p>{request.employee.employeeId}</p>
                         </div>
                       </div>
-                      <span className="reporting-approvals__status">{request.approvalStage || formatRequestApprovalStatus(request)}</span>
+                      <ManagerHrReviewStatus request={request} fallback={<span className="reporting-approvals__status">{request.approvalStage || formatRequestApprovalStatus(request)}</span>} />
                     </div>
                     <div className="reporting-approvals__metadata">
                       <div className="reporting-approvals__request">
@@ -165,8 +166,10 @@ export default function ReportingPendingApprovals() {
                           {request.remarks && <p>{request.remarks}</p>}
                           {isHistory && request.managerReview && (
                             <>
-                              <p>Your decision: {formatRequestApprovalStatus(request.managerReview)}
-                                {request.managerReview.at ? ` · ${formatDay(request.managerReview.at)}` : ''}</p>
+                              {!getManagerHrReviewLabels(request) ? (
+                                <p>Your decision: {formatRequestApprovalStatus(request.managerReview)}
+                                  {request.managerReview.at ? ` · ${formatDay(request.managerReview.at)}` : ''}</p>
+                              ) : null}
                               {request.managerReview.note && <p>{request.managerReview.note}</p>}
                             </>
                           )}

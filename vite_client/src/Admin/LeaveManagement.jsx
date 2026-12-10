@@ -1,3 +1,4 @@
+import ManagerHrReviewStatus from '../components/ManagerHrReviewStatus';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -25,6 +26,7 @@ import RegularizationRequests from '../Manager/AttendanceRegularization/Regulari
 import {
   formatAuditTimelineEvent,
   formatLeaveApprovalStageDisplay,
+  getManagerHrReviewLabels,
   formatLeaveHrReviewer,
 } from '../utils/approvalStatusDisplay';
 import { formatUiLabel, UI_BADGE_TEXT_CLASS } from '../utils/textFormat.js';
@@ -597,7 +599,7 @@ const LeaveManagement = () => {
                               <p className="truncate font-semibold text-slate-900">
                                 {employeeDisplayName(leave)}
                               </p>
-                              <p className="text-xs text-slate-600">Assigned HR: {leave.assignedHr?.name || 'Unassigned'}</p>
+                              {!getManagerHrReviewLabels(leave) ? <p className="text-xs text-slate-600">Assigned HR: {leave.assignedHr?.name || 'Unassigned'}</p> : null}
                               {leave.decisionByName ? <p className="text-xs text-slate-500">Decided by {leave.decisionByName} · {new Date(leave.approvedAt || leave.rejectedAt).toLocaleString()}</p> : null}
                               <p className="truncate text-xs text-slate-500">
                                 {jobTitleLabel(leave)}
@@ -615,11 +617,15 @@ const LeaveManagement = () => {
                                   {leave.duration ?? '—'}d
                                 </span>
                               </div>
-                              <p className={`mt-1 inline-flex items-center gap-1.5 text-xs font-semibold ${statusBg}`}>
-                                <span className={`h-2 w-2 rounded-full ${statusDot}`} />
-                                {formatLeaveApprovalStageDisplay(leave)}
-                              </p>
-                              <LeaveHrReviewer leave={leave} />
+                              <ManagerHrReviewStatus request={leave} fallback={
+                                <>
+                                  <p className={`mt-1 inline-flex items-center gap-1.5 text-xs font-semibold ${statusBg}`}>
+                                    <span className={`h-2 w-2 rounded-full ${statusDot}`} />
+                                    {formatLeaveApprovalStageDisplay(leave)}
+                                  </p>
+                                  <LeaveHrReviewer leave={leave} />
+                                </>
+                              } />
                               {showManagerColumn ? (
                                 <p className="mt-0.5 text-xs text-slate-500">
                                   Manager: {managerDisplayName(leave)}
@@ -733,7 +739,7 @@ const LeaveManagement = () => {
                                     <p className="truncate font-semibold text-slate-900">
                                       {employeeDisplayName(leave)}
                                     </p>
-                                    <p className="text-xs text-slate-600">Assigned HR: {leave.assignedHr?.name || 'Unassigned'}</p>
+                                    {!getManagerHrReviewLabels(leave) ? <p className="text-xs text-slate-600">Assigned HR: {leave.assignedHr?.name || 'Unassigned'}</p> : null}
                                     {leave.decisionByName ? <p className="text-xs text-slate-500">Decided by {leave.decisionByName} · {new Date(leave.approvedAt || leave.rejectedAt).toLocaleString()}</p> : null}
                                     <p className="truncate text-xs text-slate-500">
                                       {jobTitleLabel(leave)}
@@ -756,13 +762,15 @@ const LeaveManagement = () => {
                               </td>
                               <td className="px-3 py-3">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span
-                                    className={`inline-flex items-center gap-1.5 font-semibold ${statusBg}`}
-                                  >
-                                    <span className={`h-2 w-2 rounded-full ${statusDot}`} />
-                                    {formatLeaveApprovalStageDisplay(leave)}
-                                  </span>
-                                  <LeaveHrReviewer leave={leave} />
+                                  <ManagerHrReviewStatus request={leave} fallback={
+                                    <>
+                                      <span className={`inline-flex items-center gap-1.5 font-semibold ${statusBg}`}>
+                                        <span className={`h-2 w-2 rounded-full ${statusDot}`} />
+                                        {formatLeaveApprovalStageDisplay(leave)}
+                                      </span>
+                                      <LeaveHrReviewer leave={leave} />
+                                    </>
+                                  } />
                                 </div>
                               </td>
                               {showManagerColumn && (
@@ -881,13 +889,17 @@ const LeaveManagement = () => {
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Leave request</p>
                   <div className="mt-2">
-                    <span
-                      className={UI_BADGE_TEXT_CLASS}
-                      style={leaveStatusPillStyle(selectedLeave.status)}
-                    >
-                      {formatLeaveApprovalStageDisplay(selectedLeave)}
-                    </span>
-                    <LeaveHrReviewer leave={selectedLeave} />
+                    <ManagerHrReviewStatus request={selectedLeave} fallback={
+                      <>
+                        <span
+                          className={UI_BADGE_TEXT_CLASS}
+                          style={leaveStatusPillStyle(selectedLeave.status)}
+                        >
+                          {formatLeaveApprovalStageDisplay(selectedLeave)}
+                        </span>
+                        <LeaveHrReviewer leave={selectedLeave} />
+                      </>
+                    } />
                   </div>
                 </div>
                 <button
@@ -913,7 +925,7 @@ const LeaveManagement = () => {
                       <p className="truncate text-lg font-bold text-slate-900">
                         {employeeDisplayName(selectedLeave)}
                       </p>
-                      <p className="text-xs text-slate-600">Assigned HR: {selectedLeave.assignedHr?.name || 'Unassigned'}</p>
+                      {!getManagerHrReviewLabels(selectedLeave) ? <p className="text-xs text-slate-600">Assigned HR: {selectedLeave.assignedHr?.name || 'Unassigned'}</p> : null}
                       <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
                         {(selectedLeave.employee?.department || '—').toUpperCase()}
                       </p>

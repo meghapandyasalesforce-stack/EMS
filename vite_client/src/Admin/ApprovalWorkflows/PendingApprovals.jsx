@@ -1,4 +1,5 @@
-import { formatPrimaryHrReviewer, formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
+import ManagerHrReviewStatus from '../../components/ManagerHrReviewStatus';
+import { formatPrimaryHrReviewer, formatRequestApprovalStatus, getManagerHrReviewLabels } from '../../utils/approvalStatusDisplay';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
@@ -48,7 +49,7 @@ const formatApprovalDate = (value) => {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return date.toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 const leaveRequestCopy = (approval) => {
@@ -58,12 +59,11 @@ const leaveRequestCopy = (approval) => {
   const range = start && end && start !== end ? `${start} – ${end}` : start || end;
   const days = Number(meta.duration);
   const duration = Number.isFinite(days) && meta.duration != null && meta.duration !== ''
-    ? `${days} day${days === 1 ? '' : 's'}`
+    ? days === 0.5 ? 'Half day' : `${days} day${days === 1 ? '' : 's'}`
     : '';
-  const step = approval?.currentPendingStep?.stepName || '';
   return {
     title: getLeaveTypeDisplayName(meta.leaveType),
-    details: [range, duration, step].filter(Boolean).join(' · '),
+    details: [range, duration].filter(Boolean).join(' · '),
   };
 };
 
@@ -127,8 +127,8 @@ const normalizeWorkflow = (approval) => {
   const title = leaveCopy?.title || humanizeEntity(entityType);
   const details = leaveCopy
     ? leaveCopy.details
-    : approval.currentPendingStep?.stepName || approval.priority || '';
-  const stage = ['Leave', 'AttendanceRegularization'].includes(entityType)
+    : getManagerHrReviewLabels(approval) ? approval.metadata?.reason || '' : approval.currentPendingStep?.stepName || approval.priority || '';
+  const stage = !getManagerHrReviewLabels(approval) && ['Leave', 'AttendanceRegularization'].includes(entityType)
     ? formatRequestApprovalStatus({ status: 'pending', workflowSummary: { hasWorkflow: true, pendingStep: approval.currentPendingStep } })
     : null;
   return {
@@ -140,7 +140,7 @@ const normalizeWorkflow = (approval) => {
     displayRole: role,
     displayDepartment: department,
     displayTitle: title,
-    displayDetails: [stage, leaveCopy ? details : null].filter(Boolean).join(' · ') || details || humanizeEntity(entityType),
+    displayDetails: [stage, leaveCopy ? details : null].filter(Boolean).join(' · ') || details,
     submittedAt: approval.createdAt || approval.currentPendingStep?.dueDate,
     slaBreached: isSlaBreached(approval),
   };
@@ -163,8 +163,7 @@ const normalizeWfh = (request) => {
     displayRole: employee.designation || employee.role || '',
     displayDepartment: employee.department || '',
     displayTitle: 'WFH Request',
-    displayDetails: [start && end ? `${start} – ${end}` : start || end, request.reason,
-      formatRequestApprovalStatus(request)]
+    displayDetails: [start && end ? `${start} – ${end}` : start || end, request.reason]
       .filter(Boolean)
       .join(' · '),
     submittedAt: request.createdAt || request.submittedAt,
@@ -175,6 +174,7 @@ const normalizeWfh = (request) => {
 
 const normalizeDirectRequest = (request, source, category, title) => {
   const employee = request.employeeId || request.employee || {};
+  const leave = source === 'leave' ? leaveRequestCopy({ metadata: request }) : null;
   return {
     ...request,
     rowId: `${source}-${request._id}`,
@@ -182,8 +182,8 @@ const normalizeDirectRequest = (request, source, category, title) => {
     category,
     displayName: requesterNameOf(employee),
     displayDepartment: employee.department || '',
-    displayTitle: title,
-    displayDetails: request.reason || '',
+    displayTitle: leave?.title || title,
+    displayDetails: leave?.details || request.reason || '',
     submittedAt: request.createdAt,
     requestedBy: employee,
   };
@@ -856,8 +856,8 @@ const PendingApprovals = () => {
                     </div>
                     <div className="ats-gov-suite__td">
                       <p className="ats-gov-suite__req-title">{row.displayTitle}</p>
-                      <p className="ats-gov-suite__meta">{row.displayDetails}</p>
-                      <p className="ats-gov-suite__meta">{reviewerGuidance}</p>
+                      {row.displayDetails ? <p className="ats-gov-suite__meta">{row.displayDetails}</p> : null}
+                      <ManagerHrReviewStatus request={row} fallback={<p className="ats-gov-suite__meta">{reviewerGuidance}</p>} />
                     </div>
                     <div className="ats-gov-suite__td ats-gov-suite__td--muted">
                       {relativeSubmitted(row.submittedAt)}
@@ -993,7 +993,7 @@ const PendingApprovals = () => {
                     <p className="ats-gov-suite__drawer-label">Request</p>
                     <p className="ats-gov-suite__drawer-value">{drawerItem.displayTitle}</p>
                     {drawerItem.source === 'wfh' && (
-                      <p className="ats-gov-suite__drawer-meta">{formatRequestApprovalStatus(drawerItem)}</p>
+                      <ManagerHrReviewStatus request={drawerItem} fallback={<p className="ats-gov-suite__drawer-meta">{formatRequestApprovalStatus(drawerItem)}</p>} />
                     )}
                     {drawerItem.source === 'wfh' && (drawerItem.wfhDate || drawerItem.wfhDateTo) ? (
                       <p className="ats-gov-suite__drawer-meta">

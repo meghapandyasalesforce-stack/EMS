@@ -115,6 +115,36 @@ export function formatRequestApprovalStatus(request = {}) {
   return formatStatusLabel(status);
 }
 
+/** Read the current step and completed manager decisions without inferring approval from the stage. */
+export function getManagerHrReviewLabels(request = {}) {
+  const status = String(request.status || '').toLowerCase();
+  if (!['pending', 'submitted', 'in progress'].includes(status)) return null;
+
+  const summary = request.workflowSummary;
+  const step = request.currentPendingStep || summary?.pendingStep;
+  const steps = summary?.steps || request.steps || [];
+  const managerApproved = Boolean(request.managerApprovedAt) || request.managerReview?.status === 'approved' ||
+    steps.some(({ approverType, stepNumber, status: stepStatus }) => {
+      const type = approverType || request.workflowId?.steps?.find(step => step.stepNumber === stepNumber)?.approverType;
+      return type === 'Manager' && stepStatus === 'Approved';
+    });
+  const stage = sanitizeApprovalStatusText(request.approvalStage);
+  const primaryHr = request.assignedHr?.name?.trim() || 'Unassigned';
+
+  if (step?.approverType === 'HR' || (!step && (request.managerApprovedAt || stage === APPROVER_TYPE_WAITING.HR))) {
+    return [
+      ...(managerApproved ? ['Manager: Approved'] : []),
+      'HR: Pending review',
+      `Primary HR: ${primaryHr}`,
+    ];
+  }
+
+  if (step?.approverType === 'Manager' || (!step && (request.wfhDate || stage === APPROVER_TYPE_WAITING.Manager))) {
+    return ['Manager: Pending approval', `Primary HR: ${primaryHr}`];
+  }
+  return null;
+}
+
 export function formatCapitalRequestStatus(status) {
   return formatStatusLabel(status);
 }

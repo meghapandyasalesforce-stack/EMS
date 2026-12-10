@@ -1,3 +1,4 @@
+import ManagerHrReviewStatus from '../../components/ManagerHrReviewStatus';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSelector } from 'react-redux';
@@ -29,6 +30,7 @@ import {
   formatHrOverrideOutcome,
   formatLeaveApprovalStageDisplay,
   formatRequestApprovalStatus,
+  getManagerHrReviewLabels,
 } from '../../utils/approvalStatusDisplay';
 
 const TEAL = '#0a8f6c';
@@ -795,7 +797,7 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                     <RowAvatar employee={emp} />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900">{name}</p>
-                      <p className="text-xs text-slate-600">Assigned HR: {req.assignedHr?.name || 'Unassigned'}</p>
+                      {!getManagerHrReviewLabels(req) ? <p className="text-xs text-slate-600">Assigned HR: {req.assignedHr?.name || 'Unassigned'}</p> : null}
                       {req.decisionByName ? <p className="text-xs text-slate-500">Decided by {req.decisionByName} · {new Date(req.reviewedAt).toLocaleString()}</p> : null}
                       <p className="text-xs text-slate-500">{dept}</p>
                       <p className="mt-1 text-xs text-slate-600">
@@ -810,7 +812,7 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                       <p className="mt-0.5 text-xs text-slate-400">{getTypeLabel(req.regularizationType)}</p>
                       <p className="mt-1 line-clamp-2 text-xs text-slate-600">{req.reason || '—'}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <StatusPill status={req.status} workflowSummary={req.workflowSummary} />
+                        <ManagerHrReviewStatus request={req} fallback={<StatusPill status={req.status} workflowSummary={req.workflowSummary} />} />
                       </div>
                       <p className="mt-1 text-xs text-slate-500">Manager: {managerName}</p>
                     </div>
@@ -920,7 +922,7 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                           <RowAvatar employee={emp} />
                           <div className="min-w-0">
                             <div className="font-semibold text-slate-900">{name}</div>
-                            <p className="text-xs text-slate-600">Assigned HR: {req.assignedHr?.name || 'Unassigned'}</p>
+                            {!getManagerHrReviewLabels(req) ? <p className="text-xs text-slate-600">Assigned HR: {req.assignedHr?.name || 'Unassigned'}</p> : null}
                             {req.decisionByName ? <p className="text-xs text-slate-500">Decided by {req.decisionByName} · {new Date(req.reviewedAt).toLocaleString()}</p> : null}
                             <div className="text-xs text-slate-500">
                               {[emp?.employeeId, dept].filter((part) => part && part !== '—').join(' · ') || '—'}
@@ -947,7 +949,7 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-4 py-4">
-                        <StatusPill status={req.status} workflowSummary={req.workflowSummary} />
+                        <ManagerHrReviewStatus request={req} fallback={<StatusPill status={req.status} workflowSummary={req.workflowSummary} />} />
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 pr-5 text-right">
                         <div className="inline-flex items-center gap-2">
@@ -1082,7 +1084,7 @@ const RegularizationRequests = ({ embedded = false } = {}) => {
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Regularization request</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <StatusPill status={drawerReq.status} workflowSummary={drawerReq.workflowSummary} />
+                      <ManagerHrReviewStatus request={drawerReq} fallback={<StatusPill status={drawerReq.status} workflowSummary={drawerReq.workflowSummary} />} />
                     </div>
                   </div>
                   <button

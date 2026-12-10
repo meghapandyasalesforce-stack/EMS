@@ -1,3 +1,4 @@
+import ManagerHrReviewStatus from '../../components/ManagerHrReviewStatus';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FiX, FiCheckCircle, FiXCircle, FiClock, FiUser, FiAlertTriangle } from 'react-icons/fi';
@@ -135,7 +136,11 @@ const ApprovalDetailModal = ({ approval, onClose, onAction, canAct = true, revie
         <div className="ats-approval-modal__body">
           <section className="ats-approval-modal__section">
             <h3 className="ats-approval-modal__section-title">Request information</h3>
-            {reviewerGuidance ? <p className="mb-2 text-xs text-slate-600">{reviewerGuidance}</p> : null}
+            <ManagerHrReviewStatus
+              request={approval}
+              className="mb-2"
+              fallback={reviewerGuidance ? <p className="mb-2 text-xs text-slate-600">{reviewerGuidance}</p> : null}
+            />
             <div className="ats-approval-modal__requester">
               <AtsAvatar name={requesterName || requesterEmail} />
               <div className="min-w-0">

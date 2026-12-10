@@ -6,6 +6,7 @@ import AttendanceRegularization from '../models/attendanceRegularization.model.j
 import { ApprovalInstance } from '../models/approvalWorkflow.model.js';
 import { getCurrentPendingStep } from './regularizationWorkflowActionHelper.js';
 import { HR_ROLE_SELECT, resolveHrApplicantIds } from './functionalRolesHelper.js';
+import { attachAssignedHr } from './hrAssignment.js';
 import { getOrganizationId } from './organizationHelper.js';
 import { isFeatureEnabledForTenant } from '../services/tenantService.js';
 import { SAAS_FEATURES } from '../constants/saasFeatures.js';
@@ -73,12 +74,13 @@ export async function getReportingApprovals(req, includeDetails) {
         return includeDetails ? { ...result, requests } : result;
     }
 
-    const assignedReports = await Employee.find(filter).select(`name lastName employeeId active status ${HR_ROLE_SELECT}`).lean();
+    const assignedReports = await Employee.find(filter).select(`name lastName employeeId active status assignedHrId ${HR_ROLE_SELECT}`).lean();
     result.hasDirectReports = assignedReports.length > 0;
     const reports = assignedReports.filter((report) => report.active !== false && report.status === 'active');
     if (!result.hasDirectReports) return includeDetails ? { ...result, requests } : result;
 
-    const reportsById = new Map(reports.map((report) => [String(report._id), report]));
+    const profiles = includeDetails ? await attachAssignedHr(reports, filter.organizationId) : reports;
+    const reportsById = new Map(profiles.map((report) => [String(report._id), report]));
     const reportIds = reports.map(({ _id }) => _id);
     const hrIds = await resolveHrApplicantIds(reports);
     const enabledTypes = Object.entries(approvalTypes).filter(([, { feature }]) => isFeatureEnabledForTenant(req.tenant, feature));
@@ -93,8 +95,13 @@ export async function getReportingApprovals(req, includeDetails) {
         requests[type] = pending
             .filter((request) => canReviewWorkflow(request, instances, request[employeeField]))
             .map(({ [employeeField]: applicantId, approvalInstanceId, ...request }) => {
-                const { name, lastName, employeeId } = reportsById.get(String(applicantId));
-                return { ...request, employee: { name, lastName, employeeId } };
+                const { name, lastName, employeeId, assignedHr } = reportsById.get(String(applicantId));
+                return {
+                    ...request,
+                    employee: { name, lastName, employeeId },
+                    assignedHr,
+                    approvalStage: 'Pending Manager Approval',
+                };
             });
     }));
 
@@ -166,9 +173,8 @@ export async function getReportingApprovalHistory(req, type, { limit, skip }) {
     const { model, employeeField, entityType, fields, historyFields } = options;
     const { organizationId } = filter;
     const actorId = req.employee._id;
-    const reports = await Employee.find(filter).select('name lastName employeeId').lean();
+    const reports = await Employee.find(filter).select('name lastName employeeId assignedHrId').lean();
     if (!reports.length) return empty;
-    const reportsById = new Map(reports.map((employee) => [String(employee._id), employee]));
     const applicantIds = reports.map(({ _id }) => _id);
     const reviews = new Map();
     const workflowIds = [];
@@ -205,13 +211,23 @@ export async function getReportingApprovalHistory(req, type, { limit, skip }) {
             .sort({ updatedAt: -1, _id: -1 }).skip(skip).limit(limit).lean(),
         model.countDocuments(match),
     ]);
+    const pendingApplicantIds = new Set(requests
+        .filter(request => ['pending', 'submitted'].includes(request.status))
+        .map(request => String(request[employeeField])));
+    const profilesWithHr = await attachAssignedHr(
+        reports.filter(report => pendingApplicantIds.has(String(report._id))),
+        organizationId
+    );
+    const reportsById = new Map([...reports, ...profilesWithHr].map(report => [String(report._id), report]));
+
     return {
         total,
         requests: requests.map(({ [employeeField]: applicantId, approvalInstanceId, ...request }) => {
-            const { name, lastName, employeeId } = reportsById.get(String(applicantId));
+            const { name, lastName, employeeId, assignedHr } = reportsById.get(String(applicantId));
             return {
                 ...request,
                 employee: { name, lastName, employeeId },
+                assignedHr,
                 managerReview: reviews.get(String(approvalInstanceId)) || getLegacyManagerReview(type, request, actorId),
                 approvalStage: ['pending', 'submitted'].includes(request.status) ? 'Pending HR Verification' : undefined,
             };

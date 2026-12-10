@@ -1,4 +1,5 @@
-import { formatRequestApprovalStatus } from '../../utils/approvalStatusDisplay';
+import ManagerHrReviewStatus from '../../components/ManagerHrReviewStatus';
+import { formatRequestApprovalStatus, getManagerHrReviewLabels } from '../../utils/approvalStatusDisplay';
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
@@ -38,6 +39,10 @@ function normalizeStatus(status) {
 }
 
 function WfhStatusPill({ request }) {
+  return <ManagerHrReviewStatus request={request} fallback={<WfhStatusBadge request={request} />} />;
+}
+
+function WfhStatusBadge({ request }) {
   const { status } = request;
   const map = {
     pending: { className: 'bg-red-50 text-red-700 border border-red-200' },
@@ -298,7 +303,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                     <EmployeeAvatar employee={employee} />
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900">{name}</p>
-                      <p className="text-xs text-slate-600">Assigned HR: {request.assignedHr?.name || 'Unassigned'}</p>
+                      {!getManagerHrReviewLabels(request) ? <p className="text-xs text-slate-600">Assigned HR: {request.assignedHr?.name || 'Unassigned'}</p> : null}
                       <p className="text-xs text-slate-500">{employee.department || employee.email || '—'}</p>
                       <p className="mt-1 text-xs font-medium text-slate-700">
                         {formatWfhDateRange(request.wfhDate, request.wfhDateTo)}
@@ -386,7 +391,7 @@ const TeamWfhRequestsPanel = ({ onTotalChange } = {}) => {
                           <EmployeeAvatar employee={employee} />
                           <div className="min-w-0">
                             <p className="font-semibold text-slate-900">{name}</p>
-                            <p className="text-xs text-slate-600">Assigned HR: {request.assignedHr?.name || 'Unassigned'}</p>
+                            {!getManagerHrReviewLabels(request) ? <p className="text-xs text-slate-600">Assigned HR: {request.assignedHr?.name || 'Unassigned'}</p> : null}
                             <p className="text-xs text-slate-500">{employee.department || employee.email || '—'}</p>
                           </div>
                         </div>
