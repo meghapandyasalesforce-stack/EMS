@@ -370,22 +370,32 @@ function ProfileDetails() {
                   <h2 className="truncate text-base font-bold text-gray-900">
                     {[profileSource?.name, profileSource?.lastName].filter(Boolean).join(' ') || user?.name || 'Employee'}
                   </h2>
-                  <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-primary)]">{profileSource?.jobTitle || user?.jobTitle || 'Team Member'}</p>
+                  <p className="mt-0.5 text-xs font-medium text-[var(--color-primary)]">
+                    {[
+                      profileSource?.jobTitle || user?.jobTitle || 'Team Member',
+                      profileSource?.department || user?.department,
+                    ].filter(Boolean).join(' · ')}
+                  </p>
 
                   </div>
-                  <div className="employee-profile-meta mt-2 grid grid-cols-1 gap-x-4 sm:grid-cols-2 w-full min-w-0 text-left">
-                    {[
-                      { label: 'Department', value: user?.department },
-                      { label: 'Employee ID', value: user?.employeeId },
-                      { label: 'Join date', value: joinDateValue ? new Date(joinDateValue).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : null },
-                      { label: 'Manager', value: managerAssignedName },
-                      { label: 'HR', value: hrContactName },
-                    ].map((item) => (
-                      <div key={item.label} className="profile-meta-row flex items-center justify-between gap-3 border-b border-gray-50 py-1.5 last:border-0">
-                        <span className="shrink-0 text-xs text-gray-500">{item.label}</span>
-                        <span className="min-w-0 text-right text-xs font-semibold text-gray-800">{item.value || 'N/A'}</span>
-                      </div>
-                    ))}
+                  <div className="employee-profile-meta mt-2 w-full min-w-0 text-left">
+                    {(profileSource?.employeeId || user?.employeeId) && (
+                      <p className="mb-2 text-xs text-gray-500">
+                        Employee ID <span className="font-semibold text-gray-800">{profileSource?.employeeId || user?.employeeId}</span>
+                      </p>
+                    )}
+                    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-3 rounded-lg bg-gray-50 p-3">
+                      {[
+                        { label: 'Joined', value: joinDateValue ? new Date(joinDateValue).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A' },
+                        { label: 'Manager', value: managerAssignedName },
+                        { label: 'Primary HR', value: hrContactName },
+                      ].map(({ label, value }) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-xs text-gray-500">{label}</dt>
+                          <dd className="mt-1 break-words text-sm font-semibold text-gray-800">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
 
                   <div className="employee-profile-completion mt-2 rounded-lg bg-gray-50 p-2.5">
