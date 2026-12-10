@@ -1,3 +1,4 @@
+import { canManageHrAssignment, getActiveHrRepresentatives } from '../../helpers/hrAssignment.js';
 import { employeeCreationDetails } from '../../helpers/employeeCreationDetails.js';
 import Employee from '../../models/employee.model.js';
 import User from '../../models/user.model.js';
@@ -182,6 +183,7 @@ export const registerEmployee = async (req, res) => {
             onProbation = false,
             probationMonths = 6,
             joiningDate: joiningDateInput,
+            assignedHrId,
             shiftId: shiftIdInput,
             shiftName: shiftNameInput,
         } = req.body;
@@ -208,6 +210,16 @@ export const registerEmployee = async (req, res) => {
                 400,
                 'MISSING_ORGANIZATION_ID'
             );
+        }
+
+        if (assignedHrId !== undefined && assignedHrId !== null) {
+            if (!canManageHrAssignment(req)) {
+                return sendError(res, 'You cannot manage HR assignments.', 403, 'HR_ASSIGNMENT_FORBIDDEN');
+            }
+            const representatives = await getActiveHrRepresentatives(organizationId);
+            if (!representatives.some(hr => hr.id === assignedHrId)) {
+                return sendValidationError(res, 'Select an active HR representative in this organization.');
+            }
         }
 
         if (!req.tenant) {
@@ -559,6 +571,7 @@ export const registerEmployee = async (req, res) => {
         const joiningDate = joiningDateInput ? new Date(joiningDateInput) : new Date();
         const employee = new Employee({
             ...employeeCreationDetails(req.body),
+            ...(assignedHrId != null ? { assignedHrId } : {}),
             organizationId,
             ...(linkedToExistingUser && orgOwnerUser ? { userId: orgOwnerUser._id } : {}),
             name,

@@ -28,11 +28,18 @@ vi.mock('../../utils/axios', () => ({ default: { get: vi.fn(async () => ({ data:
 describe('embedded employee creation', () => {
     it('collects the complete form and creates an employee without leaving the popup', async () => {
         const onCreated = vi.fn();
+        axios.get.mockImplementation(async (url) => ({
+            data: url.endsWith('/hr-representatives')
+                ? { representatives: [{ id: 'hr-1', name: 'Nivedita Jain' }, { id: 'hr-2', name: 'Sam Shah' }] }
+                : { data: [] },
+        }));
         render(<MemoryRouter><AddEmployee embedded onCreated={onCreated} /></MemoryRouter>);
         fireEvent.change(screen.getByLabelText('First name *'), { target: { value: 'Alex' } });
         fireEvent.change(screen.getByLabelText('Work email *'), { target: { value: 'alex@example.com' } });
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
         await screen.findByRole('button', { name: 'Employee → Employee home' });
+        fireEvent.click(await screen.findByRole('button', { name: 'Select HR (optional)' }));
+        fireEvent.click(screen.getByRole('option', { name: 'Nivedita Jain' }));
         for (const [placeholder, option] of [['Select department', 'Engineering'], ['Select job role', 'Developer'], ['Select designation', 'Engineer']]) {
             fireEvent.click(screen.getByRole('button', { name: placeholder }));
             fireEvent.click(within(screen.getByRole('listbox')).getByText(option));
@@ -52,7 +59,7 @@ describe('embedded employee creation', () => {
         await waitFor(() => expect(onCreated).toHaveBeenCalledWith({ _id: 'new-employee' }));
         expect(create).toHaveBeenCalledWith(expect.objectContaining({
             joiningDate: '2026-11-03', phone1: '9876543210', emergencyContactName: 'Sam',
-            departmentId: 'dept', jobRoleId: 'job', designationId: 'title',
+            assignedHrId: 'hr-1', departmentId: 'dept', jobRoleId: 'job', designationId: 'title',
             financialDetails: { accountNo: '001234567' },
         }));
     });

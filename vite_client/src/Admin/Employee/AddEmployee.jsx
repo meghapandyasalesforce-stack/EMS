@@ -210,6 +210,7 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         departmentId: '',
         teamId: '',
         manager: '',
+        assignedHrId: '',
         jobTitle: '',
         jobRoleId: '',
         jobCategory: '',
@@ -247,6 +248,8 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
     const location = useLocation();
     const [error, setError] = useState('');
     const [managers, setManagers] = useState([]);
+    const [hrRepresentatives, setHrRepresentatives] = useState(null);
+    const [hrOptionsError, setHrOptionsError] = useState(false);
     const [loadingManagers, setLoadingManagers] = useState(false);
     const employeeStatus = useSelector((state) => state.employees.status);
     const employeeError = useSelector(state => state.employees.error);
@@ -258,6 +261,23 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         isHrManager ||
         isHrExecutive ||
         hasPermission(PERMISSIONS.EMPLOYEE_CREATE);
+    const canAssignHr = isOrgOwner || isHrManager ||
+        (isHrExecutive && hasPermission(PERMISSIONS.EMPLOYEE_EDIT_SENSITIVE));
+    const primaryHr = hrRepresentatives?.length === 1
+        ? hrRepresentatives[0]
+        : hrRepresentatives?.find((hr) => hr.id === form.assignedHrId);
+
+    useEffect(() => {
+        if (!canAssignHr) return undefined;
+        let current = true;
+        axios.get('/v1/admin/employee/hr-representatives').then(({ data }) => {
+            if (current) setHrRepresentatives(data.representatives ?? []);
+        }).catch(() => {
+            if (current) setHrOptionsError(true);
+        });
+        return () => { current = false; };
+    }, [canAssignHr]);
+
     const permissionFlags = useMemo(() => ({ isOrgOwner }), [isOrgOwner]);
 
     const adminEmail = useMemo(
@@ -679,6 +699,7 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         const linkAsOrgOwnerMe = isOrgOwner && (usingAdminEmail || linkAsMyProfile);
         const payload = {
             ...form,
+            assignedHrId: canAssignHr && hrRepresentatives?.length > 1 ? primaryHr?.id : undefined,
             department: selectedDepartmentName,
             jobTitle: selectedJobRoleName,
             position: selectedDesignationName,
@@ -697,6 +718,7 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
         };
         // Omit empty optional ObjectIds so Mongoose never receives ""
         [
+            'assignedHrId',
             'teamId',
             'locationId',
             'employmentTypeId',
@@ -1033,6 +1055,24 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
                         </p>
                     ) : null}
                 </div>
+                {canAssignHr && (
+                    <div className="emp-add__field">
+                        <span className="emp-add__label">Select HR</span>
+                        <ResponsiveSelect
+                            name="assignedHrId"
+                            value={primaryHr?.id || ''}
+                            onChange={handleChange}
+                            disabled={!hrRepresentatives || hrRepresentatives.length < 2}
+                            placeholder={hrOptionsError ? 'HR list unavailable' : !hrRepresentatives
+                                ? 'Loading HR representatives…' : hrRepresentatives.length === 0
+                                    ? 'No active HR representatives' : 'Select HR (optional)'}
+                            options={(hrRepresentatives ?? []).map((hr) => ({ value: hr.id, label: hr.name }))}
+                        />
+                        {hrRepresentatives?.length === 1 && (
+                            <p className="emp-add__hint">Automatically assigned as the only active HR representative.</p>
+                        )}
+                    </div>
+                )}
                 <div className="emp-add__field">
                     <span className="emp-add__label">Select job category *</span>
                     <ResponsiveSelect
@@ -1227,6 +1267,12 @@ function AddEmployee({ embedded = false, onClose, onCreated }) {
                             <dt>Manager</dt>
                             <dd>{managerLabel}</dd>
                         </div>
+                        {canAssignHr && hrRepresentatives && (
+                            <div>
+                                <dt>Primary HR</dt>
+                                <dd>{primaryHr?.name || 'Unassigned'}</dd>
+                            </div>
+                        )}
                         <div>
                             <dt>Shift</dt>
                             <dd>{selectedShiftLabel}</dd>
