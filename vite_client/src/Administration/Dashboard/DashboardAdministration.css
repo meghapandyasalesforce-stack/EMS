@@ -451,8 +451,8 @@ body:has(.leadership-dashboard:not(.leadership-dashboard--cto)) [data-hrms-sideb
 .leadership-dashboard--cto .leadership-sections { gap: clamp(12px, 1.35cqi, 20px); }
 .leadership-dashboard--cto .leadership-header { padding-inline: 0; }
 .leadership-dashboard--cto .leadership-context > span { background: var(--ui-tertiary); }
-.leadership-dashboard--cto .leadership-header h1 { font-size: clamp(26px, 2.7cqi, 38px); }
-.leadership-dashboard--cto .leadership-greeting { font-size: clamp(14px, 1.4cqi, 19px); }
+.leadership-dashboard--cto .leadership-header h1 { font-size: clamp(22px, 2.1cqi, 30px); }
+.leadership-dashboard--cto .leadership-greeting { font-size: clamp(13px, 1.05cqi, 15px); }
 
 .leadership-dashboard--cto :is(.leadership-button, .leadership-search, .leadership-icon-button) {
   border-color: var(--ui-outline-subtle);
@@ -494,9 +494,9 @@ body:has(.leadership-dashboard:not(.leadership-dashboard--cto)) [data-hrms-sideb
 .leadership-dashboard--cto .leadership-metric::after { content: none; }
 .leadership-dashboard--cto :is(.leadership-metric-icon, .leadership-panel-title > svg) { display: none; }
 .leadership-dashboard--cto .leadership-metric h2,
-.leadership-dashboard--cto .leadership-panel-title { font-size: clamp(16px, 1.4cqi, 21px); }
-.leadership-dashboard--cto .leadership-metric-value { color: var(--ui-primary-deep); font-size: clamp(28px, 2.8cqi, 40px); }
-.leadership-dashboard--cto :is(.leadership-metric-caption, .leadership-row-description) { font-size: clamp(12px, 1.1cqi, 15px); }
+.leadership-dashboard--cto .leadership-panel-title { font-size: clamp(14px, 1.15cqi, 17px); }
+.leadership-dashboard--cto .leadership-metric-value { color: var(--ui-primary-deep); font-size: clamp(24px, 2.15cqi, 32px); }
+.leadership-dashboard--cto :is(.leadership-metric-caption, .leadership-row-description) { font-size: clamp(12px, 0.95cqi, 13px); }
 
 .leadership-dashboard--cto :is(.leadership-project-row, .leadership-alert-row) {
   padding-block: 9px;
@@ -524,7 +524,7 @@ body:has(.leadership-dashboard:not(.leadership-dashboard--cto)) [data-hrms-sideb
 }
 .leadership-dashboard--cto .leadership-chart > li:nth-child(3n) .leadership-chart-bar { background: color-mix(in srgb, var(--ui-primary), var(--ui-neutral-elevated) 40%); }
 .leadership-dashboard--cto .leadership-chart > :is(li:first-child, li:last-child) .leadership-chart-bar { background: var(--ui-primary-deep); }
-.leadership-dashboard--cto :is(.leadership-chart-value, .leadership-chart-month) { font-size: clamp(10px, 1cqi, 15px); }
+.leadership-dashboard--cto :is(.leadership-chart-value, .leadership-chart-month) { font-size: clamp(10px, 0.85cqi, 12px); }
 .leadership-dashboard--cto .leadership-chart-month { overflow-wrap: anywhere; }
 
 @container (min-width: 580px) {
