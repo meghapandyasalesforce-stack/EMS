@@ -451,53 +451,7 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
   gap: 12px;
 }
 
-.leadership-technology-navigation {
-  display: flex;
-  gap: clamp(4px, 1cqi, 12px);
-  min-width: 0;
-  border-bottom: 1px solid #dce4e8;
-}
-
-.leadership-technology-navigation button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 clamp(6px, 1.25cqi, 18px);
-  border-bottom: 2px solid transparent;
-  border-radius: 8px 8px 0 0;
-  color: #42566b;
-  font-size: 13px;
-  font-weight: 650;
-}
-
-.leadership-technology-navigation button:hover {
-  background: #eef4f2;
-}
-
-.leadership-technology-navigation button[aria-pressed="true"] {
-  border-bottom-color: #157a43;
-  background: #e8f5ee;
-  color: #146540;
-}
-
-.leadership-technology-navigation button:focus-visible {
-  outline: 2px solid #157a43;
-  outline-offset: -4px;
-}
-
-.leadership-technology-navigation svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
-@container (max-width: 579px) {
-  .leadership-technology-navigation button { flex: 1; }
-}
-
-.leadership-dashboard--cto :is(.leadership-metrics, .leadership-overview, .leadership-technology-row, .leadership-technology-actions) {
+.leadership-dashboard--cto :is(.leadership-metrics, .leadership-overview) {
   display: contents;
 }
 
@@ -537,11 +491,11 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
 .leadership-dashboard--cto :is(.leadership-insight > p, .leadership-row-title, .leadership-row-description) { font-size: 13px; }
 .leadership-dashboard--cto .leadership-insight { padding-block: 3px; }
 .leadership-dashboard--cto .leadership-insight button { margin-top: 2px; font-size: 13px; }
-.leadership-dashboard--cto .leadership-chart-frame { --leadership-chart-height: 96px; }
+.leadership-dashboard--cto .leadership-chart-frame { --leadership-chart-height: clamp(104px, 15cqi, 156px); }
 
 @container (min-width: 580px) {
   .leadership-dashboard--cto :is(.leadership-metric, .leadership-panel) { grid-column: span 6; }
-  .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > :nth-child(3):last-child {
+  .leadership-dashboard--cto .leadership-metrics > :nth-child(3):last-child {
     grid-column: 1 / -1;
   }
 }
@@ -549,32 +503,15 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
 @container (min-width: 960px) {
   .leadership-dashboard--cto [aria-label="Approval shortcuts"] button { min-height: 36px; padding-block: 5px; }
 
-  .leadership-dashboard--cto .leadership-technology-row--operations > * {
+  .leadership-dashboard--cto .leadership-overview > :first-child { grid-column: span 7; }
+  .leadership-dashboard--cto .leadership-overview > :last-child { grid-column: span 5; }
+
+  .leadership-dashboard--cto .leadership-metrics > *,
+  .leadership-dashboard--cto .leadership-metrics > :nth-child(3):last-child {
     grid-column: span 4;
   }
 
-  .leadership-dashboard--cto .leadership-technology-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-    min-width: 0;
-  }
 
-  .leadership-dashboard--cto .leadership-technology-actions > .leadership-panel {
-    align-self: stretch;
-  }
-
-
-  .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > *,
-  .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > :nth-child(3):last-child {
-    grid-column: span 4;
-  }
-
-  .leadership-dashboard--cto .leadership-technology-row--thirds > :nth-child(2):last-child,
-  .leadership-dashboard--cto .leadership-technology-row--thirds:has(> :nth-child(2):last-child) > :first-child {
-    grid-column: span 6;
-  }
 }
 
 /* Use available workspace width, including iPad layouts with the sidebar open. */

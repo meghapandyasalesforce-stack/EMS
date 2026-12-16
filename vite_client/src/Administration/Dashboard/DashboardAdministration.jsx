@@ -62,12 +62,6 @@ const LEADERSHIP_VIEWS = {
   executive: { title: "Leadership overview", metric: "headcount", panels: ["trend", "departments", "projects", "approvals", "roster", "portfolio", "forecast"] }
 };
 
-const TECHNOLOGY_SECTIONS = [
-  { id: "overview", label: "Overview", icon: FiActivity, search: "Search projects" },
-  { id: "analytics", label: "Analytics", icon: FiBarChart2, search: "Search insights" },
-  { id: "operations", label: "Operations", icon: FiLayers, search: "Search departments" }
-];
-
 const LEADERSHIP_POSITIONS = {
   "chief executive officer": "ceo",
   "chief technology officer": "cto",
@@ -80,7 +74,6 @@ const DashboardAdministration = () => {
   const user = useSelector((state) => state.auth.user);
   const employee = useSelector((state) => state.employeeDetails.employee);
   const [selectedPeriod, setSelectedPeriod] = useState("month");
-  const [technologySection, setTechnologySection] = useState("overview");
   const [searchTerm, setSearchTerm] = useState("");
 
   const profile = useMemo(() => mergeSessionProfile(user, employee), [user, employee]);
@@ -89,7 +82,7 @@ const DashboardAdministration = () => {
   const viewKey = LEADERSHIP_POSITIONS[position] ?? position;
   const isTechnologyDashboard = viewKey === "cto";
   const searchLabel = isTechnologyDashboard
-    ? TECHNOLOGY_SECTIONS.find(({ id }) => id === technologySection).search
+    ? "Search projects"
     : "Search insights, projects, and departments";
   const view = Object.hasOwn(LEADERSHIP_VIEWS, viewKey) ? LEADERSHIP_VIEWS[viewKey] : LEADERSHIP_VIEWS.executive;
   const executiveTitle = profile?.position || "Executive";
@@ -316,7 +309,14 @@ const DashboardAdministration = () => {
     ),
     trend: (
       <section className="leadership-panel">
-        <h2 className="leadership-panel-title"><FiBarChart2 aria-hidden="true" />Headcount trend</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="leadership-panel-title"><FiBarChart2 aria-hidden="true" />Headcount trend</h2>
+          {isTechnologyDashboard && (
+            <button type="button" className="leadership-text-button" onClick={() => navigate("/organization/analytics")}>
+              View analytics <FiArrowUpRight aria-hidden="true" />
+            </button>
+          )}
+        </div>
         {trendsLoading ? (
           <div className="h-44 animate-pulse rounded-xl bg-slate-100" />
         ) : employeeGrowth.length > 0 ? (
@@ -497,9 +497,9 @@ const DashboardAdministration = () => {
           <FiZap className="h-3.5 w-3.5 text-amber-500" />
           Decisions &amp; approvals
         </h2>
-        <p className="mb-3 text-[11px] text-slate-500">
-          Pending leave requests and expenses.
-        </p>
+        {!isTechnologyDashboard && (
+          <p className="mb-3 text-[11px] text-slate-500">Pending leave requests and expenses.</p>
+        )}
         <div aria-label="Approval shortcuts" className="grid grid-cols-1 gap-2">
           <button
             type="button"
@@ -539,7 +539,7 @@ const DashboardAdministration = () => {
             <FiArrowUpRight className="h-3.5 w-3.5 text-slate-400" />
           </button>
         </div>
-        {pendingLeaveCount === 0 && pendingExpenseCount === 0 && (
+        {!isTechnologyDashboard && pendingLeaveCount === 0 && pendingExpenseCount === 0 && (
           <p className="mt-2 text-[11px] text-slate-500">
             No pending leaves or expenses in the loaded lists. Use the queue for workflow approvals.
           </p>
@@ -642,22 +642,6 @@ const DashboardAdministration = () => {
               </div>
             </section>
 
-            {isTechnologyDashboard && (
-              <div className="leadership-technology-navigation" role="group" aria-label="Technology dashboard views">
-                {TECHNOLOGY_SECTIONS.map(({ id, label, icon: Icon }) => (
-                  <button key={id} type="button" aria-pressed={technologySection === id} onClick={() => {
-                    if (technologySection !== id) {
-                      setTechnologySection(id);
-                      setSearchTerm("");
-                    }
-                  }}>
-                    <Icon aria-hidden="true" />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-
             <div className="leadership-sections">
               <section aria-label="Key metrics" className="leadership-metrics">
                 {[featuredMetric, ...supportingMetrics].map((card) => {
@@ -675,9 +659,8 @@ const DashboardAdministration = () => {
                 })}
               </section>
 
-              {(!isTechnologyDashboard || technologySection === "overview") && (
-                <div className="leadership-overview">
-                  {panels[firstPanel]}
+              <div className="leadership-overview">
+                  {isTechnologyDashboard ? panels.trend : panels[firstPanel]}
                   <aside className="leadership-panel" aria-label="Critical alerts">
                     <div className="leadership-side-section">
                       <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
@@ -702,8 +685,7 @@ const DashboardAdministration = () => {
                       </div>
                     </div>
                   </aside>
-                </div>
-              )}
+              </div>
 
               {isCEO && (
                 <section className="leadership-panel">
@@ -712,21 +694,10 @@ const DashboardAdministration = () => {
                 </section>
               )}
 
-              {isTechnologyDashboard && technologySection === "analytics" && (
-                <div className="leadership-technology-row leadership-technology-row--thirds">
-                  {panels.insights}
-                  {panels.trend}
-                  {showForecast && panels.forecast}
-                </div>
-              )}
-              {isTechnologyDashboard && technologySection === "operations" && (
-                <div className="leadership-technology-row leadership-technology-row--operations">
-                  {panels.roster}
-                  {panels.departments}
-                  <div className="leadership-technology-actions">
-                    {panels.portfolio}
-                    {panels.approvals}
-                  </div>
+              {isTechnologyDashboard && (
+                <div className="leadership-overview">
+                  {panels.projects}
+                  {panels.approvals}
                 </div>
               )}
               {!isTechnologyDashboard && (
