@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
@@ -62,6 +62,12 @@ const LEADERSHIP_VIEWS = {
   executive: { title: "Leadership overview", metric: "headcount", panels: ["trend", "departments", "projects", "approvals", "roster", "portfolio", "forecast"] }
 };
 
+const TECHNOLOGY_SECTIONS = [
+  { id: "overview", label: "Overview", icon: FiActivity, search: "Search projects" },
+  { id: "analytics", label: "Analytics", icon: FiBarChart2, search: "Search insights" },
+  { id: "operations", label: "Operations", icon: FiLayers, search: "Search departments" }
+];
+
 const LEADERSHIP_POSITIONS = {
   "chief executive officer": "ceo",
   "chief technology officer": "cto",
@@ -74,13 +80,17 @@ const DashboardAdministration = () => {
   const user = useSelector((state) => state.auth.user);
   const employee = useSelector((state) => state.employeeDetails.employee);
   const [selectedPeriod, setSelectedPeriod] = useState("month");
-  const technologyDetailsRef = useRef(null);
+  const [technologySection, setTechnologySection] = useState("overview");
   const [searchTerm, setSearchTerm] = useState("");
 
   const profile = useMemo(() => mergeSessionProfile(user, employee), [user, employee]);
   const position = (profile?.position || "").toLowerCase().trim();
   const isCEO = position === "ceo";
   const viewKey = LEADERSHIP_POSITIONS[position] ?? position;
+  const isTechnologyDashboard = viewKey === "cto";
+  const searchLabel = isTechnologyDashboard
+    ? TECHNOLOGY_SECTIONS.find(({ id }) => id === technologySection).search
+    : "Search insights, projects, and departments";
   const view = Object.hasOwn(LEADERSHIP_VIEWS, viewKey) ? LEADERSHIP_VIEWS[viewKey] : LEADERSHIP_VIEWS.executive;
   const executiveTitle = profile?.position || "Executive";
 
@@ -571,7 +581,7 @@ const DashboardAdministration = () => {
   const [firstPanel, ...remainingPanels] = view.panels.filter((panel) => panel !== "forecast" || showForecast);
 
   return (
-    <div className={`leadership-dashboard${viewKey === "cto" ? " leadership-dashboard--cto" : ""}`}>
+    <div className={`leadership-dashboard${isTechnologyDashboard ? " leadership-dashboard--cto" : ""}`}>
       <AnnouncementBanner />
       <div className="page-shell">
         <div className="page-shell-inner">
@@ -588,14 +598,8 @@ const DashboardAdministration = () => {
               <div className="leadership-header-actions">
                 <label className="leadership-search">
                   <FiSearch aria-hidden="true" />
-                  <span className="sr-only">Search insights, projects, and departments</span>
-                  <input type="search" value={searchTerm} onChange={(e) => {
-                    const value = e.target.value;
-                    setSearchTerm(value);
-                    if (value.trim() && technologyDetailsRef.current) {
-                      technologyDetailsRef.current.open = true;
-                    }
-                  }} placeholder="Search insights, projects, departments" />
+                  <span className="sr-only">{searchLabel}</span>
+                  <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={searchLabel} />
                 </label>
                 <button type="button" className="leadership-icon-button" onClick={() => navigate("/helpdesk")} aria-label="HR helpdesk">
                   <FiHeadphones aria-hidden="true" />
@@ -638,6 +642,22 @@ const DashboardAdministration = () => {
               </div>
             </section>
 
+            {isTechnologyDashboard && (
+              <div className="leadership-technology-navigation" role="group" aria-label="Technology dashboard views">
+                {TECHNOLOGY_SECTIONS.map(({ id, label, icon: Icon }) => (
+                  <button key={id} type="button" aria-pressed={technologySection === id} onClick={() => {
+                    if (technologySection !== id) {
+                      setTechnologySection(id);
+                      setSearchTerm("");
+                    }
+                  }}>
+                    <Icon aria-hidden="true" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="leadership-sections">
               <section aria-label="Key metrics" className="leadership-metrics">
                 {[featuredMetric, ...supportingMetrics].map((card) => {
@@ -655,33 +675,35 @@ const DashboardAdministration = () => {
                 })}
               </section>
 
-              <div className="leadership-overview">
-                {panels[firstPanel]}
-                <aside className="leadership-panel" aria-label="Critical alerts">
-              <div className="leadership-side-section">
-                <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
-                <div className="space-y-1.5">
-                  {alerts.slice(0, 4).map((alert, idx) => (
-                    <button
-                      key={`${alert.title}-${idx}`}
-                      onClick={() => alert.action && navigate(alert.action)}
-                      type="button"
-                      className="leadership-alert-row"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="leadership-row-title">{alert.title || "Alert"}</p>
-                        <p className="leadership-row-description">{alert.message || "Action required."}</p>
+              {(!isTechnologyDashboard || technologySection === "overview") && (
+                <div className="leadership-overview">
+                  {panels[firstPanel]}
+                  <aside className="leadership-panel" aria-label="Critical alerts">
+                    <div className="leadership-side-section">
+                      <h2 className="leadership-panel-title"><FiAlertTriangle aria-hidden="true" />Critical alerts</h2>
+                      <div className="space-y-1.5">
+                        {alerts.slice(0, 4).map((alert, idx) => (
+                          <button
+                            key={`${alert.title}-${idx}`}
+                            onClick={() => alert.action && navigate(alert.action)}
+                            type="button"
+                            className="leadership-alert-row"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="leadership-row-title">{alert.title || "Alert"}</p>
+                              <p className="leadership-row-description">{alert.message || "Action required."}</p>
+                            </div>
+                            {alert.action && <FiChevronRight className="shrink-0" aria-hidden="true" />}
+                          </button>
+                        ))}
+                        {alerts.length === 0 && (
+                          <p className="text-xs text-slate-500">No critical alerts at the moment.</p>
+                        )}
                       </div>
-                      {alert.action && <FiChevronRight className="shrink-0" aria-hidden="true" />}
-                    </button>
-                  ))}
-                  {alerts.length === 0 && (
-                    <p className="text-xs text-slate-500">No critical alerts at the moment.</p>
-                  )}
+                    </div>
+                  </aside>
                 </div>
-              </div>
-                </aside>
-              </div>
+              )}
 
               {isCEO && (
                 <section className="leadership-panel">
@@ -690,26 +712,24 @@ const DashboardAdministration = () => {
                 </section>
               )}
 
-              {viewKey === "cto" ? (
-                <details ref={technologyDetailsRef} className="leadership-technology-details">
-                  <summary>Detailed analytics and approvals</summary>
-                  <div className="leadership-sections">
-                    <div className="leadership-technology-row leadership-technology-row--thirds">
-                      {panels.insights}
-                      {panels.trend}
-                      {showForecast && panels.forecast}
-                    </div>
-                    <div className="leadership-technology-row leadership-technology-row--operations">
-                      {panels.roster}
-                      {panels.departments}
-                      <div className="leadership-technology-actions">
-                        {panels.portfolio}
-                        {panels.approvals}
-                      </div>
-                    </div>
+              {isTechnologyDashboard && technologySection === "analytics" && (
+                <div className="leadership-technology-row leadership-technology-row--thirds">
+                  {panels.insights}
+                  {panels.trend}
+                  {showForecast && panels.forecast}
+                </div>
+              )}
+              {isTechnologyDashboard && technologySection === "operations" && (
+                <div className="leadership-technology-row leadership-technology-row--operations">
+                  {panels.roster}
+                  {panels.departments}
+                  <div className="leadership-technology-actions">
+                    {panels.portfolio}
+                    {panels.approvals}
                   </div>
-                </details>
-              ) : (
+                </div>
+              )}
+              {!isTechnologyDashboard && (
                 <div className="leadership-detail-grid">
                   {panels.insights}
                   {remainingPanels.map((panel) => <React.Fragment key={panel}>{panels[panel]}</React.Fragment>)}
