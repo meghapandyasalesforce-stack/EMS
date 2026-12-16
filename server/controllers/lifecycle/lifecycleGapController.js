@@ -364,6 +364,7 @@ export const getMyOnboardingBgv = async (req, res) => {
             _id: workflowId,
             organizationId,
             isTemplate: { $ne: true },
+            status: { $ne: 'Draft' },
         }).select('employeeId assignedBuddy assignedManager backgroundVerificationCaseId bgvStatus bgvProgress');
 
         if (!workflow) {
@@ -413,6 +414,7 @@ export const postMyOnboardingBgv = async (req, res) => {
             organizationId,
             employeeId,
             isTemplate: { $ne: true },
+            status: { $ne: 'Draft' },
         });
         if (!workflow) {
             return res.status(404).json({
@@ -474,6 +476,7 @@ export const patchMyOnboardingBgvCheck = async (req, res) => {
             organizationId,
             employeeId,
             isTemplate: { $ne: true },
+            status: { $ne: 'Draft' },
         }).select('employeeId backgroundVerificationCaseId');
         if (!workflow) {
             return res.status(404).json({

@@ -1,3 +1,5 @@
+import { getOrganizationId } from '../../helpers/organizationHelper.js';
+import { canModifyEmployeeBgvCase } from '../../services/backgroundVerificationService.js';
 import express from 'express';
 import { requireFeature } from '../../middlewares/tenantMiddleware.js';
 import { SAAS_FEATURES } from '../../constants/saasFeatures.js';
@@ -127,38 +129,49 @@ router.route('/employee/offboarding/:workflowId/notes')
 router.route('/employee/bgv')
     .get(isAuthenticated, readLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), getEmployeeBgvCaseHandler);
 
+const requireEmployeeBgvCase = async (req, res, next) => {
+    try {
+        if (!await canModifyEmployeeBgvCase(getOrganizationId(req), req.employee?._id, req.params.bgvCaseId)) {
+            return res.status(404).json({ success: false, message: 'BGV case not found' });
+        }
+        return next();
+    } catch (error) {
+        return next(error);
+    }
+};
+
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/upload')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), uploadBgvDocumentHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), uploadBgvDocumentHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/documents/:documentId')
-    .delete(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), deleteBgvDocumentHandler)
-    .put(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), replaceBgvDocumentHandler);
+    .delete(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), deleteBgvDocumentHandler)
+    .put(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), replaceBgvDocumentHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/submit')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), submitCheckForReviewHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), submitCheckForReviewHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/references')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), addReferenceHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), addReferenceHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/references/:referenceId')
-    .put(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), updateReferenceHandler)
-    .delete(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), deleteReferenceHandler);
+    .put(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), updateReferenceHandler)
+    .delete(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), deleteReferenceHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/declaration')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), acceptCriminalDeclarationHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), acceptCriminalDeclarationHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/respond')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), respondToInfoRequestHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), respondToInfoRequestHandler);
 
 // Employee BGV Draft save endpoints
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/draft/employment')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), saveEmploymentDraftHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), saveEmploymentDraftHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/draft/education')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), saveEducationDraftHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), saveEducationDraftHandler);
 
 router.route('/employee/bgv/:bgvCaseId/checks/:checkId/draft/address')
-    .post(isAuthenticated, writeLimiter, requireLifecycleFeature('backgroundVerification', 'Background verification'), saveAddressDraftHandler);
+    .post(isAuthenticated, writeLimiter, requireEmployeeBgvCase, requireLifecycleFeature('backgroundVerification', 'Background verification'), saveAddressDraftHandler);
 
 // Employee BGV Dashboard
 router.route('/employee/bgv/dashboard')

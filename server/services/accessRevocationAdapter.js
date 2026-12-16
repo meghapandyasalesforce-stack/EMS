@@ -12,7 +12,7 @@ export function registerAccessRevocationAdapter(name, adapter) {
 }
 
 async function httpCall(url, options = {}) {
-    const res = await fetch(url, options);
+    const res = await fetch(url, { signal: AbortSignal.timeout(30_000), ...options });
     const text = await res.text();
     let body;
     try { body = JSON.parse(text); } catch { body = { raw: text }; }
@@ -138,13 +138,13 @@ export async function revokeAllMandatoryAccess(workflow, employee) {
     await assertFeatureEnabled(workflow.organizationId, 'accessRevocation', 'Access revocation');
     const results = [];
     for (const item of workflow.accessRevocation || []) {
-        if (!item.mandatory || item.status === 'Completed') continue;
+        if (item.mandatory === false || ['Completed', 'Waived'].includes(item.status)) continue;
         const result = await revokeAccessForItem({
             system: item.system,
             employee,
             organizationId: workflow.organizationId,
         });
-        if (result.success) {
+        if (result.success && !result.manual) {
             item.status = 'Completed';
             item.revokedAt = result.revokedAt;
             item.automated = !result.manual;

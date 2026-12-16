@@ -41,7 +41,7 @@ export async function getBuddyWorkflows(organizationId, buddyEmployeeId) {
     const workflows = await OnboardingWorkflow.find({
         organizationId,
         isTemplate: { $ne: true },
-        status: { $nin: ['Completed', 'Cancelled'] },
+        status: { $nin: ['Draft', 'Completed', 'Cancelled'] },
         $or: [
             { assignedBuddy: buddyEmployeeId },
             {

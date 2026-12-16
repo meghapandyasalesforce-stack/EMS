@@ -407,52 +407,56 @@ export function calculateProgressBreakdown(workflow, settings = null) {
     const mandatoryTasks = tasks.filter((task) => task.mandatory !== false);
     const completedTasks = mandatoryTasks.filter((t) => t.status === 'Completed').length;
     const tasksProgress = mandatoryTasks.length > 0
-        ? Math.round((completedTasks / mandatoryTasks.length) * 100)
+        ? (completedTasks / mandatoryTasks.length) * 100
         : 100;
 
     const mandatoryDocs = documents.filter((d) => d.mandatory !== false);
     const mandatoryVerified = mandatoryDocs.filter((d) => d.status === 'Verified').length;
     const documentsProgress = mandatoryDocs.length > 0
-        ? Math.round((mandatoryVerified / mandatoryDocs.length) * 100)
+        ? (mandatoryVerified / mandatoryDocs.length) * 100
         : 100;
 
     const mandatoryChecklist = checklist.filter((c) => c.mandatory !== false);
     const completedChecklist = mandatoryChecklist.filter((c) => c.completed).length;
     const checklistProgress = mandatoryChecklist.length > 0
-        ? Math.round((completedChecklist / mandatoryChecklist.length) * 100)
+        ? (completedChecklist / mandatoryChecklist.length) * 100
         : 100;
 
     const mandatoryTraining = training.filter((t) =>
         t.mandatory !== false && (t.videoUrl || t.documentUrl || t.quizQuestions?.length));
     const completedTraining = mandatoryTraining.filter((t) => t.status === 'Completed').length;
     const trainingProgress = mandatoryTraining.length > 0
-        ? Math.round((completedTraining / mandatoryTraining.length) * 100)
+        ? (completedTraining / mandatoryTraining.length) * 100
         : 100;
 
     const mandatoryPolicies = policies.filter((p) => p.mandatory !== false && p.documentUrl);
     const policiesProgress = mandatoryPolicies.length > 0
-        ? Math.round((mandatoryPolicies.filter((p) => p.status === 'Signed').length / mandatoryPolicies.length) * 100)
+        ? (mandatoryPolicies.filter((p) => p.status === 'Signed').length / mandatoryPolicies.length) * 100
         : 100;
 
     const mandatoryAssets = assets.filter((a) => a.mandatory !== false);
     const assetsProgress = mandatoryAssets.length > 0
-        ? Math.round((mandatoryAssets.filter((a) => a.status === 'Assigned').length / mandatoryAssets.length) * 100)
+        ? (mandatoryAssets.filter((a) => a.status === 'Assigned').length / mandatoryAssets.length) * 100
         : 100;
 
-    const formsProgress = workflow.formsProgress ?? 100;
-    const goalsProgress = workflow.goalsProgress ?? 100;
-    const bgvProgress = workflow.bgvStatus === 'Waived'
+    const hasFormGate = !Array.isArray(workflow.formGateStatus) || workflow.formGateStatus.length > 0;
+    const formsProgress = hasFormGate ? (workflow.formsProgress ?? 100) : 100;
+    const hasGoals = !Array.isArray(workflow.assignedGoalIds) || workflow.assignedGoalIds.length > 0;
+    const goalsProgress = hasGoals ? (workflow.goalsProgress ?? 100) : 100;
+    const bgvRequired = weights.bgv > 0 && Boolean(
+        workflow.bgvBlocksJoining || settings?.bgvPolicy?.blockJoiningUntilClear
+    );
+    const bgvProgress = !bgvRequired || ['Clear', 'Waived'].includes(workflow.bgvStatus)
         ? 100
-        : Number.isFinite(workflow.bgvProgress)
-            ? workflow.bgvProgress
-            : (workflow.backgroundVerificationCaseId ? 0 : (weights.bgv ? 0 : 100));
-    const softwareRequests = workflow.softwareRequests || [];
+        : Math.min(99, Number.isFinite(workflow.bgvProgress) ? workflow.bgvProgress : 0);
+    const softwareRequests = (workflow.softwareRequests || []).filter(request => request.mandatory);
     const softwareProgress = softwareRequests.length
-        ? Math.round((softwareRequests.filter((r) => ['Approved', 'Provisioned'].includes(r.approvalStatus || r.status)).length
-            / softwareRequests.length) * 100)
+        ? Math.floor((softwareRequests.filter(request =>
+            ['Provisioned', 'Completed'].includes(request.status) || request.approvalStatus === 'Approved'
+        ).length / softwareRequests.length) * 100)
         : 100;
 
-    const overall = Math.round([
+    const sections = [
         ['tasks', tasksProgress],
         ['documents', documentsProgress],
         ['checklist', checklistProgress],
@@ -463,7 +467,8 @@ export function calculateProgressBreakdown(workflow, settings = null) {
         ['goals', goalsProgress],
         ['bgv', bgvProgress],
         ['software', softwareProgress],
-    ].reduce((sum, [key, value]) => sum + value * (weights[key] || 0), 0));
+    ];
+    const overall = Math.round(sections.reduce((sum, [key, value]) => sum + value * (weights[key] || 0), 0));
 
     const byRole = {
         employee: calcRoleTaskProgress(tasks, 'employee'),
@@ -475,20 +480,20 @@ export function calculateProgressBreakdown(workflow, settings = null) {
     };
 
     let finalOverall = Math.min(100, overall);
-    if (workflow.mandatoryFormsCompleted === false) {
+    if (weights.forms > 0 && hasFormGate && workflow.mandatoryFormsCompleted === false) {
         finalOverall = Math.min(finalOverall, 99);
     }
-    if (workflow.bgvBlocksJoining && !['Clear', 'Waived'].includes(workflow.bgvStatus)) {
+    if (sections.some(([key, value]) => weights[key] > 0 && value < 100)) {
         finalOverall = Math.min(finalOverall, 99);
     }
 
     return {
-        tasks: tasksProgress,
-        documents: documentsProgress,
-        checklist: checklistProgress,
-        training: trainingProgress,
-        policies: policiesProgress,
-        assets: assetsProgress,
+        tasks: tasksProgress < 100 ? Math.min(99, Math.round(tasksProgress)) : 100,
+        documents: documentsProgress < 100 ? Math.min(99, Math.round(documentsProgress)) : 100,
+        checklist: checklistProgress < 100 ? Math.min(99, Math.round(checklistProgress)) : 100,
+        training: trainingProgress < 100 ? Math.min(99, Math.round(trainingProgress)) : 100,
+        policies: policiesProgress < 100 ? Math.min(99, Math.round(policiesProgress)) : 100,
+        assets: assetsProgress < 100 ? Math.min(99, Math.round(assetsProgress)) : 100,
         forms: formsProgress,
         goals: goalsProgress,
         bgv: bgvProgress,
@@ -652,9 +657,8 @@ export async function createEmployeeOnboardingWorkflow({
         template = await getDefaultTemplate(organizationId);
     }
 
-    const effectiveJoining = joiningDate
-        ? new Date(joiningDate)
-        : (employee.dateOfJoining ? new Date(employee.dateOfJoining) : null);
+    const employeeJoiningDate = joiningDate || employee.joiningDate || employee.dateOfJoining;
+    const effectiveJoining = employeeJoiningDate ? new Date(employeeJoiningDate) : null;
     const effectiveScheduled = scheduledStartDate
         ? new Date(scheduledStartDate)
         : effectiveJoining;
@@ -863,7 +867,7 @@ export async function createEmployeeOnboardingWorkflow({
         });
     }
     await syncFormGateToWorkflow(workflow, organizationId);
-    if (isFeatureEnabled(lifecycleSettings, 'goalAssignment')) {
+    if (!asDraft && isFeatureEnabled(lifecycleSettings, 'goalAssignment')) {
         await autoAssignDefaultProbationGoals(workflow, { actor: initiatedBy ? { _id: initiatedBy } : null });
         await syncGoalsProgressToWorkflow(workflow);
     }
@@ -874,26 +878,7 @@ export async function createEmployeeOnboardingWorkflow({
         await syncEmployeeProbationFromWorkflow(workflow);
     }
 
-    if (isFeatureEnabled(lifecycleSettings, 'backgroundVerification')) {
-        try {
-            const checkTypes = workflow.packBgvCheckTypes?.length
-                ? workflow.packBgvCheckTypes
-                : lifecycleSettings.bgvPolicy?.defaultChecks;
-            const bgvCase = await createBgvCase({
-                organizationId,
-                subjectType: 'employee',
-                employeeId: employee._id,
-                onboardingWorkflowId: workflow._id,
-                checkTypes,
-                actor: initiatedBy ? { _id: initiatedBy } : null,
-                silent: true,
-            });
-            workflow.backgroundVerificationCaseId = bgvCase._id;
-            await workflow.save();
-        } catch (err) {
-            logger.warn('BGV auto-create skipped', { error: err.message, employeeId: employee._id });
-        }
-    }
+    if (!asDraft) await provisionPublishedOnboardingBgv(workflow, initiatedBy);
 
     silenceCurrentOnboardingReminders(workflow);
     if (workflow.__silencedReminders?.length) {
@@ -941,8 +926,13 @@ export async function activateScheduledWorkflows(organizationId = null) {
             description: 'Onboarding is ready to start on the employee joining date',
             actorName: 'System',
         });
-        applyProgressToWorkflow(workflow);
-        await workflow.save();
+        applyProgressToWorkflow(workflow, await getOrCreateLifecycleSettings(workflow.organizationId));
+        try {
+            await workflow.save();
+        } catch (error) {
+            if (error.name === 'VersionError') continue;
+            throw error;
+        }
         emitOnboardingChangedAsync(workflow.organizationId, workflow._id);
         await notifyOnboardingStarted(workflow, workflow.organizationId);
         activated += 1;
@@ -1128,6 +1118,46 @@ function buildOnboardingReminderItems(workflow, now) {
 const ONBOARDING_WELCOME_KEY = 'onboarding-welcome';
 
 /** One generic notice when onboarding is assigned. Task and duplicate alerts stay off. */
+export async function provisionPublishedOnboardingBgv(workflow, actorId) {
+    if (workflow.status === 'Draft' || workflow.backgroundVerificationCaseId) return;
+    const { organizationId } = workflow;
+    const lifecycleSettings = await getOrCreateLifecycleSettings(organizationId);
+    if (isFeatureEnabled(lifecycleSettings, 'backgroundVerification')) {
+        try {
+            const checkTypes = workflow.packBgvCheckTypes?.length
+                ? workflow.packBgvCheckTypes
+                : lifecycleSettings.bgvPolicy?.defaultChecks;
+            const bgvCase = await createBgvCase({
+                organizationId,
+                subjectType: 'employee',
+                employeeId: workflow.employeeId,
+                onboardingWorkflowId: workflow._id,
+                checkTypes,
+                actor: actorId ? { _id: actorId } : null,
+                silent: true,
+            });
+            workflow.backgroundVerificationCaseId = bgvCase._id;
+            await workflow.save();
+        } catch (err) {
+            logger.warn('BGV auto-create skipped', { error: err.message, employeeId: workflow.employeeId });
+        }
+    }
+
+}
+
+export async function provisionPublishedOnboardingGoals(workflow, actorId) {
+    try {
+        const settings = await getOrCreateLifecycleSettings(workflow.organizationId);
+        if (!isFeatureEnabled(settings, 'goalAssignment') || workflow.assignedGoalIds?.length) return;
+        await autoAssignDefaultProbationGoals(workflow, { actor: actorId ? { _id: actorId } : null });
+        await syncGoalsProgressToWorkflow(workflow);
+        applyProgressToWorkflow(workflow, settings);
+        await workflow.save();
+    } catch (error) {
+        logger.warn('Onboarding goal provisioning failed', { error: error.message, workflowId: workflow._id });
+    }
+}
+
 export async function notifyOnboardingStarted(workflow, organizationId, employee = null) {
     if (!workflow?._id || !organizationId) return;
     if (['Draft', 'Cancelled'].includes(workflow.status)) return;
@@ -1403,6 +1433,7 @@ export async function buildEnhancedDashboardStats(organizationId) {
 
     const base = { organizationId, isTemplate: { $ne: true } };
     const workflowRecords = await OnboardingWorkflow.find(base)
+        .select('employeeId status joiningDate expectedCompletionDate actualCompletionDate documents.status documents.mandatory tasks.status tasks.category tasks.assigneeRole')
         .populate('employeeId', '_id')
         .lean();
     const workflows = workflowRecords.filter((workflow) => workflow.employeeId);
@@ -1728,7 +1759,7 @@ export async function getOnboardingRoleContext(req) {
         const buddyWorkflows = await OnboardingWorkflow.countDocuments({
             organizationId,
             isTemplate: { $ne: true },
-            status: { $nin: ['Cancelled'] },
+            status: { $nin: ['Cancelled', 'Draft'] },
             $or: [
                 { assignedBuddy: { $in: buddyIds } },
                 {
@@ -1748,7 +1779,7 @@ export async function getOnboardingRoleContext(req) {
             organizationId,
             assignedManager: { $in: buddyIds },
             isTemplate: { $ne: true },
-            status: { $nin: ['Cancelled'] },
+            status: { $nin: ['Cancelled', 'Draft'] },
         });
         hasTeamOnboarding = managerWorkflows > 0;
         isManager = hasTeamOnboarding || isLineManager;

@@ -34,6 +34,7 @@ import {
   staticFilesConfig,
   staticFiles404Handler
 } from "./middlewares/staticFiles.js";
+import { lifecycleLetterDownload } from "./middlewares/lifecycleLetterDownload.js";
 import { registerRoutes } from "./config/routes.js";
 import { registerDiagnosticRoutes } from "./config/diagnosticRoutes.js";
 import { metricsMiddleware, getMetrics, isMetricsEnabled } from "./monitoring/prometheus.js";
@@ -190,7 +191,7 @@ app.use(
 
 // Serve uploads directory with custom middleware
 app.use("/uploads", staticFilesCorsMiddleware);
-app.use("/uploads", staticFilesCheckMiddleware, staticFilesConfig);
+app.use("/uploads", lifecycleLetterDownload, staticFilesCheckMiddleware, staticFilesConfig);
 // Handle 404s for missing static files (after express.static, before route handlers)
 app.use("/uploads", staticFiles404Handler);
 app.use(staticCacheHeaders); // Add cache headers for static files

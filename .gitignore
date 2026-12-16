@@ -53,6 +53,7 @@ server/.env
 server/node_modules/
 server/public/assets/
 server/public/assets/*
+server/private/lifecycle-letters/
 server/public/uploads/
 server/public/uploads/*
 server/uploads/

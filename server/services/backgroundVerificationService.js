@@ -193,10 +193,11 @@ export function registerBgvVendor(name, adapter) {
 registerBgvVendor('springverify', {
     async initiateCase({ bgvCase, organizationId }) {
         const apiKey = process.env.SPRINGVERIFY_API_KEY;
-        const baseUrl = process.env.SPRINGVERIFY_API_URL || 'https://api.springverify.com/v1';
+        const baseUrl = process.env.SPRINGVERIFY_API_URL.replace(/\/$/, '');
         if (!apiKey) throw new Error('SpringVerify not configured (SPRINGVERIFY_API_KEY)');
         const res = await fetch(`${baseUrl}/cases`, {
             method: 'POST',
+            signal: AbortSignal.timeout(30_000),
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
             body: JSON.stringify({
                 referenceId: String(bgvCase._id),
@@ -210,15 +211,16 @@ registerBgvVendor('springverify', {
     },
     async syncCase({ bgvCase }) {
         const apiKey = process.env.SPRINGVERIFY_API_KEY;
-        const baseUrl = process.env.SPRINGVERIFY_API_URL || 'https://api.springverify.com/v1';
+        const baseUrl = process.env.SPRINGVERIFY_API_URL.replace(/\/$/, '');
         const res = await fetch(`${baseUrl}/cases/${bgvCase.vendorCaseId}`, {
+            signal: AbortSignal.timeout(30_000),
             headers: { Authorization: `Bearer ${apiKey}` },
         });
         const data = await res.json();
-        if (!res.ok) return null;
+        if (!res.ok) throw new Error('BGV provider status request failed');
         return (data.checks || []).map((c) => ({
             checkType: c.type,
-            status: c.status === 'completed' ? 'Clear' : c.status === 'failed' ? 'Failed' : 'In Progress',
+            status: mapBgvProviderDecision(c.result || c.decision),
             resultSummary: c.summary,
             vendorRef: c.id,
         }));
@@ -229,10 +231,11 @@ registerBgvVendor('springverify', {
 registerBgvVendor('authbridge', {
     async initiateCase({ bgvCase, organizationId }) {
         const apiKey = process.env.AUTHBRIDGE_API_KEY;
-        const baseUrl = process.env.AUTHBRIDGE_API_URL || 'https://api.authbridge.com/v2';
+        const baseUrl = process.env.AUTHBRIDGE_API_URL.replace(/\/$/, '');
         if (!apiKey) throw new Error('AuthBridge not configured (AUTHBRIDGE_API_KEY)');
         const res = await fetch(`${baseUrl}/verification/request`, {
             method: 'POST',
+            signal: AbortSignal.timeout(30_000),
             headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
             body: JSON.stringify({ clientReferenceId: String(bgvCase._id), checks: bgvCase.checks.map((c) => c.checkType) }),
         });
@@ -242,15 +245,16 @@ registerBgvVendor('authbridge', {
     },
     async syncCase({ bgvCase }) {
         const apiKey = process.env.AUTHBRIDGE_API_KEY;
-        const baseUrl = process.env.AUTHBRIDGE_API_URL || 'https://api.authbridge.com/v2';
+        const baseUrl = process.env.AUTHBRIDGE_API_URL.replace(/\/$/, '');
         const res = await fetch(`${baseUrl}/verification/${bgvCase.vendorCaseId}`, {
+            signal: AbortSignal.timeout(30_000),
             headers: { 'X-API-Key': apiKey },
         });
         const data = await res.json();
-        if (!res.ok) return null;
+        if (!res.ok) throw new Error('BGV provider status request failed');
         return (data.verifications || []).map((v) => ({
             checkType: v.type,
-            status: v.result === 'GREEN' ? 'Clear' : v.result === 'RED' ? 'Failed' : 'In Progress',
+            status: mapBgvProviderDecision(v.result),
             resultSummary: v.remarks,
         }));
     },
@@ -265,6 +269,7 @@ registerBgvVendor('idfy', {
         if (!apiKey || !accountId) throw new Error('IDfy not configured (IDFY_API_KEY, IDFY_ACCOUNT_ID)');
         const res = await fetch(`${baseUrl}/tasks/async/verify_with_source/ind_pan`, {
             method: 'POST',
+            signal: AbortSignal.timeout(30_000),
             headers: { 'Content-Type': 'application/json', 'api-key': apiKey, 'account-id': accountId },
             body: JSON.stringify({ task_id: String(bgvCase._id), group_id: String(bgvCase.organizationId) }),
         });
@@ -299,23 +304,39 @@ registerBgvVendor('manual', {
     },
 });
 
-/** Third-party BGV vendor placeholder — never auto-clears checks */
-registerBgvVendor('stub_vendor', {
-    async initiateCase({ bgvCase }) {
-        if (process.env.NODE_ENV === 'production') {
-            throw new Error('stub_vendor is not allowed in production. Configure a real BGV vendor or use manual.');
-        }
-        return {
-            vendorCaseId: `PENDING-${bgvCase._id}`,
-            status: 'In Progress',
-            message: 'Vendor not configured — case remains In Progress for manual HR verification',
-        };
-    },
-    async syncCase() {
-        // Never fabricate Clear/Failed — HR must verify manually
-        return null;
-    },
-});
+const VENDOR_ENV = {
+    springverify: ['SPRINGVERIFY_API_URL', 'SPRINGVERIFY_API_KEY'],
+    authbridge: ['AUTHBRIDGE_API_URL', 'AUTHBRIDGE_API_KEY'],
+};
+
+function approvedVendor(name) {
+    if (name === 'manual') return true;
+    const approved = (process.env.BGV_ENABLED_VENDORS || '').split(',').map(value => value.trim());
+    const required = VENDOR_ENV[name];
+    if (!required || !approved.includes(name) || !required.every(key => process.env[key])) return false;
+    try {
+        const url = new URL(process.env[required[0]]);
+        return url.protocol === 'https:' && !url.username && !url.password;
+    } catch {
+        return false;
+    }
+}
+
+function requireApprovedVendor(name) {
+    if (!approvedVendor(name)) throw Object.assign(
+        new Error('This BGV provider is not configured. Contact your administrator or select Manual in Lifecycle Configure.'),
+        { statusCode: 503, code: 'BGV_PROVIDER_UNAVAILABLE' },
+    );
+}
+
+// A completed provider job is not itself a verification result.
+export function mapBgvProviderDecision(value) {
+    const result = String(value || '').trim().toLowerCase();
+    if (['clear', 'green', 'verified', 'pass', 'passed'].includes(result)) return 'Clear';
+    if (['red', 'failed', 'rejected', 'fail'].includes(result)) return 'Failed';
+    if (result === 'discrepancy') return 'Discrepancy';
+    return 'In Progress';
+}
 
 function deriveOverallStatus(checks) {
     const mandatory = checks.filter((c) => c.mandatory !== false);
@@ -352,6 +373,7 @@ export async function createBgvCase({
     }
 
     const vendor = settings.bgvPolicy?.vendor || 'manual';
+    requireApprovedVendor(vendor);
     const selected = resolveEnabledChecks(settings, checkTypes);
     if (!selected.length) {
         throw new Error('No BGV checks enabled. Enable verification sub-features in Configure or pass checkTypes.');
@@ -379,22 +401,20 @@ export async function createBgvCase({
         }],
     });
 
-    const adapter = vendors.get(vendor) || vendors.get('manual');
     let vendorResult;
     try {
-        vendorResult = await adapter.initiateCase({ bgvCase, organizationId });
-    } catch (vendorError) {
-        if (vendor !== 'manual') {
-            bgvCase.vendor = 'manual';
-            bgvCase.activityFeed.unshift({
-                action: 'bgv_vendor_fallback',
-                description: `Vendor "${vendor}" unavailable (${vendorError.message}). Continuing with manual checks.`,
-                actor: actor?._id,
-            });
-            vendorResult = await vendors.get('manual').initiateCase({ bgvCase, organizationId });
-        } else {
-            throw vendorError;
-        }
+        vendorResult = await vendors.get(vendor).initiateCase({ bgvCase, organizationId });
+        if (vendor !== 'manual' && !vendorResult?.vendorCaseId) throw new Error('Missing provider case reference');
+    } catch (error) {
+        bgvCase.activityFeed.unshift({
+            action: 'bgv_provider_error',
+            description: 'The provider could not start verification. Review the provider connection before retrying.',
+            actor: actor?._id,
+        });
+        await bgvCase.save();
+        throw Object.assign(new Error('The BGV provider could not start verification. No result was recorded.'), {
+            statusCode: 502, code: 'BGV_PROVIDER_REQUEST_FAILED',
+        });
     }
     if (vendorResult?.vendorCaseId) bgvCase.vendorCaseId = vendorResult.vendorCaseId;
     bgvCase.overallStatus = 'In Progress';
@@ -485,6 +505,8 @@ export async function syncBgvVendorCase(organizationId, caseId, { actor } = {}) 
     await assertFeatureEnabled(organizationId, 'backgroundVerification', 'Background verification');
     const bgvCase = await BackgroundVerificationCase.findOne({ _id: caseId, organizationId });
     if (!bgvCase || bgvCase.vendor === 'manual') return bgvCase;
+    requireApprovedVendor(bgvCase.vendor);
+    if (!bgvCase.vendorCaseId) throw Object.assign(new Error('This case has no provider reference to sync.'), { statusCode: 409 });
 
     const adapter = vendors.get(bgvCase.vendor);
     if (!adapter?.syncCase) return bgvCase;
@@ -591,7 +613,7 @@ export async function getBgvCaseForWorkflow(organizationId, workflowId, { workfl
 }
 
 export function listBgvVendors() {
-    return [...vendors.keys()];
+    return [...vendors.keys()].filter(approvedVendor);
 }
 
 /**
@@ -910,6 +932,20 @@ export { computeBgvProgress, syncBgvProgressToWorkflow };
 /**
  * Get employee BGV dashboard with comprehensive metrics
  */
+async function employeeBgvCaseQuery(organizationId, employeeId) {
+    if (!employeeId) return { organizationId, _id: null };
+    const unpublished = await OnboardingWorkflow.distinct('_id', {
+        organizationId, employeeId, status: { $in: ['Draft', 'Cancelled'] },
+    });
+    return { organizationId, employeeId, onboardingWorkflowId: { $nin: unpublished } };
+}
+
+export async function canModifyEmployeeBgvCase(organizationId, employeeId, caseId) {
+    if (!employeeId || !caseId) return false;
+    const query = await employeeBgvCaseQuery(organizationId, employeeId);
+    return Boolean(await BackgroundVerificationCase.exists({ ...query, _id: caseId }));
+}
+
 export async function getEmployeeBgvDashboard(organizationId, employeeId) {
     const settings = await getOrCreateLifecycleSettings(organizationId);
     if (!isFeatureEnabled(settings, 'backgroundVerification')) {
@@ -919,10 +955,7 @@ export async function getEmployeeBgvDashboard(organizationId, employeeId) {
         };
     }
 
-    const bgvCase = await BackgroundVerificationCase.findOne({
-        organizationId,
-        employeeId,
-    }).populate('employeeId', 'name lastName email');
+    const bgvCase = await BackgroundVerificationCase.findOne(await employeeBgvCaseQuery(organizationId, employeeId)).sort({ createdAt: -1 }).populate('employeeId', 'name lastName email');
 
     if (!bgvCase) {
         return {
@@ -1019,10 +1052,7 @@ export async function getEmployeeBgvCase(organizationId, employeeId) {
         return null;
     }
 
-    const bgvCase = await BackgroundVerificationCase.findOne({
-        organizationId,
-        employeeId,
-    }).lean();
+    const bgvCase = await BackgroundVerificationCase.findOne(await employeeBgvCaseQuery(organizationId, employeeId)).sort({ createdAt: -1 }).lean();
 
     if (!bgvCase) return null;
 

@@ -83,7 +83,7 @@ export const completeManagerTaskHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Task completed' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -113,7 +113,7 @@ export const addManagerNoteHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Note added' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 

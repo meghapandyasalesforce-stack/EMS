@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { FaSignInAlt, FaSignOutAlt, FaChartBar, FaDownload, FaUserPlus } from 'react-icons/fa';
@@ -48,37 +48,34 @@ const EmployeeLifecycle = () => {
         setSearchParams(next, { replace: true });
     }, [legacyConfigureOrEnterprise, searchParams, setSearchParams]);
 
+    const handleOnboardingDashboard = useCallback((data) => {
+        setTabCounts(previous => ({ ...previous, onboardingActive: data.stats?.active ?? null }));
+        const workflows = data.workflows || [];
+        const candidate = workflows.find(workflow => !['Completed', 'Cancelled'].includes(workflow.status)) || workflows[0];
+        const name = [candidate?.employeeId?.name, candidate?.employeeId?.lastName].filter(Boolean).join(' ');
+        if (candidate?._id && name) setSpotlight({ id: candidate._id, name });
+    }, []);
+
+    const handleOffboardingDashboard = useCallback((data) => {
+        setTabCounts(previous => ({ ...previous, offboardingActive: data.stats?.inProgress ?? data.stats?.active ?? null }));
+    }, []);
+
     useEffect(() => {
         if (!isHrShell || showReports) return undefined;
-        let cancelled = false;
-        (async () => {
-            try {
-                const [onbRes, offRes] = await Promise.allSettled([
-                    axios.get(`${ADMIN_ONBOARDING_ENDPOINT}/onboarding/dashboard`, { withCredentials: true }),
-                    axios.get(`${ADMIN_OFFBOARDING_ENDPOINT}/offboarding/dashboard`, { withCredentials: true }),
-                ]);
-                if (cancelled) return;
-                const onb = onbRes.status === 'fulfilled' ? onbRes.value.data?.data : null;
-                const off = offRes.status === 'fulfilled' ? offRes.value.data?.data : null;
-                const workflows = onb?.workflows || [];
-                const active = workflows.find((w) => w.status !== 'Completed' && w.status !== 'Cancelled')
-                    || workflows[0]
-                    || null;
-                const emp = active?.employeeId || active?.employee;
-                const name = [emp?.name, emp?.lastName].filter(Boolean).join(' ').trim();
-                setTabCounts({
-                    onboardingActive: onb?.stats?.active
-                        ?? workflows.filter((w) => w.status !== 'Completed' && w.status !== 'Cancelled').length
-                        ?? null,
-                    offboardingActive: off?.stats?.inProgress ?? off?.stats?.active ?? null,
-                });
-                setSpotlight(active?._id && name ? { id: active._id, name } : null);
-            } catch {
-                /* counts are decorative; ignore */
-            }
-        })();
-        return () => { cancelled = true; };
-    }, [isHrShell, showReports, lifecycle]);
+        const controller = new AbortController();
+        const onOffboarding = lifecycle === 'offboarding';
+        const url = onOffboarding
+            ? `${ADMIN_ONBOARDING_ENDPOINT}/onboarding/dashboard`
+            : `${ADMIN_OFFBOARDING_ENDPOINT}/dashboard`;
+        axios.get(url, { params: { summary: '1' }, signal: controller.signal, withCredentials: true })
+            .then(({ data }) => {
+                if (controller.signal.aborted) return;
+                const update = onOffboarding ? handleOnboardingDashboard : handleOffboardingDashboard;
+                update(data.data);
+            })
+            .catch(() => { /* The workflow list has its own request and error handling. */ });
+        return () => controller.abort();
+    }, [isHrShell, showReports, lifecycle, handleOnboardingDashboard, handleOffboardingDashboard]);
 
     if (showReports && !canAccessEnterprise) {
         return <Navigate to="/onboarding" replace />;
@@ -159,7 +156,9 @@ const EmployeeLifecycle = () => {
         );
     }
 
-    const body = lifecycle === 'offboarding' ? <OffboardingHub /> : <OnboardingHub />;
+    const body = lifecycle === 'offboarding'
+        ? <OffboardingHub onDashboardLoaded={handleOffboardingDashboard} />
+        : <OnboardingHub onDashboardLoaded={handleOnboardingDashboard} />;
     const onboardingCount = tabCounts.onboardingActive;
     const offboardingCount = tabCounts.offboardingActive;
 

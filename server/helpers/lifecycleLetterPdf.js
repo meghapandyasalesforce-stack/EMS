@@ -14,6 +14,13 @@ import { enhanceOfferLetterHtml } from './enhanceOfferLetterHtml.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOAD_DIR = path.join(__dirname, '../uploads/lifecycle-letters');
+export const PRIVATE_LIFECYCLE_LETTERS_DIR = path.resolve(
+    process.env.LIFECYCLE_LETTER_STORAGE_DIR || path.join(__dirname, '../private/lifecycle-letters'),
+);
+if ([UPLOAD_DIR, path.resolve(__dirname, '../uploads'), path.resolve(__dirname, '../public')]
+    .some(root => PRIVATE_LIFECYCLE_LETTERS_DIR === root || PRIVATE_LIFECYCLE_LETTERS_DIR.startsWith(root + path.sep))) {
+    throw new Error('Lifecycle letter storage must be outside the public uploads and public directories');
+}
 
 function ensureDir() {
     if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -74,8 +81,9 @@ export async function generateLetterPdf({
     fileName,
     watermarkText,
     includePageNumbers = true,
+    confidential = false,
 }) {
-    ensureDir();
+    if (!confidential) ensureDir();
 
     const resolvedHeader = normalizeRichHtml(headerHtml || '');
     const resolvedBody = enhanceOfferLetterHtml(normalizeRichHtml(bodyHtml || ''));
@@ -96,12 +104,12 @@ export async function generateLetterPdf({
     });
 
     const safeName = String(fileName || `${prefix}-${Date.now()}.pdf`).replace(/[^a-zA-Z0-9._-]/g, '_');
-    const orgDir = path.join(UPLOAD_DIR, String(organizationId));
+    const orgDir = path.join(confidential ? PRIVATE_LIFECYCLE_LETTERS_DIR : UPLOAD_DIR, String(organizationId));
     if (!fs.existsSync(orgDir)) fs.mkdirSync(orgDir, { recursive: true });
     const fullPath = path.join(orgDir, safeName);
     fs.writeFileSync(fullPath, pdfBuffer);
 
-    const relativeUrl = `/uploads/lifecycle-letters/${organizationId}/${safeName}`;
+    const relativeUrl = `/uploads/${confidential ? 'private-lifecycle-letters' : 'lifecycle-letters'}/${organizationId}/${safeName}`;
     logger.info('Lifecycle letter PDF generated from HTML', { relativeUrl });
     return { pdfUrl: relativeUrl, pdfFileName: safeName, fullPath, url: relativeUrl, fileName: safeName };
 }

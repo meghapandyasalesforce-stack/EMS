@@ -107,7 +107,7 @@ export const completeEmployeeTaskHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Task completed' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -174,7 +174,7 @@ export const updateEmployeeOnboardingTaskHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Task updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -188,7 +188,7 @@ export const updateEmployeeOnboardingChecklistHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Checklist updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -202,7 +202,7 @@ export const updateEmployeeOnboardingAssetHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Asset updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -216,7 +216,7 @@ export const updateEmployeeOnboardingTrainingHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Training updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -230,7 +230,7 @@ export const signEmployeePolicyHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Policy signed' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -244,7 +244,7 @@ export const updateEmployeeBuddyCheckinHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Buddy checkin updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -257,7 +257,7 @@ export const addEmployeeNoteHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Note added' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -272,7 +272,7 @@ export const updateEmployeeOffboardingTaskHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Task updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -286,7 +286,7 @@ export const updateEmployeeOffboardingChecklistHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Checklist updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -300,7 +300,7 @@ export const updateEmployeeOffboardingAssetHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Asset updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -314,7 +314,7 @@ export const updateEmployeeKnowledgeTransferHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Knowledge transfer updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -327,7 +327,7 @@ export const updateEmployeeExitInterviewHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Exit interview updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
@@ -341,6 +341,6 @@ export const updateEmployeeAccessRevocationHandler = async (req, res) => {
         );
         return res.json({ success: true, data: workflow, message: 'Access revocation updated' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };

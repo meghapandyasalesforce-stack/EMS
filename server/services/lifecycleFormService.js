@@ -2,6 +2,8 @@
  * Lifecycle form builder service — CRUD, versioning, responses, export.
  */
 
+import Employee from '../models/employee.model.js';
+import { OnboardingWorkflow, OffboardingWorkflow } from '../models/onboarding.model.js';
 import { LifecycleFormDefinition, LifecycleFormResponse } from '../models/lifecycle.model.js';
 import { LIFECYCLE_FORM_FIELD_TYPES } from '../constants/lifecycleSharedSchemas.js';
 import { logLifecycleAudit } from './lifecycleAuditService.js';
@@ -157,6 +159,35 @@ export async function cloneForm(organizationId, formId, { name, actor, req } = {
     return clone;
 }
 
+async function requireFormAssignment(form, { organizationId, employeeId, workflowId, workflowType }) {
+    const denied = () => Object.assign(new Error('Form assignment not found'), { statusCode: 404 });
+    if (!employeeId) throw denied();
+    const employee = await Employee.findOne({ _id: employeeId, organizationId })
+        .select('department employmentType employeeType').lean();
+    if (!employee) throw denied();
+    const assignment = form.assignments || {};
+    if (assignment.departments?.length && !assignment.departments.includes(employee.department)) throw denied();
+    if (assignment.employeeTypes?.length
+        && !assignment.employeeTypes.includes(employee.employmentType || employee.employeeType)) throw denied();
+    if (!workflowId && !assignment.templateId && !assignment.templateType) return;
+    const query = { organizationId, employeeId, status: { $nin: ['Draft', 'Cancelled'] } };
+    if (workflowId) query._id = workflowId;
+    const type = workflowType || assignment.templateType;
+    if (assignment.templateType && type !== assignment.templateType) throw denied();
+    if (type && !['onboarding', 'offboarding'].includes(type)) throw denied();
+    const onboarding = type !== 'offboarding' && await OnboardingWorkflow.exists({
+        ...query,
+        isTemplate: { $ne: true },
+        ...(assignment.templateId ? { templateId: assignment.templateId } : {}),
+    });
+    const offboarding = !onboarding && type !== 'onboarding' && await OffboardingWorkflow.exists({
+        ...query,
+        ...(assignment.templateId ? { offboardingTemplateId: assignment.templateId } : {}),
+    });
+    if (!onboarding && !offboarding) throw denied();
+    if (form.category === 'onboarding' && !onboarding || form.category === 'offboarding' && !offboarding) throw denied();
+}
+
 /**
  * Enhanced form submission with attachments and approval integration
  */
@@ -165,7 +196,8 @@ export async function submitFormResponse(organizationId, formId, payload, { acto
     if (!form) throw new Error('Form not found');
     if (form.status !== 'Published') throw new Error('Form is not published');
 
-    const { employeeId, workflowId, responses, attachments, submitterComments } = payload;
+    const { employeeId, workflowId, workflowType, responseId, responses, attachments, submitterComments } = payload;
+    await requireFormAssignment(form, { organizationId, employeeId, workflowId, workflowType });
 
     // Validate responses
     const validation = validateFormResponses(form.fields, responses);
@@ -178,28 +210,33 @@ export async function submitFormResponse(organizationId, formId, payload, { acto
         organizationId,
         formDefinitionId: formId,
         employeeId,
-        ...(workflowId ? { workflowId } : {}),
+        ...(responseId ? { _id: responseId } : {}),
+        ...(workflowId ? { workflowId } : { workflowId: null }),
     });
+    if (responseId && !existing) {
+        throw Object.assign(new Error('Response not found'), { statusCode: 404 });
+    }
 
     let response;
     if (existing) {
-        // Update existing response
+        if (form.approvalRequired && ['Pending', 'Approved'].includes(existing.approvalStatus)) {
+            throw Object.assign(new Error('This response is awaiting approval or has already been approved.'), { statusCode: 409 });
+        }
+        const previousVersion = existing.version || 1;
+        existing.versionHistory = existing.versionHistory || [];
+        existing.versionHistory.push({
+            version: previousVersion,
+            responses: existing.responses?.toObject?.() || structuredClone(existing.responses),
+            submittedAt: existing.submittedAt,
+            submittedBy: existing.submittedBy,
+        });
         existing.responses = responses;
         existing.attachments = attachments || existing.attachments;
         existing.submitterComments = submitterComments;
         existing.status = 'Submitted';
         existing.submittedAt = new Date();
         existing.submittedBy = actor?._id;
-        existing.version = (existing.version || 1) + 1;
-        
-        // Add version history
-        existing.versionHistory = existing.versionHistory || [];
-        existing.versionHistory.push({
-            version: existing.version - 1,
-            responses: existing.responses,
-            submittedAt: existing.submittedAt,
-            submittedBy: existing.submittedBy,
-        });
+        existing.version = previousVersion + 1;
 
         response = await existing.save();
     } else {
@@ -568,11 +605,12 @@ export async function saveFormResponseDraft({
 }) {
     const form = await LifecycleFormDefinition.findOne({ _id: formId, organizationId, status: 'Published' });
     if (!form) throw new Error('Published form not found');
+    await requireFormAssignment(form, { organizationId, employeeId, workflowId, workflowType });
 
     let doc;
     if (responseId) {
-        doc = await LifecycleFormResponse.findOne({ _id: responseId, organizationId, formDefinitionId: formId });
-        if (!doc) throw new Error('Response not found');
+        doc = await LifecycleFormResponse.findOne({ _id: responseId, organizationId, formDefinitionId: formId, employeeId, workflowId: workflowId || null });
+        if (!doc) throw Object.assign(new Error('Response not found'), { statusCode: 404 });
         if (!['Draft', 'Rejected'].includes(doc.status)) throw new Error('Cannot edit submitted response');
     } else {
         doc = new LifecycleFormResponse({

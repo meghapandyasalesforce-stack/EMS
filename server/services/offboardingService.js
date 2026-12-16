@@ -48,7 +48,8 @@ const dateKey = (value) => {
 const percentage = (items, predicate) => {
     const mandatory = (items || []).filter((item) => item.mandatory !== false);
     if (!mandatory.length) return 100;
-    return Math.round((mandatory.filter(predicate).length / mandatory.length) * 100);
+    const complete = mandatory.filter(predicate).length;
+    return complete === mandatory.length ? 100 : Math.min(99, Math.round(complete / mandatory.length * 100));
 };
 
 const roleProgress = (tasks, role) => {
@@ -96,7 +97,8 @@ export function calculateOffboardingProgress(workflow, settings = null) {
             it: roleProgress(workflow.tasks, 'it'),
             payroll: roleProgress(workflow.tasks, 'payroll'),
         },
-        overall: Math.min(100, overall),
+        overall: Object.entries(weights).some(([key, weight]) => weight > 0 && values[key] < 100)
+            ? Math.min(99, overall) : 100,
     };
 }
 
@@ -140,7 +142,7 @@ export function synchronizeOffboardingDerivedTasks(workflow, now = new Date()) {
     );
 }
 
-export async function applyOffboardingProgress(workflow, now = new Date(), settings = null) {
+export function applyOffboardingProgress(workflow, now = new Date(), settings = null) {
     if (settings) {
         applyOffboardingFeatureGates(workflow, settings);
     }
@@ -443,30 +445,79 @@ export async function createEmployeeOffboardingWorkflow({
         actor: initiatedBy,
     });
     await workflow.save();
-    try {
-        if (isFeatureEnabled(settings, 'exitInterview')) {
-            const { provisionExitInterviewSessions } = await import('./lifecycleExitInterviewService.js');
-            await provisionExitInterviewSessions(workflow, { actor: initiatedBy });
-            await workflow.save();
-        }
-    } catch {
-        /* exit interview provisioning is optional */
-    }
+    if (!saveAsDraft) await provisionPublishedOffboardingInterviews(workflow, initiatedBy);
     return workflow;
 }
 
-export async function saveOffboardingWorkflow(workflow, organizationId, {
-    recalculate = true,
-    actor,
-} = {}) {
-    const previousStatus = workflow.status;
-    if (recalculate) {
-        const settings = await getOrCreateLifecycleSettings(organizationId);
-        await synchronizeOffboardingDocuments(workflow);
-        applyOffboardingProgress(workflow, new Date(), settings);
+export async function provisionPublishedOffboardingInterviews(workflow, actorId) {
+    try {
+        const { provisionExitInterviewSessions } = await import('./lifecycleExitInterviewService.js');
+        await provisionExitInterviewSessions(workflow, { actor: actorId ? { _id: actorId } : undefined });
+        if (workflow.isModified()) await workflow.save();
+    } catch (error) {
+        logger.warn('Offboarding exit interview provisioning failed', { error: error.message, workflowId: workflow._id });
     }
-    if (previousStatus !== 'Completed' && workflow.status === 'Completed') {
-        workflow.completionNotifiedAt = new Date();
+}
+
+const AUTOMATION_LEASE_MS = 15 * 60 * 1000;
+
+async function runOffboardingStep(workflow, key, now, run) {
+    const existing = workflow.automationSteps?.[key];
+    if (existing?.state === 'done' || new Date(existing?.retryAt || 0) > now) return;
+    const set = state => {
+        workflow.automationSteps = { ...workflow.automationSteps, [key]: state };
+        workflow.markModified?.('automationSteps');
+    };
+    const retryAt = new Date(now.getTime() + AUTOMATION_LEASE_MS);
+    // The optimistic save claims this step before sending anything to another system.
+    set({ state: 'running', retryAt });
+    await workflow.save();
+    try {
+        const done = await run();
+        set(done === false ? { state: 'pending', retryAt } : { state: 'done', completedAt: new Date() });
+    } catch (error) {
+        set({ state: 'pending', retryAt });
+        logger.warn('Offboarding automation will retry', { workflowId: workflow._id, step: key, error: error.message });
+    }
+    await workflow.save();
+}
+
+async function revokeOffboardingAccess(workflow, settings, now) {
+    if (!settings.accessRevocationPolicy?.autoRevokeOnLwd || !isFeatureEnabled(settings, 'accessRevocation')) return;
+    if (workflow.lastWorkingDate && startOfDay(workflow.lastWorkingDate) > startOfDay(now)) return;
+    await runOffboardingStep(workflow, 'access', now, async () => {
+        const employee = await Employee.findOne({ _id: workflow.employeeId, organizationId: workflow.organizationId }).lean();
+        if (!employee) return false;
+        const { revokeAllMandatoryAccess } = await import('./accessRevocationAdapter.js');
+        const results = await revokeAllMandatoryAccess(workflow, employee);
+        return !results?.some(result => !result.success || result.manual);
+    });
+}
+
+async function runOffboardingPrerequisites(workflow, settings, now) {
+    if (!ACTIVE_WORKFLOW_STATUSES.has(workflow.status)) return;
+    await revokeOffboardingAccess(workflow, settings, now);
+    if (workflow.experienceLetter?.status === 'Issued'
+        || !isFeatureEnabled(settings, 'experienceLetter')
+        || !(workflow.tasks || []).some(task => task.title === 'Issue experience letter' && task.mandatory !== false && task.status !== 'Completed')) return;
+    synchronizeOffboardingDerivedTasks(workflow, now);
+    const readiness = workflow.toObject?.() || workflow;
+    if (calculateOffboardingProgress({
+        ...readiness,
+        tasks: readiness.tasks.filter(task => task.title !== 'Issue experience letter'),
+    }, settings).overall !== 100) return;
+    await runOffboardingStep(workflow, 'experienceLetter', now, async () => {
+        const { triggerOffboardingLetters } = await import('./lifecycleLetterAutomationService.js');
+        await triggerOffboardingLetters(workflow, workflow.organizationId, { letterTypes: ['experience_letter'] });
+        return workflow.experienceLetter?.status === 'Issued';
+    });
+}
+
+export async function persistOffboardingCompletion(workflow, { previousStatus, actor, now = new Date(), settings } = {}) {
+    const completed = previousStatus !== 'Completed' && workflow.status === 'Completed' && !workflow.completionNotifiedAt && !workflow.automationSteps?.completionQueued;
+    if (completed) {
+        workflow.automationSteps = { ...workflow.automationSteps, completionQueued: true };
+        workflow.markModified?.('automationSteps');
         addOffboardingActivity(workflow, {
             action: 'workflow_completed',
             description: 'All mandatory offboarding clearances completed',
@@ -474,32 +525,57 @@ export async function saveOffboardingWorkflow(workflow, organizationId, {
             actorName: actor ? undefined : 'System',
             metadata: { progress: workflow.progress },
         });
-
-        try {
-            const Employee = (await import('../models/employee.model.js')).default;
-            const employee = await Employee.findById(workflow.employeeId).lean();
-            const settings = await getOrCreateLifecycleSettings(organizationId);
-            if (settings.accessRevocationPolicy?.autoRevokeOnLwd) {
-                const { revokeAllMandatoryAccess } = await import('./accessRevocationAdapter.js');
-                await revokeAllMandatoryAccess(workflow, employee);
-            }
-            const { createAlumniFromOffboarding } = await import('./lifecycleAlumniService.js');
-            await createAlumniFromOffboarding(workflow, employee, { actor });
-            const { triggerOffboardingLetters } = await import('./lifecycleLetterAutomationService.js');
-            await triggerOffboardingLetters(workflow, organizationId, { actor });
-        } catch (err) {
-            logger.error('Offboarding completion automation failed', { error: err.message });
-        }
     }
     await workflow.save();
-    emitOffboardingChangedAsync(organizationId, workflow._id);
-    if (previousStatus !== 'Completed' && workflow.status === 'Completed') {
-        notify({
+    if (workflow.status !== 'Completed' || !workflow.automationSteps?.completionQueued) return false;
+
+    const { organizationId } = workflow;
+    const config = settings || await getOrCreateLifecycleSettings(organizationId);
+    await revokeOffboardingAccess(workflow, config, now);
+    await runOffboardingStep(workflow, 'alumni', now, async () => {
+        const employee = await Employee.findOne({ _id: workflow.employeeId, organizationId }).lean();
+        if (!employee) return false;
+        const { createAlumniFromOffboarding } = await import('./lifecycleAlumniService.js');
+        await createAlumniFromOffboarding(workflow, employee, { actor });
+        return true;
+    });
+    await runOffboardingStep(workflow, 'letters', now, async () => {
+        const { triggerOffboardingLetters } = await import('./lifecycleLetterAutomationService.js');
+        const results = await triggerOffboardingLetters(workflow, organizationId, { actor });
+        return !results?.some(result => result.error);
+    });
+    await runOffboardingStep(workflow, 'notification', now, async () => {
+        await notify({
             type: 'offboarding_workflow_completed',
             organizationId,
+            idempotencyKey: `offboarding-completed:${workflow._id}`,
             data: { workflow },
-        }).catch((error) => logger.error('Offboarding completion notification failed', { error: error.message }));
+        });
+        workflow.completionNotifiedAt = new Date();
+    });
+    return completed;
+}
+
+export async function saveOffboardingWorkflow(workflow, organizationId, {
+    recalculate = true,
+    actor,
+} = {}) {
+    const previousStatus = workflow.status;
+    let settings;
+    if (recalculate) {
+        settings = await getOrCreateLifecycleSettings(organizationId);
+        await synchronizeOffboardingDocuments(workflow);
+        applyOffboardingProgress(workflow, new Date(), settings);
     }
+    try {
+        await persistOffboardingCompletion(workflow, { previousStatus, actor, settings });
+    } catch (error) {
+        if (error.name !== 'VersionError') throw error;
+        throw Object.assign(new Error('This offboarding workflow changed. Reload it and retry your update.'), {
+            statusCode: 409, code: 'LIFECYCLE_WORKFLOW_CHANGED',
+        });
+    }
+    emitOffboardingChangedAsync(organizationId, workflow._id);
     return workflow;
 }
 
@@ -546,6 +622,12 @@ export async function synchronizeOffboardingWorkflows(organizationId = null) {
         applyOffboardingFeatureGates(workflow, lifecycleSettings);
         await restoreEnabledPackArtifacts(workflow, workflow.organizationId, lifecycleSettings, 'offboarding');
         applyOffboardingFeatureGates(workflow, lifecycleSettings);
+        try {
+            await runOffboardingPrerequisites(workflow, lifecycleSettings, now);
+        } catch (error) {
+            if (error.name === 'VersionError') continue;
+            throw error;
+        }
         applyOffboardingProgress(workflow, now, lifecycleSettings);
 
         const { processLifecycleEscalations, collectOverdueOffboardingItems } = await import('./lifecycleEscalationService.js');
@@ -560,16 +642,12 @@ export async function synchronizeOffboardingWorkflows(organizationId = null) {
 
         workflow.lastAutomationRunAt = now;
 
+        const reminders = [];
         const remindersEnabled = isFeatureEnabled(lifecycleSettings, 'reminders');
 
         if (remindersEnabled && previousStatus !== 'Overdue' && workflow.status === 'Overdue' && !workflow.overdueNotifiedAt) {
             workflow.overdueNotifiedAt = now;
-            notify({
-                type: 'offboarding_workflow_overdue',
-                organizationId: workflow.organizationId,
-                data: { workflow },
-            }).catch((error) => logger.error('Offboarding overdue notification failed', { error: error.message }));
-            result.remindersSent += 1;
+            reminders.push({ type: 'offboarding_workflow_overdue', data: { workflow } });
         }
 
         const remainingDays = workflow.lastWorkingDate
@@ -579,31 +657,23 @@ export async function synchronizeOffboardingWorkflows(organizationId = null) {
             const key = `workflow-reminder:${remainingDays}:${dateKey(now)}`;
             if (!(workflow.notificationHistory || []).some((entry) => entry.key === key)) {
                 workflow.notificationHistory.push({ key, eventType: 'offboarding_reminder', sentAt: now });
-                notify({
-                    type: 'offboarding_reminder',
-                    organizationId: workflow.organizationId,
-                    data: { workflow, remainingDays },
-                }).catch((error) => logger.error('Offboarding reminder failed', { error: error.message }));
-                result.remindersSent += 1;
+                reminders.push({ type: 'offboarding_reminder', data: { workflow, remainingDays } });
             }
         }
 
-        if (previousStatus !== 'Completed' && workflow.status === 'Completed') {
-            workflow.completionNotifiedAt = now;
-            addOffboardingActivity(workflow, {
-                action: 'workflow_completed',
-                description: 'All mandatory offboarding clearances completed',
-                actorName: 'System',
-            });
-            notify({
-                type: 'offboarding_workflow_completed',
-                organizationId: workflow.organizationId,
-                data: { workflow },
-            }).catch((error) => logger.error('Offboarding completion notification failed', { error: error.message }));
-            result.workflowsCompleted += 1;
-        }
         const changed = workflow.isModified();
-        await workflow.save();
+        try {
+            const completed = await persistOffboardingCompletion(workflow, { previousStatus, now, settings: lifecycleSettings });
+            if (completed) result.workflowsCompleted += 1;
+        } catch (error) {
+            if (error.name === 'VersionError') continue;
+            throw error;
+        }
+        for (const reminder of reminders) {
+            notify({ ...reminder, organizationId: workflow.organizationId })
+                .catch(error => logger.error('Offboarding reminder failed', { error: error.message }));
+        }
+        result.remindersSent += reminders.length;
         if (previousStatus !== workflow.status || changed) {
             emitOffboardingChangedAsync(workflow.organizationId, workflow._id);
         }

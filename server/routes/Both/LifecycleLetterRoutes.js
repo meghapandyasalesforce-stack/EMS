@@ -6,7 +6,7 @@ import {
     viewLetterHandler,
     acknowledgeLetterHandler,
 } from '../../controllers/lifecycle/lifecycleLetterController.js';
-import isAuthenticated from '../../middlewares/isAuthenticated.js';
+import isAuthenticatedBoth from '../../middlewares/isAuthenticatedBoth.js';
 import { readLimiter, writeLimiter } from '../../middlewares/rateLimiter.js';
 
 const router = express.Router();
@@ -14,12 +14,12 @@ const router = express.Router();
 router.use(requireFeature(SAAS_FEATURES.LIFECYCLE));
 
 router.route('/letters/mine')
-    .get(isAuthenticated, readLimiter, listMyLetters);
+    .get(isAuthenticatedBoth, readLimiter, listMyLetters);
 
 router.route('/letters/:id/view')
-    .post(isAuthenticated, writeLimiter, viewLetterHandler);
+    .post(isAuthenticatedBoth, writeLimiter, viewLetterHandler);
 
 router.route('/letters/:id/acknowledge')
-    .post(isAuthenticated, writeLimiter, acknowledgeLetterHandler);
+    .post(isAuthenticatedBoth, writeLimiter, acknowledgeLetterHandler);
 
 export default router;

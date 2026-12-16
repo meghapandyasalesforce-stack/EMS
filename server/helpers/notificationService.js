@@ -773,7 +773,8 @@ export const sendNotification = async ({
   metadata = {},
   organizationId = null,
   senderId = null,
-  senderType = null
+  senderType = null,
+  idempotencyKey = null
 }) => {
   try {
     // Resolve recipient model so notification records and push subscriptions use the
@@ -832,7 +833,19 @@ export const sendNotification = async ({
       notificationData.senderType = resolvedSenderType;
     }
 
-    const notification = await Notification.create(notificationData);
+    if (idempotencyKey) {
+      const { createHash } = await import('node:crypto');
+      notificationData._id = createHash('sha256')
+        .update(JSON.stringify([String(userOrgId), String(userId), idempotencyKey]))
+        .digest('hex').slice(0, 24);
+    }
+    let notification;
+    try {
+      notification = await Notification.create(notificationData);
+    } catch (error) {
+      if (idempotencyKey && error.code === 11000) return Notification.findById(notificationData._id);
+      throw error;
+    }
     
     logger.info('Notification sent', {
       notificationId: notification._id,

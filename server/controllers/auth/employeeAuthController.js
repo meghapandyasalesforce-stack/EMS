@@ -684,7 +684,7 @@ export const registerEmployee = async (req, res) => {
                     employee,
                     organizationId,
                     initiatedBy: req.employee?._id || req.user?._id,
-                    joiningDate: employee.dateOfJoining,
+                    joiningDate: employee.joiningDate,
                 });
             } catch (onboardingErr) {
                 logger.warn('Auto onboarding workflow creation failed', {

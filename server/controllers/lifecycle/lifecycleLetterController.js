@@ -23,6 +23,7 @@ import {
 
 const orgId = (req) => getOrganizationId(req);
 const actor = (req) => req.employee || req.user;
+const recipient = (req) => req.employee || (req.user?.employeeId ? { _id: req.user.employeeId } : null);
 
 export const getLetterTypes = async (_req, res) => {
     return res.json({ success: true, data: { types: LIFECYCLE_LETTER_TYPES, placeholders: LIFECYCLE_LETTER_PLACEHOLDERS } });
@@ -170,27 +171,29 @@ export const exportLettersHandler = async (req, res) => {
 
 export const acknowledgeLetterHandler = async (req, res) => {
     try {
-        const letter = await acknowledgeLetter(orgId(req), req.params.id, { actor: actor(req) });
+        const letter = await acknowledgeLetter(orgId(req), req.params.id, { actor: recipient(req) });
         return res.json({ success: true, data: letter, message: 'Acknowledged' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
 export const viewLetterHandler = async (req, res) => {
     try {
-        const letter = await markLetterViewed(orgId(req), req.params.id);
+        const letter = await markLetterViewed(orgId(req), req.params.id, { actor: recipient(req) });
         return res.json({ success: true, data: letter });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
 export const listMyLetters = async (req, res) => {
     try {
-        const employeeId = actor(req)?._id;
+        const employeeId = recipient(req)?._id;
+        if (!employeeId) return res.json({ success: true, data: [] });
         const letters = await listGeneratedLetters(orgId(req), {
             employeeId,
+            releasedOnly: true,
             status: req.query.status,
         });
         return res.json({ success: true, data: letters });

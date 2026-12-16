@@ -1,3 +1,4 @@
+import { resolveEmployeeIdFromRequest } from '../../services/onboardingService.js';
 import { getOrganizationId } from '../../helpers/organizationHelper.js';
 import {
     listForms,
@@ -155,43 +156,41 @@ export const exportLifecycleFormResponses = async (req, res) => {
 
 export const submitLifecycleFormResponse = async (req, res) => {
     try {
-        const response = await submitFormResponse({
-            organizationId: orgId(req),
-            formId: req.params.id,
+        const employeeId = await resolveEmployeeIdFromRequest(req);
+        if (!employeeId) return res.status(403).json({ success: false, message: 'Employee profile required' });
+        const response = await submitFormResponse(orgId(req), req.params.id, {
             responseId: req.body.responseId,
             responses: req.body.responses,
-            employeeId: req.body.employeeId || actor(req)?._id,
-            candidateId: req.body.candidateId,
+            employeeId,
             workflowId: req.body.workflowId,
             workflowType: req.body.workflowType,
-            actor: actor(req),
-            req,
-        });
+        }, { actor: actor(req), req });
         return res.json({ success: true, data: response, message: 'Form submitted' });
     } catch (error) {
         if (error.validationErrors) {
             return res.status(422).json({ success: false, message: error.message, errors: error.validationErrors });
         }
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 
 export const saveLifecycleFormDraft = async (req, res) => {
     try {
+        const employeeId = await resolveEmployeeIdFromRequest(req);
+        if (!employeeId) return res.status(403).json({ success: false, message: 'Employee profile required' });
         const response = await saveFormResponseDraft({
             organizationId: orgId(req),
             formId: req.params.id,
             responseId: req.body.responseId,
             responses: req.body.responses,
-            employeeId: req.body.employeeId || actor(req)?._id,
-            candidateId: req.body.candidateId,
+            employeeId,
             workflowId: req.body.workflowId,
             workflowType: req.body.workflowType,
             actor: actor(req),
         });
         return res.json({ success: true, data: response, message: 'Draft saved' });
     } catch (error) {
-        return res.status(400).json({ success: false, message: error.message });
+        return res.status(error.statusCode || 400).json({ success: false, message: error.message });
     }
 };
 

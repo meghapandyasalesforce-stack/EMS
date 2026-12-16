@@ -1,3 +1,4 @@
+import useLifecycleWorkflowPage from '../../Hooks/useLifecycleWorkflowPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -162,7 +163,7 @@ function deriveClearancePills(item) {
     return { it, finance, hr, exitLabel };
 }
 
-const OffboardingHub = () => {
+const OffboardingHub = ({ onDashboardLoaded } = {}) => {
     const [searchParams, setSearchParams] = useSearchParams();
     const user = useSelector((state) => state.auth.user);
     const employee = useSelector((state) => state.employeeDetails.employee);
@@ -180,6 +181,10 @@ const OffboardingHub = () => {
     const [statusFilter, setStatusFilter] = useState('all');
     const [departmentFilter, setDepartmentFilter] = useState('all');
     const [locationFilter, setLocationFilter] = useState('all');
+    const { params: pageParams, page, setPage } = useLifecycleWorkflowPage({
+        view: viewParam === 'team' ? 'team' : isHRView ? 'all' : 'self',
+        searchTerm, status: statusFilter, department: departmentFilter, location: locationFilter,
+    });
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [pendingDelete, setPendingDelete] = useState(null);
     const [newNote, setNewNote] = useState('');
@@ -195,7 +200,7 @@ const OffboardingHub = () => {
         taxDeduction: '',
     });
     const experienceLetterInputRef = useRef(null);
-    const fetchInFlight = useRef(false);
+    const dashboardRequestRef = useRef(0);
     const workflowIdRef = useRef(workflowIdParam);
     workflowIdRef.current = workflowIdParam;
     const {
@@ -203,7 +208,7 @@ const OffboardingHub = () => {
         isLoading: employeesLoading,
         isFetching: employeesFetching,
         refetch: refetchEmployees,
-    } = useEmployees();
+    } = useEmployees({ enabled: isHRView });
     const employees = useMemo(() => {
         const list = Array.isArray(employeeData?.employees)
             ? employeeData.employees
@@ -247,48 +252,34 @@ const OffboardingHub = () => {
         return undefined;
     }, [showCreateModal, refetchEmployees]);
 
+    const dashboardUrl = isHRView ? `${ADMIN_OFFBOARDING_ENDPOINT}/dashboard` : `${BOTH_OFFBOARDING_ENDPOINT}/dashboard`;
     const fetchDashboard = useCallback(async ({ soft = false } = {}) => {
-        if (fetchInFlight.current) return;
-        fetchInFlight.current = true;
-        if (!soft) setLoading(true);
+        const request = ++dashboardRequestRef.current;
+        setLoading(previous => soft ? previous : true);
         try {
-            let data;
-            if (isHRView) {
-                const [dashboardResponse, analyticsResponse] = await Promise.all([
-                    axios.get(`${ADMIN_OFFBOARDING_ENDPOINT}/dashboard`, { withCredentials: true }),
-                    axios.get(`${ADMIN_OFFBOARDING_ENDPOINT}/analytics`, { withCredentials: true }),
-                ]);
-                data = {
-                    ...(dashboardResponse.data?.data || {}),
-                    analytics: analyticsResponse.data?.data || {},
-                };
-            } else {
-                const viewQs = viewParam === 'team' ? '?view=team' : '';
-                const response = await axios.get(`${BOTH_OFFBOARDING_ENDPOINT}/dashboard${viewQs}`, { withCredentials: true });
-                data = response.data?.data || { workflows: [], stats: {}, role: {} };
-                const role = data.role || {};
-                const wantsTeam = viewParam === 'team' && (role.canViewTeam || role.hasDirectReports);
-                if (!wantsTeam) {
-                    try {
-                        const mine = await axios.get(`${BOTH_OFFBOARDING_ENDPOINT}/my-workflow`, { withCredentials: true });
-                        if (mine.data?.data) data = { ...data, workflows: [mine.data.data] };
-                    } catch (err) {
-                        if (err.response?.status !== 404) throw err;
-                        data = { ...data, workflows: [] };
-                    }
-                }
+            const response = await axios.get(dashboardUrl, {
+                withCredentials: true,
+                params: { ...pageParams, workflowId: workflowIdRef.current || undefined },
+            });
+            const data = response.data?.data || { workflows: [], stats: {} };
+            const teamView = pageParams.view === 'team' && (data.role?.canViewTeam || data.role?.hasDirectReports);
+            const personalView = !isHRView && !teamView;
+            if (personalView && pageParams.view === 'team') {
+                const mine = await axios.get(`${BOTH_OFFBOARDING_ENDPOINT}/my-workflow`, { withCredentials: true });
+                data.workflows = mine.data?.data ? [mine.data.data] : [];
             }
-            const workflows = data.workflows || [];
+            if (request !== dashboardRequestRef.current) return;
             setDashboard(data);
+            if (isHRView) onDashboardLoaded?.(data);
             setSelectedWorkflow((previous) => {
-                const preferredId = workflowIdRef.current || previous?._id;
-                if (!preferredId) {
-                    if (isHRView || viewParam === 'team') return null;
-                    return workflows[0] || null;
-                }
-                return workflows.find((workflow) => workflow._id === preferredId) || null;
+                if (personalView) return data.workflows?.[0] || null;
+                const id = workflowIdRef.current || previous?._id;
+                if (!id) return null;
+                return data.workflows?.find(item => String(item._id) === String(id))
+                    || (String(data.selectedWorkflow?._id) === String(id) ? data.selectedWorkflow : null);
             });
         } catch (error) {
+            if (request !== dashboardRequestRef.current) return;
             if (!isHRView && error.response?.status === 404) {
                 setDashboard({ workflows: [], stats: {}, role: {} });
                 setSelectedWorkflow(null);
@@ -296,14 +287,15 @@ const OffboardingHub = () => {
                 toast.error(error.response?.data?.message || 'Failed to load offboarding data');
             }
         } finally {
-            setLoading(false);
-            fetchInFlight.current = false;
+            if (request === dashboardRequestRef.current) {
+                setLoading(false);
+            }
         }
-    }, [isHRView, viewParam]);
+    }, [dashboardUrl, isHRView, onDashboardLoaded, pageParams]);
 
     useEffect(() => {
         fetchDashboard();
-    }, [fetchDashboard]);
+    }, [fetchDashboard, workflowIdParam]);
 
     useEffect(() => {
         const socketUrl = getSocketIOUrl();
@@ -364,43 +356,41 @@ const OffboardingHub = () => {
     const isWorkflowEmployee = Boolean(myEmployeeId && workflowEmployeeId === myEmployeeId);
 
     const departmentOptions = useMemo(() => {
-        const set = new Set();
+        const set = new Set(departmentFilter === 'all' ? [] : [departmentFilter]);
+        employees.forEach(employee => {
+            const value = employee.department;
+            if (value) set.add(value);
+        });
         (dashboard.workflows || []).forEach((w) => {
             const d = w.employeeId?.department;
             if (d) set.add(d);
         });
         return Array.from(set).sort();
-    }, [dashboard.workflows]);
+    }, [dashboard.workflows, employees, departmentFilter]);
 
     const locationOptions = useMemo(() => {
-        const set = new Set();
+        const set = new Set(locationFilter === 'all' ? [] : [locationFilter]);
+        employees.forEach(employee => {
+            const value = employee.workLocation || employee.location;
+            if (value) set.add(value);
+        });
         (dashboard.workflows || []).forEach((w) => {
             const loc = w.employeeId?.workLocation || w.employeeId?.location;
             if (loc) set.add(loc);
         });
         return Array.from(set).sort();
-    }, [dashboard.workflows]);
+    }, [dashboard.workflows, employees, locationFilter]);
 
-    const filteredWorkflows = useMemo(() => {
-        const search = searchTerm.trim().toLowerCase();
-        return (dashboard.workflows || []).filter((item) => {
-            const name = `${item.employeeId?.name || ''} ${item.employeeId?.lastName || ''}`.toLowerCase();
-            const email = (item.employeeId?.email || '').toLowerCase();
-            const role = (item.employeeId?.jobTitle || item.employeeId?.position || '').toLowerCase();
-            const empCode = String(item.employeeId?.employeeCode || item.employeeId?.employeeId || '').toLowerCase();
-            const dept = item.employeeId?.department || '';
-            const loc = item.employeeId?.workLocation || item.employeeId?.location || '';
-            const matchSearch = !search
-                || name.includes(search)
-                || email.includes(search)
-                || role.includes(search)
-                || empCode.includes(search);
-            const matchStatus = statusFilter === 'all' || item.status === statusFilter;
-            const matchDept = departmentFilter === 'all' || dept === departmentFilter;
-            const matchLoc = locationFilter === 'all' || loc === locationFilter;
-            return matchSearch && matchStatus && matchDept && matchLoc;
-        });
-    }, [dashboard.workflows, searchTerm, statusFilter, departmentFilter, locationFilter]);
+    const filteredWorkflows = dashboard?.workflows || [];
+    const pagination = dashboard?.pagination;
+    const paginationButtons = (
+        <div className="flex items-center gap-1">
+            <button type="button" className="cm-icon-btn" aria-label="Previous page"
+                disabled={!pagination?.hasPrev} onClick={() => setPage(page - 1)}>‹</button>
+            <button type="button" className="cm-icon-btn" aria-label="Next page"
+                disabled={!pagination?.hasNext || pagination.page !== page} onClick={() => setPage(page + 1)}>›</button>
+        </div>
+    );
 
     const openWorkflow = (item) => {
         setSelectedWorkflow(item);
@@ -964,11 +954,12 @@ const OffboardingHub = () => {
                             </>
                         )}
 
-                        {filteredWorkflows.length > 0 && (
+                        {(filteredWorkflows.length > 0 || pagination?.hasPrev) && (
                             <div className="cm-offboard-board__foot">
                                 <span>
-                                    Showing {filteredWorkflows.length} of {dashboard?.stats?.totalSeparations ?? filteredWorkflows.length} separations
+                                    Showing {filteredWorkflows.length} of {pagination?.total ?? filteredWorkflows.length} separations
                                 </span>
+                                {paginationButtons}
                             </div>
                         )}
                     </div>

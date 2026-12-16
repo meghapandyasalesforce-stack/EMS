@@ -252,6 +252,8 @@ export async function saveLetterToDocumentHub({
         relatedTo: 'Employee',
         relatedId: employeeId,
         relatedToModel: 'Employee',
+        accessLevel: 'Specific',
+        allowedEmployees: [employeeId],
         requiresApproval: false,
         approvalStatus: 'Approved',
         verificationStatus: 'Approved',
@@ -305,7 +307,8 @@ export async function generateLetter({
         bodyHtml: applyPlaceholders(tpl.bodyHtml, ctx),
         headerHtml: tpl.headerHtml ? applyPlaceholders(tpl.headerHtml, ctx) : undefined,
         footerHtml: tpl.footerHtml ? applyPlaceholders(tpl.footerHtml, ctx) : undefined,
-        fileName: `${tpl.letterType}-${Date.now()}.pdf`,
+        fileName: `${tpl.letterType}-${crypto.randomUUID()}.pdf`,
+        confidential: true,
         watermarkText: tpl.watermarkText,
         includePageNumbers: tpl.includePageNumbers !== false,
     });
@@ -416,9 +419,29 @@ export async function resendLetter(organizationId, letterId, ctx = {}) {
     return sendLetter(organizationId, letterId, ctx);
 }
 
+export const RELEASED_LETTER_STATUSES = ['Sent', 'Viewed', 'Acknowledged'];
+
+export function canReadLifecycleLetter(letter, { employeeId, canManage = false } = {}) {
+    return Boolean(letter && (canManage || (
+        employeeId && String(letter.employeeId?._id || letter.employeeId) === String(employeeId)
+        && letter.sentAt && RELEASED_LETTER_STATUSES.includes(letter.status)
+    )));
+}
+
+const recipientLetterQuery = (organizationId, letterId, actor) => ({
+    _id: letterId,
+    organizationId,
+    employeeId: actor?._id || null,
+    status: { $in: RELEASED_LETTER_STATUSES },
+    sentAt: { $ne: null },
+});
+
 export async function acknowledgeLetter(organizationId, letterId, { actor } = {}) {
-    const letter = await LifecycleGeneratedLetter.findOne({ _id: letterId, organizationId });
-    if (!letter) throw new Error('Letter not found');
+    const letter = await LifecycleGeneratedLetter.findOne(recipientLetterQuery(organizationId, letterId, actor));
+    if (!canReadLifecycleLetter(letter, { employeeId: actor?._id })) {
+        throw Object.assign(new Error('Letter not found'), { statusCode: 404 });
+    }
+    if (letter.status === 'Acknowledged') return letter;
     letter.status = 'Acknowledged';
     letter.acknowledgedAt = new Date();
     letter.activityFeed.push({ action: 'acknowledged', description: 'Receipt acknowledged', actor: actor?._id });
@@ -426,9 +449,11 @@ export async function acknowledgeLetter(organizationId, letterId, { actor } = {}
     return letter;
 }
 
-export async function markLetterViewed(organizationId, letterId) {
-    const letter = await LifecycleGeneratedLetter.findOne({ _id: letterId, organizationId });
-    if (!letter) throw new Error('Letter not found');
+export async function markLetterViewed(organizationId, letterId, { actor } = {}) {
+    const letter = await LifecycleGeneratedLetter.findOne(recipientLetterQuery(organizationId, letterId, actor));
+    if (!canReadLifecycleLetter(letter, { employeeId: actor?._id })) {
+        throw Object.assign(new Error('Letter not found'), { statusCode: 404 });
+    }
     if (!letter.viewedAt) {
         letter.viewedAt = new Date();
         if (letter.status === 'Sent') letter.status = 'Viewed';
@@ -447,6 +472,12 @@ export async function listGeneratedLetters(organizationId, filters = {}) {
     if (filters.letterType) query.letterType = filters.letterType;
     if (filters.status) query.status = filters.status;
     if (filters.employeeId) query.employeeId = filters.employeeId;
+    if (filters.releasedOnly) {
+        query.sentAt = { $ne: null };
+        query.status = { $in: filters.status
+            ? RELEASED_LETTER_STATUSES.filter(status => status === filters.status)
+            : RELEASED_LETTER_STATUSES };
+    }
     if (filters.workflowId) query.workflowId = filters.workflowId;
     if (filters.bulkBatchId) query.bulkBatchId = filters.bulkBatchId;
     return LifecycleGeneratedLetter.find(query)

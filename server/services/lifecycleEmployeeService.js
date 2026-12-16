@@ -9,6 +9,7 @@ import { getOrCreateLifecycleSettings, isFeatureEnabled } from './lifecycleConfi
 import { logLifecycleAudit } from './lifecycleAuditService.js';
 import { notify } from '../helpers/notificationManager.js';
 import { getFormCompletionStatus } from './lifecycleFormGateService.js';
+import { lifecycleWorkflowForEmployee, assertEmployeeClearanceUpdate } from './lifecycleWorkflowAccess.js';
 
 /**
  * Get employee's own onboarding workflow with full details
@@ -23,6 +24,7 @@ export async function getEmployeeOnboardingWorkflow(organizationId, employeeId) 
         organizationId,
         employeeId,
         isTemplate: { $ne: true },
+        status: { $ne: 'Draft' },
     })
     .populate('assignedBuddy', 'firstName lastName email')
     .populate('assignedManager', 'firstName lastName email')
@@ -32,14 +34,13 @@ export async function getEmployeeOnboardingWorkflow(organizationId, employeeId) 
 
     // Enrich with additional employee-relevant data
     return {
-        ...workflow,
+        ...lifecycleWorkflowForEmployee(workflow, employeeId),
         employeeTasks: (workflow.tasks || []).filter(t => t.assigneeRole === 'employee'),
         employeeChecklist: (workflow.checklist || []).filter(c => c.assigneeRole === 'employee'),
         assets: workflow.assets || [],
         training: workflow.training || [],
         signatures: workflow.signatures || [],
         buddyCheckins: workflow.buddyCheckins || [],
-        notes: (workflow.notes || []).filter(n => !n.isPrivate || n.author?.toString() === employeeId.toString()),
     };
 }
 
@@ -56,6 +57,7 @@ export async function getEmployeeOffboardingWorkflow(organizationId, employeeId)
         organizationId,
         employeeId,
         isTemplate: { $ne: true },
+        status: { $ne: 'Draft' },
     })
     .populate('assignedManager', 'firstName lastName email')
     .lean();
@@ -64,7 +66,7 @@ export async function getEmployeeOffboardingWorkflow(organizationId, employeeId)
 
     // Enrich with additional employee-relevant data
     return {
-        ...workflow,
+        ...lifecycleWorkflowForEmployee(workflow, employeeId),
         employeeTasks: (workflow.tasks || []).filter(t => t.assigneeRole === 'employee'),
         employeeChecklist: (workflow.checklist || []).filter(c => c.assigneeRole === 'employee'),
         assets: workflow.assets || [],
@@ -72,7 +74,6 @@ export async function getEmployeeOffboardingWorkflow(organizationId, employeeId)
         exitInterview: workflow.exitInterview || null,
         payrollClearance: workflow.payrollClearance || null,
         accessRevocation: workflow.accessRevocation || [],
-        notes: (workflow.notes || []).filter(n => !n.isPrivate || n.author?.toString() === employeeId.toString()),
     };
 }
 
@@ -165,6 +166,7 @@ export async function getEmployeePendingTasks(organizationId, employeeId) {
             organizationId,
             employeeId,
             isTemplate: { $ne: true },
+            status: { $ne: 'Draft' },
         }).lean();
 
         if (onboardingWorkflow) {
@@ -192,6 +194,7 @@ export async function getEmployeePendingTasks(organizationId, employeeId) {
             organizationId,
             employeeId,
             isTemplate: { $ne: true },
+            status: { $ne: 'Draft' },
         }).lean();
 
         if (offboardingWorkflow) {
@@ -235,6 +238,7 @@ export async function completeEmployeeTask(organizationId, workflowId, taskId, {
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) {
@@ -242,6 +246,7 @@ export async function completeEmployeeTask(organizationId, workflowId, taskId, {
             _id: workflowId,
             organizationId,
             employeeId: actor?._id,
+            status: { $ne: 'Draft' },
         });
         if (!offboardingWf) throw new Error('Workflow not found');
         
@@ -275,7 +280,7 @@ export async function completeEmployeeTask(organizationId, workflowId, taskId, {
             metadata: { taskId, taskTitle: task.title },
         });
 
-        return offboardingWf;
+        return lifecycleWorkflowForEmployee(offboardingWf, actor?._id);
     }
 
     const task = workflow.tasks.id(taskId);
@@ -308,7 +313,7 @@ export async function completeEmployeeTask(organizationId, workflowId, taskId, {
         metadata: { taskId, taskTitle: task.title },
     });
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -324,7 +329,7 @@ export async function getEmployeeBuddyAssignments(organizationId, employeeId) {
         organizationId,
         assignedBuddy: employeeId,
         isTemplate: { $ne: true },
-        status: { $nin: ['Cancelled', 'Completed'] },
+        status: { $nin: ['Draft', 'Cancelled', 'Completed'] },
     })
     .populate('employeeId', 'firstName lastName email department jobTitle')
     .sort({ createdAt: -1 })
@@ -360,6 +365,7 @@ export async function getEmployeePendingForms(organizationId, employeeId) {
         organizationId,
         employeeId,
         isTemplate: { $ne: true },
+        status: { $ne: 'Draft' },
     }).lean();
 
     if (!onboardingWorkflow) {
@@ -450,6 +456,7 @@ export async function updateEmployeeOnboardingTask(organizationId, workflowId, t
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -486,7 +493,7 @@ export async function updateEmployeeOnboardingTask(organizationId, workflowId, t
         metadata: { taskId, taskTitle: task.title },
     });
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -497,6 +504,7 @@ export async function updateEmployeeOnboardingChecklist(organizationId, workflow
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -523,7 +531,7 @@ export async function updateEmployeeOnboardingChecklist(organizationId, workflow
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -534,6 +542,7 @@ export async function updateEmployeeOnboardingAsset(organizationId, workflowId, 
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -541,7 +550,7 @@ export async function updateEmployeeOnboardingAsset(organizationId, workflowId, 
     const asset = workflow.assets.id(assetId);
     if (!asset) throw new Error('Asset not found');
 
-    asset.status = status || asset.status;
+    assertEmployeeClearanceUpdate(asset, status);
     if (notes) asset.notes = notes;
 
     workflow.activityFeed = workflow.activityFeed || [];
@@ -555,7 +564,7 @@ export async function updateEmployeeOnboardingAsset(organizationId, workflowId, 
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -566,6 +575,7 @@ export async function updateEmployeeOnboardingTraining(organizationId, workflowI
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -592,7 +602,7 @@ export async function updateEmployeeOnboardingTraining(organizationId, workflowI
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -603,6 +613,7 @@ export async function signEmployeePolicy(organizationId, workflowId, signatureId
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -627,7 +638,7 @@ export async function signEmployeePolicy(organizationId, workflowId, signatureId
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -638,6 +649,7 @@ export async function updateEmployeeBuddyCheckin(organizationId, workflowId, che
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -664,7 +676,7 @@ export async function updateEmployeeBuddyCheckin(organizationId, workflowId, che
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -675,6 +687,7 @@ export async function addEmployeeNote(organizationId, workflowId, { note, isPriv
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) {
@@ -682,17 +695,15 @@ export async function addEmployeeNote(organizationId, workflowId, { note, isPriv
             _id: workflowId,
             organizationId,
             employeeId: actor?._id,
+            status: { $ne: 'Draft' },
         });
         if (!offboardingWf) throw new Error('Workflow not found');
 
         offboardingWf.notes = offboardingWf.notes || [];
         offboardingWf.notes.push({
-            content: note,
-            isPrivate: isPrivate || false,
-            author: actor?._id,
-            authorName: actor?.name,
-            createdAt: new Date(),
-            role: 'employee',
+            note,
+            addedBy: actor?._id,
+            visibility: isPrivate ? 'internal' : 'employee',
         });
 
         await offboardingWf.save();
@@ -707,17 +718,14 @@ export async function addEmployeeNote(organizationId, workflowId, { note, isPriv
             metadata: { isPrivate },
         });
 
-        return offboardingWf;
+        return lifecycleWorkflowForEmployee(offboardingWf, actor?._id);
     }
 
     workflow.notes = workflow.notes || [];
     workflow.notes.push({
-        content: note,
-        isPrivate: isPrivate || false,
-        author: actor?._id,
-        authorName: actor?.name,
-        createdAt: new Date(),
-        role: 'employee',
+        note,
+        addedBy: actor?._id,
+        visibility: isPrivate ? 'internal' : 'employee',
     });
 
     await workflow.save();
@@ -732,7 +740,7 @@ export async function addEmployeeNote(organizationId, workflowId, { note, isPriv
         metadata: { isPrivate },
     });
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -743,6 +751,7 @@ export async function updateEmployeeOffboardingTask(organizationId, workflowId, 
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -769,7 +778,7 @@ export async function updateEmployeeOffboardingTask(organizationId, workflowId, 
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -780,13 +789,14 @@ export async function updateEmployeeOffboardingChecklist(organizationId, workflo
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
 
-    const item = workflow.checklist.id(itemId);
+    const item = workflow.clearanceChecklist.id(itemId);
     if (!item) throw new Error('Checklist item not found');
-    if (item.assigneeRole !== 'employee') throw new Error('Not an employee checklist item');
+    if ((item.assignedRole || item.assigneeRole) !== 'employee') throw new Error('Not an employee checklist item');
 
     item.completed = completed !== undefined ? completed : item.completed;
     if (notes) item.notes = notes;
@@ -806,7 +816,7 @@ export async function updateEmployeeOffboardingChecklist(organizationId, workflo
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -817,6 +827,7 @@ export async function updateEmployeeOffboardingAsset(organizationId, workflowId,
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -824,7 +835,7 @@ export async function updateEmployeeOffboardingAsset(organizationId, workflowId,
     const asset = workflow.assets.id(assetId);
     if (!asset) throw new Error('Asset not found');
 
-    asset.status = status || asset.status;
+    assertEmployeeClearanceUpdate(asset, status);
     if (notes) asset.notes = notes;
 
     workflow.activityFeed = workflow.activityFeed || [];
@@ -838,7 +849,7 @@ export async function updateEmployeeOffboardingAsset(organizationId, workflowId,
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -849,6 +860,7 @@ export async function updateEmployeeKnowledgeTransfer(organizationId, workflowId
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -874,7 +886,7 @@ export async function updateEmployeeKnowledgeTransfer(organizationId, workflowId
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -885,6 +897,7 @@ export async function updateEmployeeExitInterview(organizationId, workflowId, { 
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -910,7 +923,7 @@ export async function updateEmployeeExitInterview(organizationId, workflowId, { 
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }
 
 /**
@@ -921,6 +934,7 @@ export async function updateEmployeeAccessRevocation(organizationId, workflowId,
         _id: workflowId,
         organizationId,
         employeeId: actor?._id,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) throw new Error('Workflow not found');
@@ -928,12 +942,8 @@ export async function updateEmployeeAccessRevocation(organizationId, workflowId,
     const access = workflow.accessRevocation.id(accessId);
     if (!access) throw new Error('Access revocation not found');
 
-    access.status = status || access.status;
+    assertEmployeeClearanceUpdate(access, status);
     if (notes) access.notes = notes;
-    if (status === 'Completed') {
-        access.completedAt = new Date();
-        access.completedBy = actor?._id;
-    }
 
     workflow.activityFeed = workflow.activityFeed || [];
     workflow.activityFeed.unshift({
@@ -946,5 +956,5 @@ export async function updateEmployeeAccessRevocation(organizationId, workflowId,
 
     await workflow.save();
 
-    return workflow;
+    return lifecycleWorkflowForEmployee(workflow, actor?._id);
 }

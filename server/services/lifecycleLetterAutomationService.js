@@ -9,11 +9,11 @@ import { addOffboardingActivity } from './offboardingService.js';
 
 const OFFBOARDING_LETTER_TYPES = ['experience_letter', 'relieving_letter', 'service_certificate'];
 
-export async function triggerOffboardingLetters(workflow, organizationId, { actor, req } = {}) {
+export async function triggerOffboardingLetters(workflow, organizationId, { actor, req, letterTypes = OFFBOARDING_LETTER_TYPES } = {}) {
     const settings = await getOrCreateLifecycleSettings(organizationId);
     const results = [];
 
-    for (const letterType of OFFBOARDING_LETTER_TYPES) {
+    for (const letterType of letterTypes) {
         const featureKey = letterType === 'experience_letter' ? 'experienceLetter'
             : letterType === 'relieving_letter' ? 'relievingLetter' : 'serviceCertificate';
         if (!isFeatureEnabled(settings, featureKey)) continue;
@@ -33,7 +33,11 @@ export async function triggerOffboardingLetters(workflow, organizationId, { acto
         if (!tpl) continue;
 
         try {
-            const letter = await generateLetter({
+            const existing = await LifecycleGeneratedLetter.findOne({
+                organizationId, workflowId: workflow._id, workflowType: 'offboarding',
+                letterType, triggerEvent: 'offboarding_completed',
+            }).sort({ createdAt: -1 });
+            const letter = existing || await generateLetter({
                 organizationId,
                 templateId: tpl._id,
                 employeeId: workflow.employeeId,
@@ -45,11 +49,11 @@ export async function triggerOffboardingLetters(workflow, organizationId, { acto
                 sendNotification: true,
             });
 
-            if (letter.status === 'Approved' || letter.status === 'Draft') {
-                await sendLetter(organizationId, letter._id, { actor, req });
-            }
-
-            if (letterType === 'experience_letter' && workflow.experienceLetter) {
+            const released = ['Approved', 'Published'].includes(letter.status)
+                ? await sendLetter(organizationId, letter._id, { actor, req })
+                : letter;
+            if (letterType === 'experience_letter' && workflow.experienceLetter
+                && ['Sent', 'Viewed', 'Acknowledged'].includes(released.status)) {
                 workflow.experienceLetter.status = 'Issued';
                 workflow.experienceLetter.fileName = letter.pdfFileName;
                 workflow.experienceLetter.uploadedAt = new Date();
@@ -57,7 +61,7 @@ export async function triggerOffboardingLetters(workflow, organizationId, { acto
             }
 
             results.push(letter);
-            addOffboardingActivity(workflow, {
+            if (!existing) addOffboardingActivity(workflow, {
                 action: 'letter_auto_generated',
                 description: `${letterType.replace(/_/g, ' ')} auto-generated`,
                 actor,

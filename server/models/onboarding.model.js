@@ -375,7 +375,7 @@ const onboardingWorkflowSchema = new mongoose.Schema({
         sentAt: Date,
         recipient: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
     }],
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 const templateTaskFields = new mongoose.Schema({
     title: String,
@@ -816,6 +816,7 @@ const offboardingWorkflowSchema = new mongoose.Schema({
     notes: [onboardingNoteSchema],
     initiatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
     completionNotifiedAt: Date,
+    automationSteps: mongoose.Schema.Types.Mixed,
     overdueNotifiedAt: Date,
     notificationHistory: [{
         key: { type: String, required: true },
@@ -829,7 +830,7 @@ const offboardingWorkflowSchema = new mongoose.Schema({
         sentAt: Date,
         recipient: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
     }],
-}, { timestamps: true });
+}, { timestamps: true, optimisticConcurrency: true });
 
 onboardingWorkflowSchema.index({ organizationId: 1, employeeId: 1 });
 onboardingWorkflowSchema.index({ organizationId: 1, status: 1 });

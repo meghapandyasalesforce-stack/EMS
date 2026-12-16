@@ -46,7 +46,7 @@ describe('onboarding progress', () => {
         const result = calculateProgressBreakdown(workflow);
 
         expect(result.tasks).toBe(50);
-        expect(result.overall).toBe(85);
+        expect(result.overall).toBe(89);
     });
 
     it('counts only verified mandatory documents and ignores optional requirements', () => {
@@ -61,7 +61,36 @@ describe('onboarding progress', () => {
 
         expect(result.documents).toBe(0);
         expect(result.assets).toBe(100);
-        expect(result.overall).toBe(75);
+        expect(result.overall).toBe(82);
+    });
+
+    it('counts background verification only when it gates joining', () => {
+        const workflow = {
+            ...completeWorkflowData(),
+            backgroundVerificationCaseId: 'case-id',
+            bgvProgress: 0,
+            bgvStatus: 'In Progress',
+        };
+        expect(calculateProgressBreakdown(workflow).overall).toBe(100);
+        workflow.bgvBlocksJoining = true;
+        expect(calculateProgressBreakdown(workflow).overall).toBe(92);
+        workflow.bgvStatus = 'Clear';
+        expect(calculateProgressBreakdown(workflow).overall).toBe(100);
+    });
+
+    it('ignores optional software requests and inapplicable form and goal defaults', () => {
+        const workflow = {
+            ...completeWorkflowData(),
+            softwareRequests: [{ mandatory: false, status: 'Pending' }],
+            mandatoryFormsCompleted: false,
+            formGateStatus: [],
+            formsProgress: 0,
+            assignedGoalIds: [],
+            goalsProgress: 0,
+        };
+        expect(calculateProgressBreakdown(workflow).overall).toBe(100);
+        workflow.softwareRequests[0].mandatory = true;
+        expect(calculateProgressBreakdown(workflow).overall).toBeLessThan(100);
     });
 
     it('automatically completes an active workflow when mandatory work is done', () => {

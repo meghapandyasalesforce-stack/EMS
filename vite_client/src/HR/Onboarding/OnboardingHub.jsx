@@ -1,3 +1,4 @@
+import useLifecycleWorkflowPage from '../../Hooks/useLifecycleWorkflowPage';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -63,7 +64,7 @@ const TASK_ACTION_ROUTES = {
     'Verify employee documents': '/documents',
 };
 
-const OnboardingHub = () => {
+const OnboardingHub = ({ onDashboardLoaded } = {}) => {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const user = useSelector((s) => s.auth.user);
@@ -87,11 +88,15 @@ const OnboardingHub = () => {
     const [statusFilter, setStatusFilter] = useState('all');
     const [departmentFilter, setDepartmentFilter] = useState('all');
     const [locationFilter, setLocationFilter] = useState('all');
+    const { params: pageParams, page, setPage } = useLifecycleWorkflowPage({
+        view: viewParam === 'team' ? 'team' : isHRView ? 'all' : 'self',
+        searchTerm, status: statusFilter, department: departmentFilter, location: locationFilter,
+    });
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showCancelConfirm, setShowCancelConfirm] = useState(false);
     const [expandedTaskGroups, setExpandedTaskGroups] = useState(() => new Set(['it']));
     const [newNote, setNewNote] = useState('');
-    const fetchInFlightRef = React.useRef(false);
+    const dashboardRequestRef = React.useRef(0);
     const hasLoadedRef = React.useRef(false);
     const detailSectionRef = React.useRef(null);
     const workflowIdRef = React.useRef(workflowIdParam);
@@ -140,7 +145,7 @@ const OnboardingHub = () => {
         return () => window.removeEventListener('ems:onboarding-create', openCreate);
     }, [isHRView, searchParams, setSearchParams]);
 
-    const { data: employeeData = { employees: [] } } = useEmployees();
+    const { data: employeeData = { employees: [] } } = useEmployees({ enabled: isHRView });
     const employees = employeeData?.employees ?? [];
     const hrAssignees = useMemo(() => filterHrAssignees(employees), [employees]);
 
@@ -162,82 +167,51 @@ const OnboardingHub = () => {
         [employees, createForm.employeeId],
     );
 
-    const pickWorkflow = (workflows, preferredId, { fallbackToFirst = false } = {}) => {
-        if (!workflows?.length) return null;
-        if (preferredId) {
-            const found = workflows.find((w) => w._id === preferredId);
-            if (found) return found;
-            if (!fallbackToFirst) return null;
-        }
-        return workflows[0];
-    };
-
+    const dashboardUrl = isHRView ? `${ADMIN_ONBOARDING_ENDPOINT}/onboarding/dashboard` : `${BOTH_ONBOARDING_ENDPOINT}/dashboard`;
     const fetchDashboard = useCallback(async ({ soft = false } = {}) => {
-        if (fetchInFlightRef.current) return;
-        fetchInFlightRef.current = true;
+        const request = ++dashboardRequestRef.current;
+        if (!soft && !hasLoadedRef.current) setLoading(true);
         try {
-            // Full-page spinner only on first load — soft refresh avoids blink
-            if (!soft && !hasLoadedRef.current) setLoading(true);
-
-            if (isHRView) {
-                const view = viewParam === 'team' ? 'team' : 'all';
-                const url = `${ADMIN_ONBOARDING_ENDPOINT}/onboarding/dashboard${view !== 'all' ? `?view=${view}` : ''}`;
-                const res = await axios.get(url, { withCredentials: true });
-                const data = res.data?.data;
-                const workflows = data?.workflows || [];
-                setDashboard(data || { workflows: [], stats: {}, templates: [] });
-                setSelectedWorkflow((prev) => {
-                    const preferredId = workflowIdRef.current || prev?._id;
-                    return preferredId ? pickWorkflow(workflows, preferredId) : null;
-                });
-                return;
-            }
-
-            const wantsTeam = viewParam === 'team';
-            const viewQs = wantsTeam ? '?view=team' : '';
-            const res = await axios.get(`${BOTH_ONBOARDING_ENDPOINT}/dashboard${viewQs}`, { withCredentials: true });
-            const data = res.data?.data || { workflows: [], stats: {}, role: {} };
-            const role = data.role || {};
-            let workflows = data.workflows || [];
-            const canTeam = Boolean(role.canViewTeam || role.hasDirectReports);
-            const personalMode = !(wantsTeam && canTeam);
-
-            if (personalMode) {
-                try {
-                    const mine = await axios.get(`${BOTH_ONBOARDING_ENDPOINT}/my-workflow`, { withCredentials: true });
-                    if (mine.data?.data) workflows = [mine.data.data];
-                } catch (err) {
-                    if (err.response?.status !== 404) throw err;
-                    workflows = [];
-                }
-            }
-
-            setDashboard({ ...data, workflows, role });
-            setSelectedWorkflow((prev) => {
-                const preferredId = workflowIdRef.current || prev?._id;
-                if (!personalMode) {
-                    return preferredId ? pickWorkflow(workflows, preferredId) : null;
-                }
-                // Always show the employee's own workflow even if URL id is stale.
-                return pickWorkflow(workflows, preferredId, { fallbackToFirst: true });
+            const response = await axios.get(dashboardUrl, {
+                withCredentials: true,
+                params: { ...pageParams, workflowId: workflowIdRef.current || undefined },
             });
-        } catch (err) {
-            if (!isHRView && err.response?.status === 404) {
+            const data = response.data?.data || { workflows: [], stats: {}, templates: [] };
+            const teamView = pageParams.view === 'team' && (data.role?.canViewTeam || data.role?.hasDirectReports);
+            const personalView = !isHRView && !teamView;
+            if (personalView && pageParams.view === 'team') {
+                const mine = await axios.get(`${BOTH_ONBOARDING_ENDPOINT}/my-workflow`, { withCredentials: true });
+                data.workflows = mine.data?.data ? [mine.data.data] : [];
+            }
+            if (request !== dashboardRequestRef.current) return;
+            setDashboard(data);
+            if (isHRView) onDashboardLoaded?.(data);
+            setSelectedWorkflow((previous) => {
+                if (personalView) return data.workflows?.[0] || null;
+                const id = workflowIdRef.current || previous?._id;
+                if (!id) return null;
+                return data.workflows?.find(item => String(item._id) === String(id))
+                    || (String(data.selectedWorkflow?._id) === String(id) ? data.selectedWorkflow : null);
+            });
+        } catch (error) {
+            if (request !== dashboardRequestRef.current) return;
+            if (!isHRView && error.response?.status === 404) {
                 setDashboard({ workflows: [], stats: {}, role: {} });
                 setSelectedWorkflow(null);
             } else {
-                toast.error('Failed to load onboarding data');
+                toast.error(error.response?.data?.message || 'Failed to load onboarding data');
             }
         } finally {
-            hasLoadedRef.current = true;
-            setLoading(false);
-            fetchInFlightRef.current = false;
+            if (request === dashboardRequestRef.current) {
+                hasLoadedRef.current = true;
+                setLoading(false);
+            }
         }
-    }, [isHRView, viewParam]);
+    }, [dashboardUrl, isHRView, onDashboardLoaded, pageParams]);
 
     useEffect(() => {
         fetchDashboard();
-    }, [fetchDashboard]);
+    }, [fetchDashboard, workflowIdParam]);
 
     // Selecting a chip only switches local selection — no refetch / no blink
     useEffect(() => {
@@ -494,41 +468,41 @@ const OnboardingHub = () => {
     };
 
     const departmentOptions = useMemo(() => {
-        const set = new Set();
+        const set = new Set(departmentFilter === 'all' ? [] : [departmentFilter]);
+        employees.forEach(employee => {
+            const value = employee.department;
+            if (value) set.add(value);
+        });
         (dashboard?.workflows || []).forEach((w) => {
             const d = w.employeeId?.department;
             if (d) set.add(d);
         });
         return Array.from(set).sort();
-    }, [dashboard?.workflows]);
+    }, [dashboard?.workflows, employees, departmentFilter]);
 
     const locationOptions = useMemo(() => {
-        const set = new Set();
+        const set = new Set(locationFilter === 'all' ? [] : [locationFilter]);
+        employees.forEach(employee => {
+            const value = employee.workLocation || employee.location;
+            if (value) set.add(value);
+        });
         (dashboard?.workflows || []).forEach((w) => {
             const loc = w.employeeId?.workLocation || w.employeeId?.location;
             if (loc) set.add(loc);
         });
         return Array.from(set).sort();
-    }, [dashboard?.workflows]);
+    }, [dashboard?.workflows, employees, locationFilter]);
 
-    const filteredWorkflows = (dashboard?.workflows || []).filter((w) => {
-        const name = `${w.employeeId?.name || ''} ${w.employeeId?.lastName || ''}`.toLowerCase();
-        const email = w.employeeId?.email?.toLowerCase() || '';
-        const role = (w.employeeId?.jobTitle || w.employeeId?.position || '').toLowerCase();
-        const empCode = String(w.employeeId?.employeeCode || w.employeeId?.employeeId || '').toLowerCase();
-        const q = searchTerm.toLowerCase().trim();
-        const matchSearch = !q
-            || name.includes(q)
-            || email.includes(q)
-            || role.includes(q)
-            || empCode.includes(q);
-        const matchStatus = statusFilter === 'all' || w.status === statusFilter;
-        const dept = w.employeeId?.department || '';
-        const loc = w.employeeId?.workLocation || w.employeeId?.location || '';
-        const matchDept = departmentFilter === 'all' || dept === departmentFilter;
-        const matchLoc = locationFilter === 'all' || loc === locationFilter;
-        return Boolean(w.employeeId?.name) && matchSearch && matchStatus && matchDept && matchLoc;
-    });
+    const filteredWorkflows = dashboard?.workflows || [];
+    const pagination = dashboard?.pagination;
+    const paginationButtons = (
+        <div className="flex items-center gap-1">
+            <button type="button" className="cm-icon-btn" aria-label="Previous page"
+                disabled={!pagination?.hasPrev} onClick={() => setPage(page - 1)}>‹</button>
+            <button type="button" className="cm-icon-btn" aria-label="Next page"
+                disabled={!pagination?.hasNext || pagination.page !== page} onClick={() => setPage(page + 1)}>›</button>
+        </div>
+    );
 
     const openWorkflow = (workflow) => {
         setSelectedWorkflow(workflow);
@@ -601,8 +575,22 @@ const OnboardingHub = () => {
         return match ? [match.name, match.lastName].filter(Boolean).join(' ').trim() : null;
     };
 
-    const exportWorkflowsCsv = useCallback(() => {
-        const rows = filteredWorkflows;
+    const exportWorkflowsCsv = useCallback(async () => {
+        let rows = filteredWorkflows;
+        if (pagination?.pages > 1) {
+            try {
+                rows = [];
+                for (let exportPage = 1; exportPage <= pagination.pages; exportPage += 1) {
+                    const { data } = await axios.get(dashboardUrl, {
+                        withCredentials: true, params: { ...pageParams, page: exportPage },
+                    });
+                    rows.push(...(data?.data?.workflows || []));
+                }
+            } catch {
+                toast.error('Could not export the complete filtered roster.');
+                return;
+            }
+        }
         if (!rows.length) {
             toast.info('No workflows to export for the current filters.');
             return;
@@ -639,7 +627,7 @@ const OnboardingHub = () => {
         a.click();
         URL.revokeObjectURL(url);
         toast.success(`Exported ${rows.length} row${rows.length === 1 ? '' : 's'}`);
-    }, [filteredWorkflows, employees]);
+    }, [filteredWorkflows, employees, pagination?.pages, dashboardUrl, pageParams]);
 
     useEffect(() => {
         if (!isHRView) return undefined;
@@ -1125,12 +1113,9 @@ const OnboardingHub = () => {
 
                             <div className="cm-pagination border-t border-[rgba(187,202,193,0.35)] px-4">
                                 <span>
-                                    Showing {filteredWorkflows.length} of {dashboard?.stats?.totalJoinings ?? filteredWorkflows.length} New Hires
+                                    Showing {filteredWorkflows.length} of {pagination?.total ?? filteredWorkflows.length} New Hires
                                 </span>
-                                <div className="flex items-center gap-1">
-                                    <button type="button" className="cm-icon-btn" aria-label="Previous page" disabled>‹</button>
-                                    <button type="button" className="cm-icon-btn" aria-label="Next page" disabled>›</button>
-                                </div>
+                                {paginationButtons}
                             </div>
                         </div>
                     </div>
@@ -1241,6 +1226,7 @@ const OnboardingHub = () => {
                                     No direct reports are currently onboarding.
                                 </p>
                             )}
+                            {(pagination?.hasPrev || pagination?.hasNext) && paginationButtons}
                         </div>
                     </div>
                 )}

@@ -5,11 +5,13 @@
 
 import { OnboardingWorkflow, OffboardingWorkflow } from '../models/onboarding.model.js';
 import Employee from '../models/employee.model.js';
+import { lifecycleNotesForViewer } from './lifecycleWorkflowAccess.js';
 import { getOrCreateLifecycleSettings, isFeatureEnabled } from './lifecycleConfigService.js';
 import { logLifecycleAudit } from './lifecycleAuditService.js';
 import { notify } from '../helpers/notificationManager.js';
 import {
     enrichOnboardingVisibility,
+    getDirectReportIds,
     buildOnboardingViewQuery,
     sanitizeTasksForLifecycleView,
 } from './lifecycleVisibilityService.js';
@@ -24,13 +26,7 @@ export async function getManagerOnboardingWorkflows(organizationId, managerId, f
     }
 
     // Get all direct reports
-    const directReports = await Employee.find({
-        organizationId,
-        assignedManager: managerId,
-        isActive: true,
-    }).select('_id').lean();
-
-    const employeeIds = directReports.map(e => e._id);
+    const employeeIds = await getDirectReportIds(organizationId, managerId);
 
     const query = {
         organizationId,
@@ -47,13 +43,19 @@ export async function getManagerOnboardingWorkflows(organizationId, managerId, f
         ];
     }
 
-    const workflows = await OnboardingWorkflow.find(query)
-        .populate('employeeId', 'firstName lastName email department jobTitle')
+    const workflows = await OnboardingWorkflow.find({ $and: [query, { status: { $ne: 'Draft' } }] })
+        .select('employeeId assignedManager assignedBuddy status progress joiningDate lastWorkingDate expectedCompletionDate tasks checklist clearanceChecklist notes')
+        .populate('employeeId', 'name lastName email department jobTitle')
         .populate('assignedBuddy', 'firstName lastName')
         .sort({ createdAt: -1 })
         .lean();
 
-    return workflows;
+    return workflows.map(workflow => ({
+        ...workflow,
+        tasks: (workflow.tasks || []).filter(task => task.assigneeRole === 'manager'
+            && (!task.assignedTo || String(task.assignedTo) === String(managerId))),
+        notes: lifecycleNotesForViewer(workflow.notes, managerId, 'manager'),
+    }));
 }
 
 /**
@@ -65,13 +67,7 @@ export async function getManagerOffboardingWorkflows(organizationId, managerId, 
         return [];
     }
 
-    const directReports = await Employee.find({
-        organizationId,
-        assignedManager: managerId,
-        isActive: true,
-    }).select('_id').lean();
-
-    const employeeIds = directReports.map(e => e._id);
+    const employeeIds = await getDirectReportIds(organizationId, managerId);
 
     const query = {
         organizationId,
@@ -81,12 +77,18 @@ export async function getManagerOffboardingWorkflows(organizationId, managerId, 
 
     if (filters.status) query.status = filters.status;
 
-    const workflows = await OffboardingWorkflow.find(query)
-        .populate('employeeId', 'firstName lastName email department jobTitle')
+    const workflows = await OffboardingWorkflow.find({ $and: [query, { status: { $ne: 'Draft' } }] })
+        .select('employeeId assignedManager assignedBuddy status progress joiningDate lastWorkingDate expectedCompletionDate tasks checklist clearanceChecklist notes')
+        .populate('employeeId', 'name lastName email department jobTitle')
         .sort({ createdAt: -1 })
         .lean();
 
-    return workflows;
+    return workflows.map(workflow => ({
+        ...workflow,
+        tasks: (workflow.tasks || []).filter(task => task.assigneeRole === 'manager'
+            && (!task.assignedTo || String(task.assignedTo) === String(managerId))),
+        notes: lifecycleNotesForViewer(workflow.notes, managerId, 'manager'),
+    }));
 }
 
 /**
@@ -99,13 +101,7 @@ export async function getManagerDashboard(organizationId, managerId) {
     const offboardingEnabled = isFeatureEnabled(settings, 'offboarding');
     const buddyEnabled = isFeatureEnabled(settings, 'buddyProgram');
 
-    const directReports = await Employee.find({
-        organizationId,
-        assignedManager: managerId,
-        isActive: true,
-    }).select('_id').lean();
-
-    const employeeIds = directReports.map(e => e._id);
+    const employeeIds = await getDirectReportIds(organizationId, managerId);
 
     let onboardingStats = { total: 0, inProgress: 0, completed: 0, overdue: 0 };
     let offboardingStats = { total: 0, inProgress: 0, completed: 0 };
@@ -117,6 +113,7 @@ export async function getManagerDashboard(organizationId, managerId) {
             organizationId,
             isTemplate: { $ne: true },
             employeeId: { $in: employeeIds },
+            status: { $ne: 'Draft' },
         }).lean();
 
         onboardingStats.total = onboardingWorkflows.length;
@@ -148,6 +145,7 @@ export async function getManagerDashboard(organizationId, managerId) {
             organizationId,
             isTemplate: { $ne: true },
             employeeId: { $in: employeeIds },
+            status: { $ne: 'Draft' },
         }).lean();
 
         offboardingStats.total = offboardingWorkflows.length;
@@ -187,6 +185,7 @@ export async function getManagerPendingTasks(organizationId, managerId) {
             'tasks.assigneeRole': 'manager',
             'tasks.assignedTo': managerId,
             'tasks.status': 'Pending',
+            status: { $ne: 'Draft' },
         })
         .populate('employeeId', 'firstName lastName email')
         .lean();
@@ -221,6 +220,7 @@ export async function getManagerPendingTasks(organizationId, managerId) {
             'tasks.assigneeRole': 'manager',
             'tasks.assignedTo': managerId,
             'tasks.status': 'Pending',
+            status: { $ne: 'Draft' },
         })
         .populate('employeeId', 'firstName lastName email')
         .lean();
@@ -261,6 +261,29 @@ export async function getManagerPendingTasks(organizationId, managerId) {
     return tasks;
 }
 
+async function assertManagerWorkflowAccess(workflow, organizationId, actor, task = null) {
+    const actorId = actor?._id;
+    const sameId = value => actorId && String(value?._id || value) === String(actorId);
+    const directReports = actorId && !sameId(workflow.assignedManager)
+        ? await getDirectReportIds(organizationId, actorId) : [];
+    const managesWorkflow = sameId(workflow.assignedManager)
+        || (directReports || []).some(id => String(id) === String(workflow.employeeId?._id || workflow.employeeId));
+    const allowed = task
+        ? task.assigneeRole === 'manager' && (task.assignedTo ? sameId(task.assignedTo) : managesWorkflow)
+        : managesWorkflow;
+    if (!allowed) throw Object.assign(new Error('Workflow or task not found'), { statusCode: 404 });
+}
+
+function managerWorkflowResult(workflow, actor, task) {
+    return {
+        _id: workflow._id,
+        employeeId: workflow.employeeId,
+        status: workflow.status,
+        progress: workflow.progress,
+        ...(task ? { tasks: [task] } : { notes: lifecycleNotesForViewer(workflow.notes, actor?._id, 'manager') }),
+    };
+}
+
 /**
  * Complete a manager task
  */
@@ -268,6 +291,7 @@ export async function completeManagerTask(organizationId, workflowId, taskId, { 
     const workflow = await OnboardingWorkflow.findOne({
         _id: workflowId,
         organizationId,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) {
@@ -275,12 +299,13 @@ export async function completeManagerTask(organizationId, workflowId, taskId, { 
         const offboardingWf = await OffboardingWorkflow.findOne({
             _id: workflowId,
             organizationId,
+            status: { $ne: 'Draft' },
         });
         if (!offboardingWf) throw new Error('Workflow not found');
         
         const task = offboardingWf.tasks.id(taskId);
         if (!task) throw new Error('Task not found');
-        if (task.assigneeRole !== 'manager') throw new Error('Not a manager task');
+        await assertManagerWorkflowAccess(offboardingWf, organizationId, actor, task);
 
         task.status = 'Completed';
         task.completedDate = new Date();
@@ -308,12 +333,12 @@ export async function completeManagerTask(organizationId, workflowId, taskId, { 
             metadata: { taskId, taskTitle: task.title },
         });
 
-        return offboardingWf;
+        return managerWorkflowResult(offboardingWf, actor, task);
     }
 
     const task = workflow.tasks.id(taskId);
     if (!task) throw new Error('Task not found');
-    if (task.assigneeRole !== 'manager') throw new Error('Not a manager task');
+    await assertManagerWorkflowAccess(workflow, organizationId, actor, task);
 
     task.status = 'Completed';
     task.completedDate = new Date();
@@ -341,7 +366,7 @@ export async function completeManagerTask(organizationId, workflowId, taskId, { 
         metadata: { taskId, taskTitle: task.title },
     });
 
-    return workflow;
+    return managerWorkflowResult(workflow, actor, task);
 }
 
 /**
@@ -357,7 +382,7 @@ export async function getManagerBuddyAssignments(organizationId, managerId) {
         organizationId,
         assignedBuddy: managerId,
         isTemplate: { $ne: true },
-        status: { $nin: ['Cancelled', 'Completed'] },
+        status: { $nin: ['Draft', 'Cancelled', 'Completed'] },
     })
     .populate('employeeId', 'firstName lastName email department jobTitle')
     .sort({ createdAt: -1 })
@@ -381,23 +406,23 @@ export async function addManagerNote(organizationId, workflowId, { note, isPriva
     const workflow = await OnboardingWorkflow.findOne({
         _id: workflowId,
         organizationId,
+        status: { $ne: 'Draft' },
     });
 
     if (!workflow) {
         const offboardingWf = await OffboardingWorkflow.findOne({
             _id: workflowId,
             organizationId,
+            status: { $ne: 'Draft' },
         });
         if (!offboardingWf) throw new Error('Workflow not found');
 
+        await assertManagerWorkflowAccess(offboardingWf, organizationId, actor);
         offboardingWf.notes = offboardingWf.notes || [];
         offboardingWf.notes.push({
-            content: note,
-            isPrivate: isPrivate || false,
-            author: actor?._id,
-            authorName: actor?.name,
-            createdAt: new Date(),
-            role: 'manager',
+            note,
+            addedBy: actor?._id,
+            visibility: isPrivate ? 'internal' : 'manager',
         });
 
         await offboardingWf.save();
@@ -412,17 +437,15 @@ export async function addManagerNote(organizationId, workflowId, { note, isPriva
             metadata: { isPrivate },
         });
 
-        return offboardingWf;
+        return managerWorkflowResult(offboardingWf, actor);
     }
 
+    await assertManagerWorkflowAccess(workflow, organizationId, actor);
     workflow.notes = workflow.notes || [];
     workflow.notes.push({
-        content: note,
-        isPrivate: isPrivate || false,
-        author: actor?._id,
-        authorName: actor?.name,
-        createdAt: new Date(),
-        role: 'manager',
+        note,
+        addedBy: actor?._id,
+        visibility: isPrivate ? 'internal' : 'manager',
     });
 
     await workflow.save();
@@ -437,7 +460,7 @@ export async function addManagerNote(organizationId, workflowId, { note, isPriva
         metadata: { isPrivate },
     });
 
-    return workflow;
+    return managerWorkflowResult(workflow, actor);
 }
 
 /**
@@ -458,6 +481,7 @@ export async function getTeamLifecycleStatus(organizationId, managerId) {
         organizationId,
         isTemplate: { $ne: true },
         employeeId: { $in: employeeIds },
+        status: { $ne: 'Draft' },
     })
     .populate('employeeId')
     .lean();
@@ -466,6 +490,7 @@ export async function getTeamLifecycleStatus(organizationId, managerId) {
         organizationId,
         isTemplate: { $ne: true },
         employeeId: { $in: employeeIds },
+        status: { $ne: 'Draft' },
     })
     .populate('employeeId')
     .lean();

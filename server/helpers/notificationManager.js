@@ -150,10 +150,15 @@ export const notify = async (params) => {
     metadata: providedMetadata,
     organizationId,
     senderId,
-    senderType
+    senderType,
+    idempotencyKey
   } = params;
 
   try {
+    if (data.workflow?.status === 'Draft' && /^(onboarding|offboarding)_/.test(type)) {
+      return { success: true, skipped: true, reason: 'draft_workflow' };
+    }
+
     // Validate event type
     const eventConfig = getEventConfig(type);
     if (!eventConfig) {
@@ -267,10 +272,12 @@ export const notify = async (params) => {
             metadata,
             organizationId,
             senderId: resolvedSenderId,
-            senderType: resolvedSenderType
+            senderType: resolvedSenderType,
+            idempotencyKey
           });
         } catch (error) {
           logger.error('Error sending notification to recipient', { type, recipientId, error: error.message });
+          if (idempotencyKey) throw error;
         }
       }
     }

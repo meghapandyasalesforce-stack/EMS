@@ -29,7 +29,6 @@ const BUILDER_TABS = [
     { id: 'letters', label: 'Letter Generator', featureKeys: ['experienceLetter', 'relievingLetter', 'serviceCertificate', 'offerLetter'] },
 ];
 
-const BGV_VENDORS = import.meta.env.PROD ? ['manual'] : ['manual', 'stub_vendor'];
 const ESIGN_PROVIDERS = [
     { value: 'internal', label: 'Internal (built-in)' },
     { value: 'docusign', label: 'DocuSign (requires server credentials)' },
@@ -125,6 +124,7 @@ const LifecycleConfigurationPanel = () => {
     const [noticePeriodPolicy, setNoticePeriodPolicy] = useState({});
     const [fnfPolicy, setFnfPolicy] = useState({});
     const [bgvPolicy, setBgvPolicy] = useState({});
+    const [bgvVendors, setBgvVendors] = useState(['manual']);
     const [offerPolicy, setOfferPolicy] = useState({ defaultExpiryDays: 7 });
     const [esignProvider, setEsignProvider] = useState('internal');
     const [defaults, setDefaults] = useState({});
@@ -135,10 +135,11 @@ const LifecycleConfigurationPanel = () => {
     const load = useCallback(async () => {
         try {
             setLoading(true);
-            const [registryRes, onbTplRes, offTplRes] = await Promise.all([
+            const [registryRes, onbTplRes, offTplRes, adaptersRes] = await Promise.all([
                 axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/registry`, { withCredentials: true }),
                 axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/templates/onboarding`, { withCredentials: true }).catch(() => ({ data: { data: [] } })),
                 axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/templates/offboarding`, { withCredentials: true }).catch(() => ({ data: { data: [] } })),
+                axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/adapters`, { withCredentials: true }).catch(() => null),
             ]);
             const { data } = registryRes;
             if (!data.success) throw new Error(data.message);
@@ -150,6 +151,7 @@ const LifecycleConfigurationPanel = () => {
             setNoticePeriodPolicy(settings.noticePeriodPolicy || {});
             setFnfPolicy(settings.fnfPolicy || {});
             setBgvPolicy(settings.bgvPolicy || { vendor: 'manual' });
+            setBgvVendors(adaptersRes?.data?.data?.bgv || ['manual']);
             setOfferPolicy(settings.offerPolicy || { defaultExpiryDays: 7 });
             setEsignProvider(settings.esignProvider || 'internal');
             setDefaults(settings.defaults || {});
@@ -451,7 +453,10 @@ const LifecycleConfigurationPanel = () => {
                                     <label className="text-sm text-gray-700">
                                         Vendor
                                         <select value={bgvPolicy.vendor || 'manual'} onChange={(e) => setBgvPolicy((p) => ({ ...p, vendor: e.target.value }))} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
-                                            {BGV_VENDORS.map((v) => <option key={v} value={v}>{v}</option>)}
+                                            {bgvPolicy.vendor && !bgvVendors.includes(bgvPolicy.vendor) && (
+                                                <option value={bgvPolicy.vendor} disabled>{bgvPolicy.vendor} (unavailable)</option>
+                                            )}
+                                            {bgvVendors.map((v) => <option key={v} value={v}>{v === 'manual' ? 'Manual HR verification' : v}</option>)}
                                         </select>
                                     </label>
                                 </div>

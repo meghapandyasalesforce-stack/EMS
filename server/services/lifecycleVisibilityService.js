@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 import Employee from '../models/employee.model.js';
 import { OnboardingWorkflow, OffboardingWorkflow } from '../models/onboarding.model.js';
 
-const OPEN_WF = { $nin: ['Completed', 'Cancelled'] };
+const OPEN_WF = { $nin: ['Completed', 'Cancelled', 'Draft'] };
 const OPEN_TASK = { $nin: ['Completed', 'Cancelled'] };
 
 export function actorIdSet(roleCtx) {
@@ -154,7 +154,7 @@ export async function enrichOnboardingVisibility(roleCtx) {
         hasBuddyAssignments = Boolean(await OnboardingWorkflow.exists({
             organizationId,
             isTemplate: { $ne: true },
-            status: { $nin: ['Cancelled'] },
+            status: { $nin: ['Cancelled', 'Draft'] },
             $or: [
                 { assignedBuddy: { $in: actorOids } },
                 {
@@ -255,7 +255,7 @@ export async function enrichOffboardingVisibility(roleCtx) {
  * @returns {{ query: object, postFilter?: (docs) => docs }}
  */
 export async function buildOnboardingViewQuery(organizationId, roleCtx, view = 'self') {
-    const base = { organizationId, isTemplate: { $ne: true } };
+    const base = { organizationId, isTemplate: { $ne: true }, ...(!roleCtx.isHR && !roleCtx.isAdmin ? { status: { $ne: 'Draft' } } : {}) };
     const actors = actorIdSet(roleCtx);
     const actorOids = toObjectIds(actors);
     const normalized = normalizeLifecycleView(view, roleCtx);
@@ -332,7 +332,7 @@ export async function buildOnboardingViewQuery(organizationId, roleCtx, view = '
         return {
             query: {
                 ...base,
-                status: { $nin: ['Cancelled'] },
+                status: { $nin: ['Cancelled', 'Draft'] },
                 $or: [
                     { assignedBuddy: { $in: actorOids.length ? actorOids : [null] } },
                     {
@@ -357,7 +357,7 @@ export async function buildOnboardingViewQuery(organizationId, roleCtx, view = '
 }
 
 export async function buildOffboardingViewQuery(organizationId, roleCtx, view = 'self') {
-    const base = { organizationId };
+    const base = { organizationId, ...(!roleCtx.isHR && !roleCtx.isAdmin ? { status: { $ne: 'Draft' } } : {}) };
     const actors = actorIdSet(roleCtx);
     const actorOids = toObjectIds(actors);
     const normalized = normalizeLifecycleView(view, roleCtx, { allowBuddy: false });
@@ -421,7 +421,7 @@ export async function buildOffboardingViewQuery(organizationId, roleCtx, view = 
     if (!roleCtx.employeeId) {
         return { query: { ...base, employeeId: null }, view: 'self' };
     }
-    return { query: { ...base, employeeId: roleCtx.employeeId }, view: 'self' };
+    return { query: { ...base, employeeId: roleCtx.employeeId, status: { $nin: ['Draft', 'Cancelled'] } }, view: 'self' };
 }
 
 export function normalizeLifecycleView(view, roleCtx, { allowBuddy = true } = {}) {

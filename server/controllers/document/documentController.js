@@ -452,6 +452,10 @@ export const uploadOffboardingExperienceLetter = asyncHandler(async (req, res) =
         return res.status(404).json({ success: false, message: 'Offboarding workflow not found' });
     }
 
+    if (workflow.status === 'Draft') {
+        return res.status(409).json({ success: false, message: 'Publish the offboarding workflow before issuing the experience letter.' });
+    }
+
     const file = req.file || req.files?.[0];
     if (!file) {
         return res.status(400).json({ success: false, message: 'Please choose an experience letter file' });
@@ -467,17 +471,6 @@ export const uploadOffboardingExperienceLetter = asyncHandler(async (req, res) =
 
     const employeeId = workflow.employeeId?._id || workflow.employeeId;
     const s3Url = await uploadDocumentFileToS3(file, organizationId, employeeId);
-
-    await Document.updateMany(
-        {
-            organizationId,
-            relatedTo: 'Employee',
-            relatedId: employeeId,
-            'metadata.additionalInfo.documentPurpose': 'EXPERIENCE_LETTER',
-            isActive: true,
-        },
-        { $set: { isActive: false } },
-    );
 
     const document = new Document({
         organizationId,
@@ -508,15 +501,13 @@ export const uploadOffboardingExperienceLetter = asyncHandler(async (req, res) =
             },
         },
     });
-    await document.save();
-
     workflow.experienceLetter = {
         canonicalDocumentId: document._id,
         name: document.name,
         fileName: document.fileName,
         fileUrl: document.fileUrl,
         mimeType: document.mimeType,
-        uploadedAt: document.createdAt,
+        uploadedAt: new Date(),
         uploadedBy,
         status: 'Issued',
     };
@@ -526,7 +517,41 @@ export const uploadOffboardingExperienceLetter = asyncHandler(async (req, res) =
         actor: uploadedBy,
         metadata: { documentId: document._id },
     });
-    await saveOffboardingWorkflow(workflow, organizationId, { actor: uploadedBy });
+    try {
+        await Document.db.transaction(async (session) => {
+            await document.save({ session });
+            await workflow.save({ session });
+            await Document.updateMany(
+                {
+                    organizationId,
+                    relatedTo: 'Employee',
+                    relatedId: employeeId,
+                    'metadata.additionalInfo.documentPurpose': 'EXPERIENCE_LETTER',
+                    isActive: true,
+                    _id: { $ne: document._id },
+                },
+                { $set: { isActive: false } },
+                { session },
+            );
+        });
+    } catch (error) {
+        // A driver-level unknown commit outcome may already have persisted the file reference.
+        if (!error.hasErrorLabel?.('UnknownTransactionCommitResult')) {
+            await deleteFile(s3Url).catch(cleanupError => logger.warn('Unused experience letter cleanup failed', {
+                workflowId: workflow._id, error: cleanupError.message,
+            }));
+        }
+        throw error;
+    }
+
+    // Recalculate only after committing the replacement and retiring the previous letter.
+    try {
+        await saveOffboardingWorkflow(workflow, organizationId, { actor: uploadedBy });
+    } catch (error) {
+        logger.warn('Experience letter saved; offboarding progress will be refreshed by automation', {
+            workflowId: workflow._id, error: error.message,
+        });
+    }
     notify({
         type: 'offboarding_experience_letter_issued',
         organizationId,

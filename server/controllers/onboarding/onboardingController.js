@@ -1,9 +1,13 @@
 import { OnboardingWorkflow, OnboardingTemplate, OffboardingWorkflow } from '../../models/onboarding.model.js';
 import Employee from '../../models/employee.model.js';
+import { lifecycleNotesForViewer, lifecycleWorkflowForEmployee } from '../../services/lifecycleWorkflowAccess.js';
+import { loadLifecycleWorkflowPage } from '../../services/lifecycleWorkflowPageService.js';
 import { getOrganizationId, addOrganizationFilter } from '../../helpers/organizationHelper.js';
 import {
     createEmployeeOnboardingWorkflow,
     notifyOnboardingStarted,
+    provisionPublishedOnboardingGoals,
+    provisionPublishedOnboardingBgv,
     silenceCurrentOnboardingReminders,
     applyProgressToWorkflow,
     addActivity,
@@ -23,6 +27,7 @@ import {
     buildOffboardingDashboardStats,
     createEmployeeOffboardingWorkflow,
     saveOffboardingWorkflow,
+    provisionPublishedOffboardingInterviews,
 } from '../../services/offboardingService.js';
 import {
     enrichOnboardingVisibility,
@@ -40,6 +45,7 @@ import {
     assertFeatureEnabled,
     assertAnyFeatureEnabled,
     LifecycleFeatureDisabledError,
+    getOrCreateLifecycleSettings,
 } from '../../services/lifecycleConfigService.js';
 
 const requireFeature = (req, key, label) => assertFeatureEnabled(getOrganizationId(req), key, label);
@@ -57,7 +63,7 @@ const notifyOnboarding = (params) => {
 };
 
 const populateWorkflow = (query) => query
-    .populate('employeeId', 'name lastName email employeeId department jobTitle dateOfJoining managerId')
+    .populate('employeeId', 'name lastName email employeeId department jobTitle position joiningDate workLocation location managerId')
     .populate('assignedHR', 'name email jobTitle')
     .populate('assignedBuddy', 'name email jobTitle')
     .populate('assignedManager', 'name email jobTitle')
@@ -80,21 +86,25 @@ const lightPopulate = (query) => query
 const getNotificationEmployee = (workflow) =>
     Employee.findById(workflow?.employeeId).select('_id name lastName').lean();
 
+function sanitizeLifecycleNotes(workflow, roleCtx) {
+    const data = lifecycleWorkflowForEmployee(workflow, roleCtx?.employeeId);
+    const employeeId = String(roleCtx?.employeeId || '');
+    const workflowEmployee = String(workflow.employeeId?._id || workflow.employeeId || '');
+    const workflowManager = String(workflow.assignedManager?._id || workflow.assignedManager || '');
+    const managesEmployee = employeeId && (workflowManager === employeeId
+        || roleCtx?.directReportIds?.some(id => String(id) === workflowEmployee));
+    if (managesEmployee && employeeId !== workflowEmployee) {
+        data.notes = lifecycleNotesForViewer(workflow.notes, employeeId, 'manager');
+    }
+    return data;
+}
+
 /** Strip internal notes (and optionally tasks) for non-HR viewers. */
 const sanitizeWorkflowForViewer = (workflow, roleCtx, view = 'self') => {
     if (!workflow) return workflow;
     if (roleCtx?.isHR || roleCtx?.isAdmin) return workflow;
 
-    const data = typeof workflow.toObject === 'function'
-        ? workflow.toObject({ virtuals: true })
-        : { ...workflow };
-
-    data.notes = (data.notes || []).filter((note) => {
-        if (!note.visibility || note.visibility === 'all' || note.visibility === 'employee') return true;
-        if (note.visibility === 'manager' && roleCtx?.isManager) return true;
-        return false;
-    });
-
+    const data = sanitizeLifecycleNotes(workflow, roleCtx);
     const normalized = normalizeLifecycleView(view, roleCtx);
     if (normalized === 'buddy' || normalized === 'self' || (!roleCtx?.isManager && !roleCtx?.canViewTasks)) {
         data.tasks = sanitizeTasksForLifecycleView(data, roleCtx, normalized);
@@ -109,7 +119,7 @@ const saveWorkflowAndBroadcast = async (workflow, organizationId, { recalculate 
     const wasCompleted = workflow.status === 'Completed';
     if (recalculate) {
         await synchronizeWorkflowDocuments(workflow);
-        applyProgressToWorkflow(workflow);
+        applyProgressToWorkflow(workflow, await getOrCreateLifecycleSettings(organizationId));
     }
 
     if (!wasCompleted && workflow.status === 'Completed') {
@@ -127,17 +137,10 @@ const saveWorkflowAndBroadcast = async (workflow, organizationId, { recalculate 
     } catch (err) {
         const stale = err?.name === 'VersionError' || /No matching document found/i.test(err?.message || '');
         if (!stale) throw err;
-        const fresh = await OnboardingWorkflow.findById(workflow._id);
-        if (!fresh) throw err;
-        if (workflow.expectedCompletionDate) fresh.expectedCompletionDate = workflow.expectedCompletionDate;
-        if (workflow.assignedManager) fresh.assignedManager = workflow.assignedManager;
-        if (recalculate) {
-            await synchronizeWorkflowDocuments(fresh);
-            applyProgressToWorkflow(fresh);
-        }
-        await fresh.save();
-        emitOnboardingChangedAsync(organizationId, fresh._id);
-        return;
+        throw Object.assign(new Error('This onboarding workflow changed. Reload it and retry your update.'), {
+            statusCode: 409,
+            code: 'LIFECYCLE_WORKFLOW_CHANGED',
+        });
     }
     emitOnboardingChangedAsync(organizationId, workflow._id);
 
@@ -193,7 +196,8 @@ export const createOnboardingWorkflow = asyncHandler(async (req, res) => {
         if (templateId) existing.templateId = templateId;
 
         // Re-creating without "save as draft" should publish a stuck Draft so the employee can see it.
-        if (existing.status === 'Draft' && !saveAsDraft) {
+        const publishingDraft = existing.status === 'Draft' && !saveAsDraft;
+        if (publishingDraft) {
             const effectiveStart = existing.scheduledStartDate || existing.joiningDate;
             const now = new Date();
             existing.status = effectiveStart && new Date(effectiveStart) > now ? 'Scheduled' : 'Not Started';
@@ -209,6 +213,10 @@ export const createOnboardingWorkflow = asyncHandler(async (req, res) => {
             actorName: req.employee?.name || req.user?.name || 'HR',
         });
         await saveWorkflowAndBroadcast(existing, organizationId);
+        if (publishingDraft) {
+            await provisionPublishedOnboardingBgv(existing, req.employee?._id || req.user?._id);
+            await provisionPublishedOnboardingGoals(existing, req.employee?._id || req.user?._id);
+        }
         if (!saveAsDraft) {
             await notifyOnboardingStarted(existing, organizationId, employee);
         }
@@ -229,8 +237,8 @@ export const createOnboardingWorkflow = asyncHandler(async (req, res) => {
         assignedManager,
         templateId,
         initiatedBy: req.employee?._id || req.user?._id,
-        joiningDate: joiningDate || employee.dateOfJoining,
-        scheduledStartDate: scheduledStartDate || joiningDate || employee.dateOfJoining,
+        joiningDate: joiningDate || employee.joiningDate || employee.dateOfJoining,
+        scheduledStartDate: scheduledStartDate || joiningDate || employee.joiningDate || employee.dateOfJoining,
         welcomeMessage,
         asDraft: Boolean(saveAsDraft),
     });
@@ -318,7 +326,7 @@ export const getMyOnboardingWorkflow = asyncHandler(async (req, res) => {
 
     const roleCtx = await getOnboardingRoleContext(req);
     const workflow = await populateWorkflow(OnboardingWorkflow.findOne({
-        employeeId, organizationId, isTemplate: { $ne: true },
+        employeeId, organizationId, isTemplate: { $ne: true }, status: { $ne: 'Draft' },
     }).sort({ createdAt: -1 }));
 
     if (!workflow) return res.status(404).json({ success: false, message: 'No onboarding workflow found' });
@@ -327,9 +335,17 @@ export const getMyOnboardingWorkflow = asyncHandler(async (req, res) => {
 
 export const getOnboardingDashboard = asyncHandler(async (req, res) => {
     const organizationId = getOrganizationId(req);
-    await synchronizeOnboardingWorkflows(organizationId);
-
     const baseRole = await getOnboardingRoleContext(req);
+    if (req.query.summary === '1' && (baseRole.isHR || baseRole.isAdmin)) {
+        const active = await OnboardingWorkflow.countDocuments({
+            organizationId, isTemplate: { $ne: true }, status: 'In Progress',
+        });
+        return res.json({ success: true, data: { stats: { active } } });
+    }
+    const isUnfilteredFirstPage = !req.query.search && !req.query.status && !req.query.department
+        && !req.query.location && !req.query.workflowId && (!req.query.page || req.query.page === '1');
+    if (isUnfilteredFirstPage) await synchronizeOnboardingWorkflows(organizationId);
+
     const roleCtx = await enrichOnboardingVisibility(baseRole);
     const { view: rawView } = req.query;
     const { query: workflowQuery, view, postFilter } = await buildOnboardingViewQuery(
@@ -338,26 +354,26 @@ export const getOnboardingDashboard = asyncHandler(async (req, res) => {
         rawView,
     );
 
-    const [rawWorkflows, templates, organizationStats] = await Promise.all([
-        populateWorkflow(OnboardingWorkflow.find(workflowQuery).sort({ updatedAt: -1 }).limit(80)),
-        OnboardingTemplate.find({ organizationId }).lean(),
+    const [{ workflows, selectedWorkflow, pagination }, templates, stats] = await Promise.all([
+        loadLifecycleWorkflowPage({
+            req, Model: OnboardingWorkflow, query: workflowQuery, view, postFilter, populate: populateWorkflow,
+        }),
+        roleCtx.isHR || roleCtx.isAdmin ? OnboardingTemplate.find({ organizationId }).lean() : Promise.resolve([]),
         roleCtx.isHR || roleCtx.isAdmin
             ? buildEnhancedDashboardStats(organizationId)
-            : Promise.resolve(null),
+            : OnboardingWorkflow.find(workflowQuery)
+                .select('employeeId assignedManager progress checklist managerActions milestones buddyCheckins tasks.assigneeRole tasks.assignedTo tasks.category tasks.status tasks.dueDate')
+                .lean()
+                .then(rows => buildRoleDashboardStats(postFilter ? postFilter(rows) : rows, roleCtx, view)),
     ]);
-
-    let workflows = rawWorkflows || [];
-    if (typeof postFilter === 'function') {
-        workflows = postFilter(workflows);
-    }
-
-    const stats = organizationStats || buildRoleDashboardStats(workflows, roleCtx, view);
     const sanitized = workflows.map((w) => sanitizeWorkflowForViewer(w, roleCtx, view));
 
     res.json({
         success: true,
         data: {
             workflows: sanitized,
+            selectedWorkflow: sanitizeWorkflowForViewer(selectedWorkflow, roleCtx, view),
+            pagination,
             templates,
             stats,
             view,
@@ -447,7 +463,17 @@ export const updateOnboardingWorkflow = asyncHandler(async (req, res) => {
 
 // ─── Tasks ───────────────────────────────────────────────────────────────────
 
-export const updateOnboardingTask = asyncHandler(async (req, res) => {
+const retryWorkflowTask = (update) => asyncHandler(async (req, res) => {
+    try {
+        return await update(req, res);
+    } catch (error) {
+        if (error.code !== 'LIFECYCLE_WORKFLOW_CHANGED') throw error;
+        // Re-read the workflow and reapply the requested mutation once.
+        return update(req, res);
+    }
+});
+
+export const updateOnboardingTask = retryWorkflowTask(async (req, res) => {
     const { id, taskId } = req.params;
     const organizationId = getOrganizationId(req);
     const actorEmployeeId = await resolveEmployeeIdFromRequest(req);
@@ -459,6 +485,9 @@ export const updateOnboardingTask = asyncHandler(async (req, res) => {
     if (!task) return res.status(404).json({ success: false, message: 'Task not found' });
 
     const roleCtx = await getOnboardingRoleContext(req);
+    if (workflow.status === 'Draft' && !roleCtx.isAdmin && !roleCtx.isHR) {
+        return res.status(404).json({ success: false, message: 'Workflow not found' });
+    }
     const assigneeId = task.assignedTo?._id?.toString() || task.assignedTo?.toString();
     const isAssignee = assigneeId && actorEmployeeId && assigneeId === actorEmployeeId.toString();
     const isWorkflowEmployee = workflow.employeeId?.toString() === actorEmployeeId?.toString()
@@ -562,6 +591,9 @@ export const updateOnboardingChecklistItem = asyncHandler(async (req, res) => {
     if (!item) return res.status(404).json({ success: false, message: 'Checklist item not found' });
 
     const roleCtx = await getOnboardingRoleContext(req);
+    if (workflow.status === 'Draft' && !roleCtx.isAdmin && !roleCtx.isHR) {
+        return res.status(404).json({ success: false, message: 'Workflow not found' });
+    }
     const assignedRole = item.assignedRole || 'employee';
     const roleTaskAssigned = (workflow.tasks || []).some((task) => {
         const assignedId = task.assignedTo?._id?.toString() || task.assignedTo?.toString();
@@ -680,6 +712,8 @@ export const performWorkflowAction = asyncHandler(async (req, res) => {
     await saveWorkflowAndBroadcast(workflow, organizationId);
 
     if (action === 'publish') {
+        await provisionPublishedOnboardingBgv(workflow, req.employee?._id || req.user?._id);
+        await provisionPublishedOnboardingGoals(workflow, req.employee?._id || req.user?._id);
         const employee = await getNotificationEmployee(workflow);
         await notifyOnboardingStarted(workflow, organizationId, employee);
     }
@@ -747,6 +781,9 @@ export const updateOnboardingTraining = asyncHandler(async (req, res) => {
     const previousStatus = module.status;
 
     const roleCtx = await getOnboardingRoleContext(req);
+    if (workflow.status === 'Draft' && !roleCtx.isAdmin && !roleCtx.isHR) {
+        return res.status(404).json({ success: false, message: 'Workflow not found' });
+    }
     const actorEmployeeId = await resolveEmployeeIdFromRequest(req);
     const isWorkflowEmployee = workflow.employeeId?.toString() === actorEmployeeId?.toString();
     if (!roleCtx.isHR && !roleCtx.isAdmin && !isWorkflowEmployee) {
@@ -814,7 +851,7 @@ export const signOnboardingPolicy = asyncHandler(async (req, res) => {
     const signerId = await resolveEmployeeIdFromRequest(req);
 
     const workflow = await OnboardingWorkflow.findOne({ _id: id, organizationId });
-    if (!workflow) return res.status(404).json({ success: false, message: 'Workflow not found' });
+    if (!workflow || workflow.status === 'Draft') return res.status(404).json({ success: false, message: 'Workflow not found' });
 
     const isWorkflowEmployee = workflow.employeeId?.toString() === signerId?.toString();
     if (!isWorkflowEmployee) {
@@ -867,6 +904,9 @@ export const updateBuddyCheckin = asyncHandler(async (req, res) => {
     if (!checkin) return res.status(404).json({ success: false, message: 'Check-in not found' });
 
     const roleCtx = await getOnboardingRoleContext(req);
+    if (workflow.status === 'Draft' && !roleCtx.isAdmin && !roleCtx.isHR) {
+        return res.status(404).json({ success: false, message: 'Workflow not found' });
+    }
     const actorEmployeeId = await resolveEmployeeIdFromRequest(req);
     const isAssignedBuddy = workflow.assignedBuddy?.toString() === actorEmployeeId?.toString();
     if (!roleCtx.isHR && !roleCtx.isAdmin && !isAssignedBuddy) {
@@ -902,6 +942,9 @@ export const updateManagerAction = asyncHandler(async (req, res) => {
     if (!action) return res.status(404).json({ success: false, message: 'Manager action not found' });
 
     const roleCtx = await getOnboardingRoleContext(req);
+    if (workflow.status === 'Draft' && !roleCtx.isAdmin && !roleCtx.isHR) {
+        return res.status(404).json({ success: false, message: 'Workflow not found' });
+    }
     const actorEmployeeId = await resolveEmployeeIdFromRequest(req);
     const isAssignedManager = workflow.assignedManager?.toString() === actorEmployeeId?.toString();
     if (!roleCtx.isHR && !roleCtx.isAdmin && !isAssignedManager) {
@@ -964,6 +1007,10 @@ export const sendOnboardingPing = asyncHandler(async (req, res) => {
 
     const workflow = await OnboardingWorkflow.findOne({ _id: id, organizationId });
     if (!workflow) return res.status(404).json({ success: false, message: 'Workflow not found' });
+
+    if (workflow.status === 'Draft') {
+        return res.status(409).json({ success: false, message: 'Publish the workflow before notifying the employee.' });
+    }
 
     const employeeId = workflow.employeeId?._id || workflow.employeeId;
     if (!employeeId) {
@@ -1236,7 +1283,7 @@ export const getOnboardingAnalytics = asyncHandler(async (req, res) => {
 // ─── Offboarding ─────────────────────────────────────────────────────────────
 
 const populateOffboardingWorkflow = (query) => query
-    .populate('employeeId', 'name lastName email employeeId department jobTitle dateOfJoining managerId')
+    .populate('employeeId', 'name lastName email employeeId department jobTitle position joiningDate workLocation location managerId')
     .populate('assignedHR', 'name email jobTitle')
     .populate('assignedManager', 'name email jobTitle')
     .populate('tasks.assignedTo', 'name email jobTitle')
@@ -1266,11 +1313,12 @@ const getOffboardingRoleContext = async (req) => {
     const isManager = base.isManager || Boolean(await OffboardingWorkflow.exists({
         organizationId: base.organizationId,
         assignedManager: base.employeeId,
+        status: { $ne: 'Draft' },
     }));
     const isAssignee = Boolean(await OffboardingWorkflow.exists({
         organizationId: base.organizationId,
         'tasks.assignedTo': base.employeeId,
-        status: { $nin: ['Completed', 'Cancelled'] },
+        status: { $nin: ['Completed', 'Cancelled', 'Draft'] },
     }));
     return {
         ...base,
@@ -1283,11 +1331,7 @@ const getOffboardingRoleContext = async (req) => {
 
 const sanitizeOffboardingWorkflow = (workflow, roleCtx) => {
     if (!workflow || roleCtx.isAdmin || roleCtx.isHR) return workflow;
-    const data = typeof workflow.toObject === 'function' ? workflow.toObject() : { ...workflow };
-    data.notes = (data.notes || []).filter((note) =>
-        ['all', 'employee'].includes(note.visibility)
-        || (note.visibility === 'manager' && roleCtx.isManager));
-    return data;
+    return sanitizeLifecycleNotes(workflow, roleCtx);
 };
 
 const offboardingActorId = (req, roleCtx) =>
@@ -1295,6 +1339,7 @@ const offboardingActorId = (req, roleCtx) =>
 
 const canAccessOffboardingWorkflow = (workflow, roleCtx) => {
     if (roleCtx.isAdmin || roleCtx.isHR) return true;
+    if (workflow.status === 'Draft') return false;
     const employeeId = workflow.employeeId?._id || workflow.employeeId;
     const managerId = workflow.assignedManager?._id || workflow.assignedManager;
     const hasAssignedTask = (workflow.tasks || []).some((task) =>
@@ -1310,6 +1355,7 @@ const canAccessOffboardingWorkflow = (workflow, roleCtx) => {
 
 const canUpdateOffboardingRoleItem = (workflow, item, roleCtx) => {
     if (roleCtx.isAdmin || roleCtx.isHR) return true;
+    if (workflow.status === 'Draft') return false;
     const actorId = roleCtx.employeeId?.toString();
     const assignedTo = item.assignedTo?._id || item.assignedTo;
     if (assignedTo?.toString() === actorId) return true;
@@ -1339,6 +1385,19 @@ const offboardingAssigneesBelongToOrganization = async (organizationId, ids) => 
     const count = await Employee.countDocuments({ organizationId, _id: { $in: uniqueIds } });
     return count === uniqueIds.length;
 };
+
+async function notifyOffboardingPublished(workflow, organizationId, employee) {
+    const recipient = employee || await Employee.findOne({ _id: workflow.employeeId, organizationId }).catch(error => {
+        logger.warn('Offboarding publication employee lookup failed', { error: error.message, workflowId: workflow._id });
+        return null;
+    });
+    sendOffboardingNotification('offboarding_workflow_initiated', organizationId, { workflow, employee: recipient });
+    for (const task of workflow.tasks || []) {
+        if (task.assignedTo) {
+            sendOffboardingNotification('offboarding_task_assigned', organizationId, { workflow, task, employee: recipient });
+        }
+    }
+}
 
 export const createOffboardingWorkflow = asyncHandler(async (req, res) => {
     const organizationId = getOrganizationId(req);
@@ -1388,12 +1447,7 @@ export const createOffboardingWorkflow = asyncHandler(async (req, res) => {
         saveAsDraft: Boolean(saveAsDraft),
     });
     emitOffboardingChangedAsync(organizationId, workflow._id);
-    sendOffboardingNotification('offboarding_workflow_initiated', organizationId, { workflow, employee });
-    for (const task of workflow.tasks || []) {
-        if (task.assignedTo) {
-            sendOffboardingNotification('offboarding_task_assigned', organizationId, { workflow, task, employee });
-        }
-    }
+    if (workflow.status !== 'Draft') await notifyOffboardingPublished(workflow, organizationId, employee);
     const populated = await populateOffboardingWorkflow(OffboardingWorkflow.findById(workflow._id));
     res.status(201).json({
         success: true,
@@ -1516,11 +1570,15 @@ export const performOffboardingAction = asyncHandler(async (req, res) => {
         recalculate: action !== 'cancel',
         actor: req.employee?._id || req.user?._id,
     });
+    if (action === 'publish') {
+        await provisionPublishedOffboardingInterviews(workflow, req.employee?._id || req.user?._id);
+        await notifyOffboardingPublished(workflow, organizationId);
+    }
     const populated = await populateOffboardingWorkflow(OffboardingWorkflow.findById(workflow._id));
     res.json({ success: true, message: `Workflow ${action} successful`, data: populated });
 });
 
-export const updateOffboardingTask = asyncHandler(async (req, res) => {
+export const updateOffboardingTask = retryWorkflowTask(async (req, res) => {
     const { id, taskId } = req.params;
     const organizationId = getOrganizationId(req);
     const roleCtx = await getOffboardingRoleContext(req);
@@ -1784,22 +1842,33 @@ export const addOffboardingNote = asyncHandler(async (req, res) => {
 export const getOffboardingDashboard = asyncHandler(async (req, res) => {
     const organizationId = getOrganizationId(req);
     const baseRole = await getOffboardingRoleContext(req);
+    if (req.query.summary === '1' && (baseRole.isHR || baseRole.isAdmin)) {
+        const active = await OffboardingWorkflow.countDocuments({
+            organizationId, status: { $in: ['Initiated', 'In Progress', 'Overdue'] },
+        });
+        return res.json({ success: true, data: { stats: { active } } });
+    }
     const roleCtx = await enrichOffboardingVisibility(baseRole);
     const { view: rawView } = req.query;
     const { query, view, postFilter } = await buildOffboardingViewQuery(organizationId, roleCtx, rawView);
 
-    let workflows = await populateOffboardingWorkflow(
-        OffboardingWorkflow.find(query).sort({ updatedAt: -1 }).limit(100),
-    );
-    if (typeof postFilter === 'function') {
-        workflows = postFilter(workflows);
-    }
+    const [{ workflows, selectedWorkflow, pagination }, dashboardRecords] = await Promise.all([
+        loadLifecycleWorkflowPage({
+            req, Model: OffboardingWorkflow, query, view, postFilter, populate: populateOffboardingWorkflow,
+        }),
+        OffboardingWorkflow.find(query)
+            .select('status lastWorkingDate assets.returned assets.status clearanceChecklist.mandatory clearanceChecklist.completed clearanceChecklist.assignedRole clearanceChecklist.status progress assignedManager tasks.assigneeRole tasks.assignedTo tasks.status')
+            .lean(),
+    ]);
+    const stats = buildOffboardingDashboardStats(postFilter ? postFilter(dashboardRecords) : dashboardRecords);
 
     res.json({
         success: true,
         data: {
             workflows: workflows.map((workflow) => sanitizeOffboardingWorkflow(workflow, roleCtx)),
-            stats: buildOffboardingDashboardStats(workflows),
+            selectedWorkflow: sanitizeOffboardingWorkflow(selectedWorkflow, roleCtx),
+            pagination,
+            stats,
             view,
             role: {
                 employeeId: roleCtx.employeeId,
@@ -1830,7 +1899,7 @@ export const getMyOffboardingWorkflow = asyncHandler(async (req, res) => {
     const workflow = await populateOffboardingWorkflow(OffboardingWorkflow.findOne({
         organizationId,
         employeeId: roleCtx.employeeId,
-        status: { $ne: 'Cancelled' },
+        status: { $nin: ['Cancelled', 'Draft'] },
     }).sort({ createdAt: -1 }));
     if (!workflow) return res.status(404).json({ success: false, message: 'No offboarding workflow found' });
     res.json({ success: true, data: sanitizeOffboardingWorkflow(workflow, roleCtx) });
@@ -1876,8 +1945,10 @@ export const getOffboardingAnalytics = asyncHandler(async (req, res) => {
 export const acceptOnboardingPolicy = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const organizationId = getOrganizationId(req);
-    const workflow = await OnboardingWorkflow.findOne({ _id: id, organizationId });
-    if (!workflow) return res.status(404).json({ success: false, message: 'Workflow not found' });
+    const employeeId = await resolveEmployeeIdFromRequest(req);
+    if (!employeeId) return res.status(404).json({ success: false, message: 'Workflow not found' });
+    const workflow = await OnboardingWorkflow.findOne({ _id: id, organizationId, employeeId });
+    if (!workflow || workflow.status === 'Draft') return res.status(404).json({ success: false, message: 'Workflow not found' });
     workflow.policyAccepted = true;
     workflow.policyAcceptedAt = new Date();
     addActivity(workflow, { action: 'policy_accepted', description: 'Company policies accepted', actor: req.employee?._id });
@@ -1893,6 +1964,7 @@ export const getMyOnboardingTasks = asyncHandler(async (req, res) => {
 
     let query = { organizationId, isTemplate: { $ne: true }, status: { $ne: 'Completed' } };
     if (!roleCtx.isHR && !roleCtx.isAdmin) {
+        query.status = { $nin: ['Completed', 'Draft'] };
         if (roleCtx.isManager) query.assignedManager = actorId;
         else if (roleCtx.isBuddy) query.assignedBuddy = actorId;
         else query.employeeId = roleCtx.employeeId;

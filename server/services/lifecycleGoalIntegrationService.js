@@ -68,7 +68,7 @@ export async function assignOnboardingGoals(workflow, goalsPayload, { actor, req
         metadata: { goalIds: created.map((g) => g._id) },
     });
 
-    await notify({
+    if (workflow.status !== 'Draft') await notify({
         type: 'lifecycle_goals_assigned',
         organizationId: workflow.organizationId,
         data: { workflowId: workflow._id, employeeId, count: created.length },
