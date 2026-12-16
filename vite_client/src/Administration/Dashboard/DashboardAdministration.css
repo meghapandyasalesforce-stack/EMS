@@ -464,6 +464,10 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
   box-shadow: 0 1px 2px #0e2b3d08;
 }
 
+.leadership-dashboard--cto .leadership-panel {
+  align-self: start;
+}
+
 .leadership-dashboard--cto .leadership-metric::after { content: none; }
 .leadership-dashboard--cto .leadership-header h1 { font-size: 24px; }
 .leadership-dashboard--cto .leadership-metric h2,
@@ -482,6 +486,7 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
 }
 
 .leadership-dashboard--cto .leadership-panel > :is(.leadership-panel-title, .mb-3) { margin-bottom: 8px; }
+.leadership-dashboard--cto .leadership-side-section > .leadership-panel-title { margin-bottom: 8px; }
 .leadership-dashboard--cto .leadership-panel .leadership-panel-title svg { width: 15px; height: 15px; }
 .leadership-dashboard--cto :is(.leadership-insight > p, .leadership-row-title, .leadership-row-description) { font-size: 13px; }
 .leadership-dashboard--cto .leadership-insight { padding-block: 3px; }
