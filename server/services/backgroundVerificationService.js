@@ -2,6 +2,7 @@
  * Background verification — vendor adapter architecture + manual checks.
  */
 
+import { Document } from '../models/document.model.js';
 import { BackgroundVerificationCase } from '../models/lifecycleGap.model.js';
 import { getOrCreateLifecycleSettings, isFeatureEnabled, assertFeatureEnabled } from './lifecycleConfigService.js';
 import { logLifecycleAudit } from './lifecycleAuditService.js';
@@ -112,6 +113,7 @@ export async function alignBgvCaseChecks(bgvCase, settings, { actor } = {}) {
 function checkProgressWeight(status) {
     switch (status) {
         case 'Clear':
+        case 'Verified':
         case 'Waived':
             return 1;
         case 'In Progress':
@@ -136,7 +138,7 @@ function computeBgvProgress(bgvCase) {
     if (!pool.length) {
         return { progress: status === 'In Progress' ? 25 : 0, status };
     }
-    const failed = pool.some((c) => c.status === 'Failed');
+    const failed = pool.some((c) => ['Failed', 'Rejected'].includes(c.status));
     const sum = pool.reduce((n, c) => n + checkProgressWeight(c.status), 0);
     const progress = Math.min(99, Math.round((sum / pool.length) * 100));
     return { progress, status: failed ? 'Failed' : status };
@@ -149,8 +151,12 @@ async function syncBgvProgressToWorkflow(bgvCase, { actor } = {}) {
     const { applyProgressToWorkflow, addActivity } = await import('./onboardingService.js');
     const { emitOnboardingChangedAsync } = await import('../helpers/backgroundTasks.js');
 
-    const workflow = await OnboardingWorkflow.findById(bgvCase.onboardingWorkflowId);
-    if (!workflow) return null;
+    const workflow = await OnboardingWorkflow.findOne({
+        _id: bgvCase.onboardingWorkflowId,
+        organizationId: bgvCase.organizationId,
+        status: { $nin: ['Draft', 'Cancelled'] },
+    });
+    if (!workflow || (workflow.backgroundVerificationCaseId && String(workflow.backgroundVerificationCaseId) !== String(bgvCase._id))) return null;
 
     const settings = await getOrCreateLifecycleSettings(bgvCase.organizationId);
     const { progress, status } = computeBgvProgress(bgvCase);
@@ -338,14 +344,14 @@ export function mapBgvProviderDecision(value) {
     return 'In Progress';
 }
 
-function deriveOverallStatus(checks) {
-    const mandatory = checks.filter((c) => c.mandatory !== false);
-    if (!mandatory.length) return 'Not Started';
-    if (mandatory.every((c) => c.status === 'Clear' || c.status === 'Waived')) return 'Clear';
-    if (mandatory.some((c) => c.status === 'Failed')) return 'Failed';
-    if (mandatory.some((c) => ['Initiated', 'In Progress'].includes(c.status))) return 'In Progress';
-    if (mandatory.some((c) => c.status === 'Discrepancy')) return 'Partially Clear';
-    return 'Not Started';
+export function deriveOverallStatus(checks) {
+    const mandatory = checks.filter(check => check.mandatory !== false);
+    const required = mandatory.length ? mandatory : checks;
+    if (!required.length) return 'Not Started';
+    if (required.every(check => ['Clear', 'Verified', 'Waived'].includes(check.status))) return 'Clear';
+    if (required.some(check => ['Failed', 'Rejected'].includes(check.status))) return 'Failed';
+    if (required.some(check => check.status === 'Discrepancy')) return 'Partially Clear';
+    return required.some(check => check.status !== 'Not Started') ? 'In Progress' : 'Not Started';
 }
 
 export async function createBgvCase({
@@ -364,12 +370,19 @@ export async function createBgvCase({
         throw new Error('Background verification is disabled. Enable it from Employee Lifecycle → Configure.');
     }
 
-    if (onboardingWorkflowId && !employeeId) {
-        const { OnboardingWorkflow } = await import('../models/onboarding.model.js');
-        const wf = await OnboardingWorkflow.findOne({ _id: onboardingWorkflowId, organizationId })
-            .select('employeeId')
-            .lean();
-        if (wf?.employeeId) employeeId = wf.employeeId;
+    if (onboardingWorkflowId) {
+        const workflow = await OnboardingWorkflow.findOne({
+            _id: onboardingWorkflowId, organizationId, status: { $nin: ['Draft', 'Cancelled', 'Completed'] },
+        }).select('employeeId backgroundVerificationCaseId').lean();
+        if (!workflow || (employeeId && String(workflow.employeeId) !== String(employeeId))) {
+            throw Object.assign(new Error('No matching active onboarding workflow was found.'), { statusCode: 404 });
+        }
+        if (workflow.backgroundVerificationCaseId || await BackgroundVerificationCase.exists({
+            organizationId, onboardingWorkflowId,
+        })) {
+            throw Object.assign(new Error('This onboarding workflow already has a verification case.'), { statusCode: 409 });
+        }
+        employeeId = workflow.employeeId;
     }
 
     const vendor = settings.bgvPolicy?.vendor || 'manual';
@@ -418,7 +431,7 @@ export async function createBgvCase({
     }
     if (vendorResult?.vendorCaseId) bgvCase.vendorCaseId = vendorResult.vendorCaseId;
     bgvCase.overallStatus = 'In Progress';
-    bgvCase.checks.forEach((c) => { c.status = 'Initiated'; c.initiatedAt = new Date(); });
+    bgvCase.checks.forEach((c) => { c.status = vendor === 'manual' ? 'Pending Employee Submission' : 'Initiated'; c.initiatedAt = new Date(); });
     await bgvCase.save();
 
     await logLifecycleAudit({
@@ -972,7 +985,11 @@ export async function getEmployeeBgvDashboard(organizationId, employeeId) {
         };
     }
 
-    const checks = bgvCase.checks || [];
+    const checks = (bgvCase.checks || []).map(check => (
+        bgvCase.vendor === 'manual' && ['Initiated', 'In Progress'].includes(check.status) && !check.submittedAt
+            ? { ...check.toObject(), status: 'Pending Employee Submission' }
+            : check
+    ));
     const totalVerifications = checks.length;
     const pending = checks.filter(c => c.status === 'Not Started' || c.status === 'Pending Employee Submission' || c.status === 'Draft Saved').length;
     const submitted = checks.filter(c => c.status === 'Submitted' || c.status === 'Pending Review').length;
@@ -998,6 +1015,8 @@ export async function getEmployeeBgvDashboard(organizationId, employeeId) {
         canSubmit: canEmployeeSubmitCheck(check),
         canEdit: canEmployeeEditCheck(check),
         canResubmit: canEmployeeResubmitCheck(check),
+        declarationAccepted: check.declarationAccepted,
+        references: check.references || [],
     }));
 
     return {
@@ -1017,30 +1036,32 @@ export async function getEmployeeBgvDashboard(organizationId, employeeId) {
     };
 }
 
-function canEmployeeSubmitCheck(check) {
-    const requiredDocs = getRequiredDocumentsForCheck(check.checkType);
+function hasEmployeeCheckEvidence(check) {
+    const requiredDocs = getRequiredDocumentsForCheck(check.checkType).filter(doc => doc.required);
     const uploadedDocs = check.documents || [];
-    const hasRequiredDocs = requiredDocs.length === 0 || uploadedDocs.length >= requiredDocs.length;
-    const hasVerificationData = check.checkType === 'employment' || check.checkType === 'education' || check.checkType === 'address'
+    const hasRequiredDocs = requiredDocs.every(required =>
+        uploadedDocs.some(doc => doc.name === required.name && doc.url),
+    );
+    const hasVerificationData = ['employment', 'education', 'address'].includes(check.checkType)
         ? check.verificationData && Object.keys(check.verificationData).length > 0
         : true;
-    const hasReferences = check.checkType === 'reference'
-        ? check.references && check.references.length >= 2
-        : true;
-    const hasDeclaration = check.checkType === 'criminal'
-        ? check.declarationAccepted
-        : true;
-    
-    return hasRequiredDocs && hasVerificationData && hasReferences && hasDeclaration &&
-        ['Not Started', 'Pending Employee Submission', 'Draft Saved'].includes(check.status);
+    return hasRequiredDocs && hasVerificationData
+        && (check.checkType !== 'reference' || check.references?.length >= 2)
+        && (check.checkType !== 'criminal' || check.declarationAccepted === true);
+}
+
+function canEmployeeSubmitCheck(check) {
+    return ['Not Started', 'Pending Employee Submission', 'Draft Saved'].includes(check.status)
+        && hasEmployeeCheckEvidence(check);
 }
 
 function canEmployeeEditCheck(check) {
-    return ['Not Started', 'Pending Employee Submission', 'Draft Saved', 'Additional Information Required'].includes(check.status);
+    return ['Not Started', 'Pending Employee Submission', 'Draft Saved', 'Additional Information Required', 'Rejected', 'Failed'].includes(check.status);
 }
 
 function canEmployeeResubmitCheck(check) {
-    return ['Additional Information Required', 'Rejected', 'Failed'].includes(check.status);
+    return ['Additional Information Required', 'Rejected', 'Failed'].includes(check.status)
+        && hasEmployeeCheckEvidence(check);
 }
 
 /**
@@ -1358,6 +1379,20 @@ export async function uploadBgvDocument(organizationId, bgvCaseId, checkId, { do
     const check = bgvCase.checks.id(checkId);
     if (!check) throw new Error('Check not found');
 
+    if (!documentUrl || !getRequiredDocumentsForCheck(check.checkType).some(doc => doc.name === documentName)) {
+        throw new Error('Choose a file for one of the listed verification documents.');
+    }
+    if (!await Document.exists({
+        organizationId, uploadedBy: bgvCase.employeeId, relatedId: bgvCase.employeeId,
+        isActive: true, fileUrl: documentUrl,
+    })) {
+        throw new Error('The uploaded document could not be verified for this employee.');
+    }
+    if (bgvCase.vendor === 'manual' && ['Initiated', 'In Progress'].includes(check.status) && !check.submittedAt) {
+        check.status = 'Pending Employee Submission';
+    }
+    if (!canEmployeeEditCheck(check)) throw new Error('This check is not accepting documents.');
+
     check.documents = check.documents || [];
     check.documents.push({
         url: documentUrl,
@@ -1369,7 +1404,6 @@ export async function uploadBgvDocument(organizationId, bgvCaseId, checkId, { do
         matchStatus: 'Pending',
     });
 
-    check.status = 'In Progress';
     check.lastUpdated = new Date();
 
     bgvCase.activityFeed = bgvCase.activityFeed || [];
@@ -1653,10 +1687,14 @@ export async function acceptCriminalDeclaration(organizationId, bgvCaseId, check
     const check = bgvCase.checks.id(checkId);
     if (!check) throw new Error('Check not found');
 
+    if (check.checkType !== 'criminal' || typeof accepted !== 'boolean') throw new Error('Invalid criminal declaration.');
+    if (bgvCase.vendor === 'manual' && ['Initiated', 'In Progress'].includes(check.status) && !check.submittedAt) {
+        check.status = 'Pending Employee Submission';
+    }
+    if (!canEmployeeEditCheck(check)) throw new Error('This declaration is not editable.');
     check.declarationAccepted = accepted;
     check.declarationAcceptedAt = new Date();
     check.declarationAcceptedBy = actor?._id;
-    check.status = accepted ? 'Pending Review' : check.status;
     check.lastUpdated = new Date();
 
     bgvCase.activityFeed = bgvCase.activityFeed || [];
@@ -1793,6 +1831,7 @@ export async function getHrBgvDashboard(organizationId, filters = {}) {
     }
 
     const query = { organizationId };
+    if (filters.workflowId) query.onboardingWorkflowId = filters.workflowId;
     if (filters.status) query.overallStatus = filters.status;
     if (filters.department) {
         const { Employee } = await import('../models/employee.model.js');
@@ -2368,7 +2407,14 @@ export async function submitCheckForReview(organizationId, bgvCaseId, checkId, {
     const check = bgvCase.checks.id(checkId);
     if (!check) throw new Error('Check not found');
 
-    check.status = 'Submitted';
+    if (bgvCase.vendor === 'manual' && ['Initiated', 'In Progress'].includes(check.status) && !check.submittedAt) {
+        check.status = 'Pending Employee Submission';
+    }
+    const resubmitting = canEmployeeResubmitCheck(check);
+    if (!resubmitting && !canEmployeeSubmitCheck(check)) {
+        throw new Error('Complete the required verification details and documents before submitting.');
+    }
+    check.status = resubmitting ? 'Resubmitted' : 'Submitted';
     check.submittedAt = new Date();
     check.submittedBy = actor?._id;
     if (notes) check.employeeNotes = notes;
@@ -2421,6 +2467,7 @@ export async function submitCheckForReview(organizationId, bgvCaseId, checkId, {
  * HR verifies a check
  */
 export async function verifyCheck(organizationId, bgvCaseId, checkId, { verified, notes, actor, req } = {}) {
+    if (typeof verified !== 'boolean') throw new Error('An explicit verification decision is required.');
     const bgvCase = await BackgroundVerificationCase.findOne({
         _id: bgvCaseId,
         organizationId,
@@ -2505,7 +2552,9 @@ export async function requestAdditionalInfo(organizationId, bgvCaseId, checkId, 
         metadata: { checkId, request },
     });
 
+    bgvCase.overallStatus = deriveOverallStatus(bgvCase.checks);
     await bgvCase.save();
+    await syncBgvProgressToWorkflow(bgvCase, { actor }).catch(() => {});
 
     await notify({
         type: 'bgv_additional_info_requested',

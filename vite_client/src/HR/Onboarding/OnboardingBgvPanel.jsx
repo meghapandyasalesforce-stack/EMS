@@ -127,38 +127,34 @@ const OnboardingBgvPanel = ({
     const [bgvCase, setBgvCase] = useState(null);
     const [expandedChecks, setExpandedChecks] = useState(new Set());
     const [featureDisabled, setFeatureDisabled] = useState(false);
+    const [loadError, setLoadError] = useState(false);
+    const linkedCaseId = workflow?.backgroundVerificationCaseId?._id || workflow?.backgroundVerificationCaseId;
 
-    const canInitiate = Boolean(isHRView || isOnboardingEmployee);
-    const canEdit = Boolean(isOnboardingEmployee && !isHRView);
+    const actionable = !['Draft', 'Cancelled', 'Completed'].includes(workflow?.status);
+    const canInitiate = actionable && Boolean(isHRView || isOnboardingEmployee);
+    const canEdit = actionable && isOnboardingEmployee && !isHRView;
     const canVerify = Boolean(isHRView);
 
     const load = useCallback(async () => {
         if (!workflowId && !employeeId) return;
         try {
             setLoading(true);
+            setLoadError(false);
             if (isHRView) {
-                const { data } = await axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/bgv/hr/dashboard`, {
-                    withCredentials: true,
-                });
-                if (data.data?.enabled === false) {
-                    setFeatureDisabled(true);
-                    setBgvCase(null);
-                    return;
+                let match = linkedCaseId ? { _id: linkedCaseId } : null;
+                if (!match) {
+                    const { data } = await axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/bgv/hr/dashboard`, {
+                        params: { workflowId },
+                        withCredentials: true,
+                    });
+                    if (data.data?.enabled === false) {
+                        setFeatureDisabled(true);
+                        setBgvCase(null);
+                        return;
+                    }
+                    match = data.data?.cases?.[0];
                 }
                 setFeatureDisabled(false);
-                const cases = data.data?.cases || [];
-                const targetEmp = String(employeeId || '');
-                const match = cases.find((c) => {
-                    const caseEmp = String(
-                        c.employee?._id
-                        || c.employee?.id
-                        || c.employeeId?._id
-                        || c.employeeId
-                        || '',
-                    );
-                    return targetEmp && caseEmp && caseEmp === targetEmp;
-                }) || cases.find((c) => String(c.onboardingWorkflowId?._id || c.onboardingWorkflowId || '') === String(workflowId))
-                  || null;
                 if (match?._id) {
                     const detail = await axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/bgv/hr/${match._id}/detail`, {
                         withCredentials: true,
@@ -185,23 +181,14 @@ const OnboardingBgvPanel = ({
                 setBgvCase(null);
             } else {
                 setBgvCase(null);
-                if (!isHRView && err.response?.status !== 404) {
-                    toast.error(err.response?.data?.message || 'Could not load background verification');
-                }
+                if (isHRView || err.response?.status !== 404) setLoadError(true);
             }
         } finally {
             setLoading(false);
         }
-    }, [workflowId, employeeId, isHRView]);
+    }, [workflowId, employeeId, isHRView, linkedCaseId]);
 
     useEffect(() => { load(); }, [load]);
-
-    useEffect(() => {
-        if (!isHRView) {
-            const interval = setInterval(load, 10000);
-            return () => clearInterval(interval);
-        }
-    }, [load, isHRView]);
 
     const createCase = async () => {
         try {
@@ -245,6 +232,10 @@ const OnboardingBgvPanel = ({
 
     if (loading) return <LoadingSpinner message="Loading BGV..." />;
 
+    if (loadError) {
+        return <div role="alert">Could not load background verification. <CmButton onClick={load}>Retry</CmButton></div>;
+    }
+
     if (featureDisabled) {
         return (
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-6 text-center">
@@ -261,7 +252,7 @@ const OnboardingBgvPanel = ({
         ? (bgvCase.overallStatus || workflow?.bgvStatus || 'Not Started')
         : 'Not Started';
     const blocksJoining = Boolean(workflow?.bgvBlocksJoining) && !['Clear', 'Waived'].includes(mirroredStatus);
-    const checks = bgvCase?.checks || bgvCase?.checks || [];
+    const checks = bgvCase?.checks || [];
     const displayEmployeeName = (employeeNameProp || [
         bgvCase?.employeeId?.name || bgvCase?.employee?.name || workflow?.employeeId?.name,
         bgvCase?.employeeId?.lastName || bgvCase?.employee?.lastName || workflow?.employeeId?.lastName,
@@ -287,30 +278,59 @@ const OnboardingBgvPanel = ({
     };
 
     // ─────────────────────────────────────────────────────────────────────
-    // HR dossier BGV tab — SpringVerify layout (ZIP/screenshot). Same
-    // handlers/state as before; employee view below is unchanged.
+    // HR case review and provider status.
     // ─────────────────────────────────────────────────────────────────────
     if (isHRView) {
         const clearedCount = checks.filter((c) =>
             ['Clear', 'Verified', 'Waived'].includes(String(c.status || '')),
         ).length;
-        const scorePct = typeof bgvCase?.integrityScore === 'number'
-            ? Math.round(bgvCase.integrityScore)
-            : checks.length
-                ? Math.round((clearedCount / checks.length) * 100)
-                : (mirroredStatus === 'Clear' ? 100 : 0);
-        const vendorLabel = bgvCase?.vendor || bgvCase?.provider || 'SpringVerify India HQ';
-        const packageLabel = bgvCase?.packageName || bgvCase?.screeningPackage || 'Comprehensive Tech L7';
-        const apiId = bgvCase?.externalId || bgvCase?.caseNumber || bgvCase?._id || '—';
-        const turnaround = bgvCase?.turnaroundDays
-            ? `${bgvCase.turnaroundDays} Business Days`
-            : '4 Business Days';
-        const expectedSignoff = bgvCase?.expectedCompletionDate
-            ? new Date(bgvCase.expectedCompletionDate).toLocaleDateString()
-            : (bgvCase?.updatedAt ? new Date(bgvCase.updatedAt).toLocaleDateString() : '—');
-        const inProgressCheck = checks.find((c) =>
-            /progress|review|submitted|initiated/i.test(String(c.status || '')),
-        );
+        const completedPercent = checks.length ? Math.round((clearedCount / checks.length) * 100) : 0;
+        const manual = bgvCase?.vendor === 'manual';
+        const vendorLabel = ({ manual: 'Manual HR review', springverify: 'SpringVerify', authbridge: 'AuthBridge', idfy: 'IDfy' })[bgvCase?.vendor] || bgvCase?.vendor;
+        const canSync = !manual && Boolean(bgvCase?.vendorCaseId);
+
+        const syncCase = async () => {
+            setSubmitting(true);
+            try {
+                await axios.post(`${ADMIN_LIFECYCLE_ENDPOINT}/bgv/${bgvCase._id}/sync`, {}, { withCredentials: true });
+                await load();
+                onUpdated?.();
+                toast.success('Provider status refreshed');
+            } catch (err) {
+                toast.error(err.response?.data?.message || 'Could not sync provider status');
+            } finally {
+                setSubmitting(false);
+            }
+        };
+
+        const downloadSummary = async () => {
+            try {
+                const { jsPDF } = await import('jspdf');
+                const pdf = new jsPDF();
+                const lines = [
+                    displayEmployeeName,
+                    `Verification: ${vendorLabel || 'Unavailable'}`,
+                    `Overall status: ${mirroredStatus}`,
+                    ...checks.map(check => `${resolveCheckTitle(check)}: ${check.status || 'Not Started'}`),
+                ].filter(Boolean);
+                pdf.setFontSize(16);
+                pdf.text('Background verification summary', 15, 20);
+                pdf.setFontSize(11);
+                let y = 32;
+                for (const line of lines) {
+                    const wrapped = pdf.splitTextToSize(line, 180);
+                    if (y + wrapped.length * 5 > 280) {
+                        pdf.addPage();
+                        y = 20;
+                    }
+                    pdf.text(wrapped, 15, y);
+                    y += wrapped.length * 5 + 2;
+                }
+                pdf.save('background-verification-summary.pdf');
+            } catch {
+                toast.error('Could not download the verification summary');
+            }
+        };
 
         const pipelineStatusLabel = (status) => {
             const s = String(status || 'Not Started');
@@ -352,24 +372,17 @@ const OnboardingBgvPanel = ({
                                     <FaShieldAlt />
                                 </span>
                                 <div className="min-w-0">
-                                    <h2 className="cm-dossier-bgv__title">SpringVerify Automated BGV Engine</h2>
-                                    <p className="cm-dossier-bgv__subtitle">
-                                        API Integration ID: #{String(apiId).slice(-12).toUpperCase()}
-                                        {' '}• Package: {packageLabel}
-                                    </p>
+                                    <h2 className="cm-dossier-bgv__title">{vendorLabel || 'Background verification'}</h2>
+                                    {bgvCase?.vendorCaseId && (
+                                        <p className="cm-dossier-bgv__subtitle">Provider case: {bgvCase.vendorCaseId}</p>
+                                    )}
                                 </div>
                             </div>
-                            {canInitiate && (
-                                <button
-                                    type="button"
-                                    className="cm-dossier-bgv__reinit"
-                                    onClick={createCase}
-                                    disabled={submitting}
-                                >
-                                    <FaPlus aria-hidden />
-                                    {hasCase
-                                        ? (submitting ? 'Working…' : 'Re-initiate Check')
-                                        : (submitting ? 'Starting…' : 'Initiate Check')}
+                            {hasCase && (
+                                <button type="button" className="cm-dossier-bgv__reinit" disabled={submitting}
+                                    onClick={canSync ? syncCase : load}>
+                                    <FaSync aria-hidden />
+                                    {canSync ? 'Sync provider status' : 'Refresh case'}
                                 </button>
                             )}
                         </div>
@@ -378,14 +391,14 @@ const OnboardingBgvPanel = ({
                             <div className="cm-dossier-bgv__empty">
                                 <FaFileAlt aria-hidden />
                                 <p className="font-semibold">
-                                    {canInitiate ? 'Start Background Verification' : 'Pending Initiation'}
+                                    {actionable ? 'Start Background Verification' : 'No verification case'}
                                 </p>
                                 <p className="text-sm text-[var(--dossier-muted,var(--cm-muted))]">
-                                    {canInitiate
+                                    {actionable
                                         ? 'Initiate background verification to start checks and update onboarding progress.'
                                         : 'Background verification has not been initiated yet.'}
                                 </p>
-                                {canInitiate && (
+                                {actionable && (
                                     <CmButton className="mt-3" onClick={createCase} disabled={submitting}>
                                         {submitting ? 'Starting…' : 'Start Background Verification'}
                                     </CmButton>
@@ -451,7 +464,8 @@ const OnboardingBgvPanel = ({
                                             const title = resolveCheckTitle(check);
                                             return (
                                                 <li key={`sum-${checkId}`}>
-                                                    <div className="cm-dossier-bgv__summary-row">
+                                                    <button type="button" className="cm-dossier-bgv__summary-row w-full text-left"
+                                                        aria-expanded={expandedChecks.has(checkId)} onClick={() => toggleExpand(checkId)}>
                                                         <span className="cm-dossier-bgv__summary-icon" aria-hidden>
                                                             <Icon />
                                                         </span>
@@ -463,7 +477,19 @@ const OnboardingBgvPanel = ({
                                                         <span className={summaryBadgeClass(check.status)}>
                                                             {check.status || 'Not Started'}
                                                         </span>
-                                                    </div>
+                                                        <FaChevronDown aria-hidden />
+                                                    </button>
+                                                    {expandedChecks.has(checkId) && (
+                                                        <BgvCheckDetail
+                                                            check={check}
+                                                            bgvCase={bgvCase}
+                                                            isHRView
+                                                            canVerify={actionable && manual && !['Clear', 'Verified', 'Rejected', 'Failed', 'Waived'].includes(check.status)}
+                                                            submitting={submitting}
+                                                            setSubmitting={setSubmitting}
+                                                            onUpdated={async () => { await load(); onUpdated?.(); }}
+                                                        />
+                                                    )}
                                                 </li>
                                             );
                                         })}
@@ -475,60 +501,31 @@ const OnboardingBgvPanel = ({
 
                     <aside className="cm-card cm-dossier-bgv__scorecard">
                         <div className="cm-dossier-bgv__scorecard-head">
-                            <h2 className="cm-dossier-bgv__title">Integrity Scorecard</h2>
+                            <h2 className="cm-dossier-bgv__title">Verification status</h2>
                             <FaShieldAlt className="text-[var(--dossier-primary,#00694f)]" aria-hidden />
                         </div>
                         <div className="cm-dossier-bgv__score-panel">
-                            <p className="cm-dossier-bgv__score-value">{scorePct}%</p>
+                            <p className="cm-dossier-bgv__score-value">{completedPercent}%</p>
                             <p className="cm-dossier-bgv__score-label">
-                                {scorePct >= 90 ? 'Green Clear Threshold' : mirroredStatus || 'In Progress'}
+                                {mirroredStatus}
                             </p>
                             <p className="cm-dossier-bgv__score-note">
-                                {clearedCount} of {checks.length || 0} checks clear
-                                {mirroredStatus === 'Clear'
-                                    ? ' — zero red flags across completed checks.'
-                                    : ' — screening in progress.'}
+                                {clearedCount} of {checks.length} checks clear, verified or waived
                             </p>
                         </div>
                         <dl className="cm-dossier-bgv__meta">
-                            <div>
-                                <dt>Vendor</dt>
-                                <dd>{vendorLabel}</dd>
-                            </div>
-                            <div>
-                                <dt>Turnaround Time</dt>
-                                <dd>{turnaround}</dd>
-                            </div>
-                            <div>
-                                <dt>Expected Signoff</dt>
-                                <dd className="cm-dossier-bgv__meta-accent">{expectedSignoff}</dd>
-                            </div>
-                            <div>
-                                <dt>Overall Status</dt>
-                                <dd>{mirroredStatus}</dd>
-                            </div>
-                        </dl>
-                        <div className="cm-dossier-bgv__score-actions">
-                            <button
-                                type="button"
-                                className="cm-dossier-bgv__download"
-                                onClick={() => toast.info('BGV report download will be available when the vendor PDF is ready.')}
-                            >
-                                <FaDownload aria-hidden />
-                                Download Full BGV Report (PDF)
-                            </button>
-                            {inProgressCheck && (
-                                <button
-                                    type="button"
-                                    className="cm-dossier-bgv__expedite"
-                                    onClick={() => {
-                                        toast.info(`${resolveCheckTitle(inProgressCheck)} is ${inProgressCheck.status || 'in progress'}.`);
-                                    }}
-                                >
-                                    Expedite {resolveCheckTitle(inProgressCheck)}
-                                </button>
+                            {vendorLabel && <div><dt>Verification method</dt><dd>{vendorLabel}</dd></div>}
+                            {bgvCase?.dueDate && (
+                                <div><dt>Due date</dt><dd>{new Date(bgvCase.dueDate).toLocaleDateString()}</dd></div>
                             )}
-                        </div>
+                        </dl>
+                        {hasCase && (
+                            <div className="cm-dossier-bgv__score-actions">
+                                <button type="button" className="cm-dossier-bgv__download" onClick={downloadSummary}>
+                                    <FaDownload aria-hidden /> Download verification summary (PDF)
+                                </button>
+                            </div>
+                        )}
                     </aside>
                 </div>
             </div>
@@ -536,7 +533,16 @@ const OnboardingBgvPanel = ({
     }
 
     return (
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-4">
+            {hasCase && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 className="text-base font-semibold text-slate-800">Background verification</h2>
+                        <p className="text-xs text-slate-600">Open a check to see its status and any actions you can take.</p>
+                    </div>
+                    <CmButton size="sm" onClick={load} disabled={submitting}>Refresh status</CmButton>
+                </div>
+            )}
             {blocksJoining && (
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-800">
                     <FaExclamationTriangle className="text-[10px]" />
@@ -587,16 +593,16 @@ const OnboardingBgvPanel = ({
                         const checkType = String(check.checkType || check.type || '').toLowerCase().trim();
                         const Icon = CHECK_ICONS[checkType] || FaFileAlt;
                         const isExpanded = expandedChecks.has(check.checkId || check._id);
-                        const canSubmit = check.canSubmit !== false && ['Not Started', 'Pending Employee Submission', 'Draft Saved'].includes(check.status);
-                        const canEdit = check.canEdit !== false && ['Not Started', 'Pending Employee Submission', 'Draft Saved', 'Additional Information Required'].includes(check.status);
-                        const canResubmit = check.canResubmit !== false && ['Additional Information Required', 'Rejected', 'Failed'].includes(check.status);
+                        const canSubmit = canEdit && check.canSubmit === true;
+                        const canResubmit = canEdit && check.canResubmit === true;
+                        const canEditCheck = canEdit && check.canEdit === true;
                         const checkSubject = resolveCheckSubject(check);
                         const checkTitle = resolveCheckTitle(check);
 
                         return (
                             <div key={check.checkId || check._id} className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_4px_12px_rgba(15,23,42,0.06)]">
-                                <div
-                                    className="cursor-pointer"
+                                <button type="button" className="w-full text-left"
+                                    aria-expanded={isExpanded}
                                     onClick={() => toggleExpand(check.checkId || check._id)}
                                 >
                                     <div className="px-4 py-3.5">
@@ -606,7 +612,7 @@ const OnboardingBgvPanel = ({
                                             </div>
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex flex-wrap items-center gap-2">
-                                                    <p className="truncate text-[15px] font-semibold text-slate-800">
+                                                    <p className="break-words text-sm font-semibold text-slate-800">
                                                         {checkTitle}
                                                     </p>
                                                     {check.status && (
@@ -630,7 +636,7 @@ const OnboardingBgvPanel = ({
                                             </div>
                                         </div>
                                     </div>
-                                </div>
+                                </button>
 
                                 {isExpanded && (
                                     <div className="space-y-3 border-t border-slate-100 bg-slate-50/40 p-3 sm:p-4">
@@ -698,13 +704,13 @@ const OnboardingBgvPanel = ({
                                             check={check}
                                             bgvCase={bgvCase}
                                             isHRView={isHRView}
-                                            canEdit={canEdit}
+                                            canEdit={canEditCheck}
                                             canSubmit={canSubmit}
                                             canResubmit={canResubmit}
                                             canVerify={canVerify}
                                             submitting={submitting}
                                             setSubmitting={setSubmitting}
-                                            onUpdated={load}
+                                            onUpdated={async () => { await load(); onUpdated?.(); }}
                                             disableDocumentUpload={disableDocumentUpload}
                                         />
                                     </div>
@@ -817,14 +823,16 @@ const BgvCheckDetail = ({ check, bgvCase, isHRView, canEdit, canSubmit, canResub
         if (firstUrl) window.open(firstUrl, '_blank', 'noopener,noreferrer');
     };
 
-    const handleDocumentUpload = async (e) => {
+    const handleDocumentUpload = async (e, documentName) => {
         const file = e.target.files[0];
         if (!file) return;
-        
+        e.target.value = '';
+
         try {
             setUploading(true);
             const formData = new FormData();
             formData.append('file', file);
+            formData.append('name', documentName);
             
             const uploadEndpoint = `${BOTH_DOCUMENT_ENDPOINT}/upload`;
             const { data } = await axios.post(uploadEndpoint, formData, {
@@ -837,8 +845,8 @@ const BgvCheckDetail = ({ check, bgvCase, isHRView, canEdit, canSubmit, canResub
                 : `${BOTH_LIFECYCLE_ENDPOINT}/employee/bgv/${bgvCase._id || bgvCase.bgvCaseId}/checks/${check.checkId || check._id}/upload`;
             
             await axios.post(docEndpoint, {
-                documentUrl: data.data.url,
-                documentName: file.name,
+                documentUrl: data.data.fileUrl,
+                documentName,
                 documentType: file.type,
             }, { withCredentials: true });
 
@@ -868,25 +876,29 @@ const BgvCheckDetail = ({ check, bgvCase, isHRView, canEdit, canSubmit, canResub
         }
     };
 
-    const requiredDocs = REQUIRED_DOCS[check.checkType] || [];
+    const requiredDocs = check.requiredDocuments || REQUIRED_DOCS[check.checkType] || [];
+    const supportsDraft = ['employment', 'education', 'address'].includes(check.checkType);
     const uploadedDocs = check.uploadedDocuments || check.documents || [];
 
     return (
         <div className={isHRView ? 'cm-dossier-bgv__check-body' : 'space-y-4'}>
+            {!isHRView && !canEdit && (
+                <p className="text-sm text-slate-600">Status: {check.status || 'Not Started'}. No action is available for this check right now.</p>
+            )}
             {check.infoRequest && (
                 <div className={isHRView ? 'cm-banner cm-banner--attention' : 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3.5'}>
                     <p className={isHRView ? 'flex items-center gap-2' : 'flex items-center gap-2 text-sm font-semibold text-rose-800'}>
                         <FaExclamationTriangle className="text-xs" />
                         Additional Information Required
                     </p>
-                    <p className={isHRView ? 'mt-1.5 text-sm' : 'mt-1.5 text-sm text-rose-700'} style={isHRView ? { color: 'var(--cm-tertiary-deep)' } : undefined}>{check.infoRequest.request}</p>
+                    <p className={isHRView ? 'mt-1.5 text-sm' : 'mt-1.5 text-sm text-rose-700'} style={isHRView ? { color: 'var(--cm-tertiary-deep)' } : undefined}>{typeof check.infoRequest === 'string' ? check.infoRequest : check.infoRequest.request}</p>
                 </div>
             )}
 
-            {check.hrRemarks && (
+            {(check.hrRemarks || check.hrNotes) && (
                 <div className={isHRView ? 'cm-dossier-bgv__inset' : 'rounded-xl border border-sky-200 bg-sky-50 px-4 py-3.5'}>
                     <p className={isHRView ? 'cm-label' : 'text-sm font-semibold text-sky-800'} style={isHRView ? { color: 'var(--cm-primary-deep)' } : undefined}>HR Remarks</p>
-                    <p className={isHRView ? 'mt-1 text-sm' : 'mt-1.5 text-sm text-sky-700'} style={isHRView ? { color: 'var(--cm-on-variant)' } : undefined}>{check.hrRemarks}</p>
+                    <p className={isHRView ? 'mt-1 text-sm' : 'mt-1.5 text-sm text-sky-700'} style={isHRView ? { color: 'var(--cm-on-variant)' } : undefined}>{check.hrRemarks || check.hrNotes}</p>
                 </div>
             )}
 
@@ -928,7 +940,7 @@ const BgvCheckDetail = ({ check, bgvCase, isHRView, canEdit, canSubmit, canResub
             {check.checkType === 'criminal' && canEdit && (
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
                     <h4 className="mb-4 text-sm font-semibold text-slate-800">Criminal Declaration</h4>
-                    <CriminalForm formData={formData} setFormData={setFormData} check={check} />
+                    <CriminalForm check={check} bgvCase={bgvCase} onUpdated={onUpdated} />
                 </div>
             )}
 
@@ -967,7 +979,7 @@ const BgvCheckDetail = ({ check, bgvCase, isHRView, canEdit, canSubmit, canResub
                                         <label className="cursor-pointer">
                                             <input
                                                 type="file"
-                                                onChange={handleDocumentUpload}
+                                                onChange={event => handleDocumentUpload(event, doc.name)}
                                                 disabled={uploading || submitting}
                                                 className="hidden"
                                             />
@@ -1046,23 +1058,18 @@ const BgvCheckDetail = ({ check, bgvCase, isHRView, canEdit, canSubmit, canResub
 
             <div className={isHRView ? 'cm-dossier-bgv__check-actions' : 'border-t border-slate-200 pt-4'}>
                 {canEdit && (
-                    <div className="flex flex-wrap gap-2.5">
-                        <button
-                            onClick={handleSaveDraft}
-                            disabled={submitting}
-                            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
-                        >
-                            Save Draft
-                        </button>
-                        {(canSubmit || canResubmit) && (
-                            <button
-                                onClick={handleSubmit}
-                                disabled={submitting}
-                                className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-sky-700 disabled:opacity-50"
-                            >
-                                {canResubmit ? 'Resubmit' : 'Submit'}
-                            </button>
+                    <div className="space-y-2">
+                        {!canSubmit && !canResubmit && (
+                            <p className="text-xs text-slate-600">Complete the required details and documents to submit this check.</p>
                         )}
+                        <div className="flex flex-wrap gap-2">
+                            {supportsDraft && (
+                                <CmButton variant="secondary" onClick={handleSaveDraft} disabled={submitting}>Save details</CmButton>
+                            )}
+                            <CmButton onClick={handleSubmit} disabled={submitting || (!canSubmit && !canResubmit)}>
+                                {canResubmit ? 'Resubmit for review' : 'Submit for review'}
+                            </CmButton>
+                        </div>
                     </div>
                 )}
                 {canVerify && !isHRView && (
@@ -1669,7 +1676,7 @@ const ReferenceForm = ({ formData, setFormData, references, bgvCase, check, onUp
     );
 };
 
-const CriminalForm = ({ formData, setFormData, check }) => {
+const CriminalForm = ({ check, bgvCase, onUpdated }) => {
     const [accepted, setAccepted] = useState(check.declarationAccepted || false);
 
     const handleAccept = async () => {
@@ -1680,6 +1687,7 @@ const CriminalForm = ({ formData, setFormData, check }) => {
                 { withCredentials: true }
             );
             setAccepted(!accepted);
+            onUpdated();
             toast.success(accepted ? 'Declaration declined' : 'Declaration accepted');
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to update declaration');

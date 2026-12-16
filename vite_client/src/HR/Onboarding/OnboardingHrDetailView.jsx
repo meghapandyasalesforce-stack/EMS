@@ -977,9 +977,11 @@ export default function OnboardingHrDetailView({
 
             {detailTab === 'bgv' && isFeatureEnabled('backgroundVerification') && (
                 <OnboardingBgvPanel
+                    workflow={wf}
                     workflowId={wf._id}
                     employeeId={emp?._id}
                     isHRView={isHr}
+                    isOnboardingEmployee={isOnboardingEmployee}
                     onUpdated={refreshWorkflow}
                 />
             )}

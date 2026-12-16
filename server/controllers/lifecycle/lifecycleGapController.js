@@ -290,8 +290,8 @@ export const getBgvCases = async (req, res) => {
 export const postBgvCase = async (req, res) => {
     try {
         const bgvCase = await createBgvCase({
-            organizationId: orgId(req),
             ...req.body,
+            organizationId: orgId(req),
             actor: actor(req),
             req,
         });
@@ -807,7 +807,7 @@ export const respondToInfoRequestHandler = async (req, res) => {
     try {
         const bgvCase = await respondToInfoRequest(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             {
                 response: req.body.response,
@@ -863,7 +863,7 @@ export const addReferenceHandler = async (req, res) => {
     try {
         const bgvCase = await addReference(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             {
                 name: req.body.name,
@@ -886,7 +886,7 @@ export const updateReferenceHandler = async (req, res) => {
     try {
         const bgvCase = await updateReference(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             req.params.referenceId,
             {
@@ -910,7 +910,7 @@ export const deleteReferenceHandler = async (req, res) => {
     try {
         const bgvCase = await deleteReference(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             req.params.referenceId,
             { actor: actor(req), req }
@@ -1055,7 +1055,7 @@ export const acceptCriminalDeclarationHandler = async (req, res) => {
     try {
         const bgvCase = await acceptCriminalDeclaration(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             {
                 accepted: req.body.accepted,
@@ -1074,7 +1074,7 @@ export const saveEmploymentDraftHandler = async (req, res) => {
     try {
         const bgvCase = await saveEmploymentDraft(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             {
                 previousCompany: req.body.previousCompany,
@@ -1098,7 +1098,7 @@ export const saveEducationDraftHandler = async (req, res) => {
     try {
         const bgvCase = await saveEducationDraft(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             {
                 educationRecords: req.body.educationRecords,
@@ -1116,7 +1116,7 @@ export const saveAddressDraftHandler = async (req, res) => {
     try {
         const bgvCase = await saveAddressDraft(
             orgId(req),
-            req.params.id,
+            req.params.bgvCaseId || req.params.id,
             req.params.checkId,
             {
                 currentAddress: req.body.currentAddress,

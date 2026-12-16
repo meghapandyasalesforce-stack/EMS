@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { Document } from '../../models/document.model.js';
 import Employee from '../../models/employee.model.js';
 import { LifecycleFormDefinition, LifecycleFormResponse } from '../../models/lifecycle.model.js';
 import { OnboardingWorkflow } from '../../models/onboarding.model.js';
@@ -7,7 +8,7 @@ import { canReadLifecycleLetter } from '../../services/lifecycleLetterService.js
 import { assertEmployeeClearanceUpdate, lifecycleNotesForViewer } from '../../services/lifecycleWorkflowAccess.js';
 import { completeManagerTask } from '../../services/lifecycleManagerService.js';
 import { saveFormResponseDraft } from '../../services/lifecycleFormService.js';
-import { canModifyEmployeeBgvCase, listBgvVendors, mapBgvProviderDecision } from '../../services/backgroundVerificationService.js';
+import { canModifyEmployeeBgvCase, computeBgvProgress, deriveOverallStatus, listBgvVendors, mapBgvProviderDecision, uploadBgvDocument } from '../../services/backgroundVerificationService.js';
 import { calculateProgressBreakdown } from '../../services/onboardingService.js';
 import { calculateOffboardingProgress } from '../../services/offboardingService.js';
 
@@ -65,6 +66,31 @@ describe('lifecycle critical guards', () => {
         expect(listBgvVendors()).not.toContain('stub_vendor');
         expect(mapBgvProviderDecision('completed')).toBe('In Progress');
         expect(mapBgvProviderDecision('verified')).toBe('Clear');
+    });
+
+    it('only attaches verification evidence owned by the case employee', async () => {
+        jest.spyOn(BackgroundVerificationCase, 'findOne').mockResolvedValue({
+            employeeId: 'employee',
+            checks: { id: () => ({ checkType: 'identity', status: 'Pending Employee Submission' }) },
+        });
+        const findDocument = jest.spyOn(Document, 'exists').mockResolvedValue(null);
+        await expect(uploadBgvDocument('org', 'case', 'check', {
+            documentName: 'Aadhaar',
+            documentUrl: 'https://files.example.test/identity.pdf',
+        })).rejects.toThrow('could not be verified');
+        expect(findDocument).toHaveBeenCalledWith(expect.objectContaining({
+            organizationId: 'org', uploadedBy: 'employee', relatedId: 'employee',
+        }));
+    });
+
+    it('reflects manual review results in onboarding progress', () => {
+        const checks = [{ status: 'Verified' }, { status: 'Additional Information Required' }];
+        expect(deriveOverallStatus(checks)).toBe('In Progress');
+        expect(computeBgvProgress({ checks, overallStatus: 'In Progress' })).toEqual({
+            progress: 50, status: 'In Progress',
+        });
+        expect(deriveOverallStatus([{ status: 'Verified' }, { status: 'Waived' }])).toBe('Clear');
+        expect(deriveOverallStatus([{ status: 'Rejected' }])).toBe('Failed');
     });
 
     it('keeps both workflows below 100% when a mandatory task remains on a large checklist', () => {
