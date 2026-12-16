@@ -474,6 +474,9 @@ const OnboardingBgvPanel = ({
                                                                 ? `${subject} • ${title}`
                                                                 : title}
                                                         </span>
+                                                        {checkType === 'criminal' && check.mandatory === false && (
+                                                            <span className="text-xs text-slate-600">Not required</span>
+                                                        )}
                                                         <span className={summaryBadgeClass(check.status)}>
                                                             {check.status || 'Not Started'}
                                                         </span>
@@ -535,12 +538,12 @@ const OnboardingBgvPanel = ({
     return (
         <div className="min-w-0 space-y-4">
             {hasCase && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 sm:px-4">
+                    <div className="min-w-0">
                         <h2 className="text-base font-semibold text-slate-800">Background verification</h2>
-                        <p className="text-xs text-slate-600">Open a check to see its status and any actions you can take.</p>
+                        <p className="mt-1 text-xs text-slate-600">Open a check to review its status or complete the required steps.</p>
                     </div>
-                    <CmButton size="sm" onClick={load} disabled={submitting}>Refresh status</CmButton>
+                    <CmButton variant="secondary" size="sm" onClick={load} disabled={submitting}>Refresh status</CmButton>
                 </div>
             )}
             {blocksJoining && (
@@ -621,8 +624,11 @@ const OnboardingBgvPanel = ({
                                                             {check.status}
                                                         </span>
                                                     )}
-                                                    {check.mandatory && (
-                                                        <span className="text-[11px] font-medium text-slate-400">Required</span>
+                                                    {check.mandatory === true && (
+                                                        <span className="text-[11px] font-medium text-slate-600">Required</span>
+                                                    )}
+                                                    {checkType === 'criminal' && check.mandatory === false && (
+                                                        <span className="text-[11px] font-medium text-slate-600">Not required</span>
                                                     )}
                                                 </div>
                                                 {checkSubject && (

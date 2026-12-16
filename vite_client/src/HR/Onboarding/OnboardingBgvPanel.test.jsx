@@ -111,3 +111,14 @@ it('shows a status message for a check that is awaiting review', async () => {
     expect(screen.getByText(/No action is available for this check/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit for review' })).not.toBeInTheDocument();
 });
+
+it('marks optional criminal verification as not required for the employee', async () => {
+    axios.get.mockResolvedValue({
+        data: { data: { ...savedCase, bgvCaseId: 'case', checks: [
+            { checkId: 'criminal', checkType: 'criminal', mandatory: false, status: 'Initiated' },
+        ] } },
+    });
+    render(<OnboardingBgvPanel workflow={workflow} workflowId={workflow._id} isOnboardingEmployee />);
+
+    expect(await screen.findByRole('button', { name: /Criminal Verification.*Not required/ })).toBeInTheDocument();
+});

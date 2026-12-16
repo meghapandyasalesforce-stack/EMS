@@ -650,7 +650,7 @@ export default function OnboardingHrDetailView({
         || overviewMilestones.find((m) => m.phase === 'upcoming');
 
     return (
-        <div ref={detailSectionRef} className="cm-detail-view cm-dossier">
+        <div ref={detailSectionRef} className={`cm-detail-view cm-dossier${isEmployeeView ? ' cm-dossier--self' : ''}`}>
             {(isHr || isManagerView) && (
                 <nav className="cm-dossier-crumbs" aria-label="Breadcrumb">
                     <button type="button" onClick={closeWorkflow} className="cm-dossier-crumbs__back">
