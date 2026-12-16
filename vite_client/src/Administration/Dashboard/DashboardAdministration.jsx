@@ -586,61 +586,62 @@ const DashboardAdministration = () => {
       <div className="page-shell">
         <div className="page-shell-inner">
           <div className="leadership-content">
-            <header className="leadership-header">
-              <div className="min-w-0">
-                <div className="leadership-context">
-                  <span>{formatUiLabel(executiveTitle)}</span>
-                  <time dateTime={format(new Date(), "yyyy-MM-dd")}>{format(new Date(), "dd MMM yyyy")}</time>
+            <div className="leadership-intro">
+              <header className="leadership-header">
+                <div className="min-w-0">
+                  <div className="leadership-context">
+                    <span>{formatUiLabel(executiveTitle)}</span>
+                    <time dateTime={format(new Date(), "yyyy-MM-dd")}>{format(new Date(), "dd MMM yyyy")}</time>
+                  </div>
+                  <h1>{view.title}</h1>
+                  <p className="leadership-greeting">{greeting}</p>
                 </div>
-                <h1>{view.title}</h1>
-                <p className="leadership-greeting">{greeting}</p>
-              </div>
-              <div className="leadership-header-actions">
-                <label className="leadership-search">
-                  <FiSearch aria-hidden="true" />
-                  <span className="sr-only">{searchLabel}</span>
-                  <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={searchLabel} />
-                </label>
-                <button type="button" className="leadership-icon-button" onClick={() => navigate("/helpdesk")} aria-label="HR helpdesk">
-                  <FiHeadphones aria-hidden="true" />
-                </button>
-              </div>
-            </header>
-
-            <section aria-label="Dashboard controls" className="leadership-tools">
-              <div className="leadership-tools-row">
-                <div role="group" aria-label="Reporting period" className="leadership-periods">
-                  {["week", "month", "quarter", "year"].map((period) => (
-                    <button key={period} type="button" aria-pressed={selectedPeriod === period} onClick={() => setSelectedPeriod(period)}>
-                      {formatUiLabel(period)}
-                    </button>
-                  ))}
+                <div className="leadership-header-actions">
+                  <label className="leadership-search">
+                    <FiSearch aria-hidden="true" />
+                    <span className="sr-only">{searchLabel}</span>
+                    <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={searchLabel} />
+                  </label>
+                  <button type="button" className="leadership-icon-button" onClick={() => navigate("/helpdesk")} aria-label="HR helpdesk">
+                    <FiHeadphones aria-hidden="true" />
+                  </button>
                 </div>
+              </header>
 
-              </div>
-              <div className="leadership-actions">
-                <button type="button" className="leadership-button leadership-button-primary" aria-label="Download executive report" onClick={handleDownloadExecutiveReport}>
-                  <FiDownload aria-hidden="true" />
-                  <span className="leadership-action-label">Download executive report</span>
-                  <span className="leadership-action-label-short" aria-hidden="true">Export report</span>
-                </button>
-                <button type="button" className="leadership-button" aria-label="Schedule board meeting" onClick={handleScheduleBoardMeeting}>
-                  <FiCalendar aria-hidden="true" />
-                  <span className="leadership-action-label">Schedule board meeting</span>
-                  <span className="leadership-action-label-short" aria-hidden="true">Board meeting</span>
-                </button>
-                {isCEO && (
-                  <>
-                    <button type="button" className="leadership-button" onClick={() => navigate("/admin/pending-approvals")}>
-                      <FiClipboard aria-hidden="true" /> Approvals queue
-                    </button>
-                    <button type="button" className="leadership-button" onClick={() => navigate("/organization/analytics")}>
-                      <FiBarChart2 aria-hidden="true" /> Organization analytics
-                    </button>
-                  </>
-                )}
-              </div>
-            </section>
+              <section aria-label="Dashboard controls" className="leadership-tools">
+                <div className="leadership-tools-row">
+                  <div role="group" aria-label="Reporting period" className="leadership-periods">
+                    {["week", "month", "quarter", "year"].map((period) => (
+                      <button key={period} type="button" aria-pressed={selectedPeriod === period} onClick={() => setSelectedPeriod(period)}>
+                        {formatUiLabel(period)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="leadership-actions">
+                  <button type="button" className="leadership-button leadership-button-primary" aria-label="Download executive report" onClick={handleDownloadExecutiveReport}>
+                    <FiDownload aria-hidden="true" />
+                    <span className="leadership-action-label">Download executive report</span>
+                    <span className="leadership-action-label-short" aria-hidden="true">Export report</span>
+                  </button>
+                  <button type="button" className="leadership-button" aria-label="Schedule board meeting" onClick={handleScheduleBoardMeeting}>
+                    <FiCalendar aria-hidden="true" />
+                    <span className="leadership-action-label">Schedule board meeting</span>
+                    <span className="leadership-action-label-short" aria-hidden="true">Board meeting</span>
+                  </button>
+                  {isCEO && (
+                    <>
+                      <button type="button" className="leadership-button" onClick={() => navigate("/admin/pending-approvals")}>
+                        <FiClipboard aria-hidden="true" /> Approvals queue
+                      </button>
+                      <button type="button" className="leadership-button" onClick={() => navigate("/organization/analytics")}>
+                        <FiBarChart2 aria-hidden="true" /> Organization analytics
+                      </button>
+                    </>
+                  )}
+                </div>
+              </section>
+            </div>
 
             <div className="leadership-sections">
               <section aria-label="Key metrics" className="leadership-metrics">
