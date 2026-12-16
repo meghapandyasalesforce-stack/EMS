@@ -26,9 +26,9 @@ export function unwrapSendSuccessPayload(body, fallback = {}) {
  *
  * Returns { employees, total } where `total` is pagination.total (full org count), not page length.
  */
-export const useEmployees = (options = {}) => {
+export const useEmployees = ({ reportErrors = false, ...options } = {}) => {
   return useQuery({
-    queryKey: ['employees'],
+    queryKey: reportErrors ? ['employees', 'lifecycle-roster'] : ['employees'],
     queryFn: async () => {
       const empty = { employees: [], total: 0 };
       const fromPaginated = (payload) => {
@@ -67,6 +67,7 @@ export const useEmployees = (options = {}) => {
         return fromPaginated(response.data);
       } catch (error) {
         if (error.response?.status === 503 || error.isBackendUnavailable) {
+          if (reportErrors) throw error;
           return empty;
         }
         if (error.response?.status === 403 || error.response?.status === 401) {
@@ -81,12 +82,11 @@ export const useEmployees = (options = {}) => {
             const response = await tryGet('/v1/employee');
             return fromPaginated(response.data);
           } catch (fallbackError) {
-            if (fallbackError.response?.status === 503 || fallbackError.isBackendUnavailable) {
-              return empty;
-            }
+            if (reportErrors) throw fallbackError;
             return empty;
           }
         }
+        if (reportErrors) throw error;
         return empty;
       }
     },

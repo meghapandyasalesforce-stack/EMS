@@ -344,7 +344,13 @@ export const getOnboardingDashboard = asyncHandler(async (req, res) => {
     }
     const isUnfilteredFirstPage = !req.query.search && !req.query.status && !req.query.department
         && !req.query.location && !req.query.workflowId && (!req.query.page || req.query.page === '1');
-    if (isUnfilteredFirstPage) await synchronizeOnboardingWorkflows(organizationId);
+    if (isUnfilteredFirstPage) {
+        await synchronizeOnboardingWorkflows(organizationId).catch(error => {
+            logger.warn('Onboarding synchronization failed while loading saved workflows', {
+                organizationId, error: error.message,
+            });
+        });
+    }
 
     const roleCtx = await enrichOnboardingVisibility(baseRole);
     const { view: rawView } = req.query;

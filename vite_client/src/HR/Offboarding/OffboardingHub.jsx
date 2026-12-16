@@ -174,6 +174,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
     const workflowIdParam = searchParams.get('id') || '';
     const viewParam = searchParams.get('view') || '';
     const [loading, setLoading] = useState(true);
+    const [dashboardError, setDashboardError] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [dashboard, setDashboard] = useState({ workflows: [], stats: {}, role: {} });
     const [selectedWorkflow, setSelectedWorkflow] = useState(null);
@@ -207,8 +208,9 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
         data: employeeData = { employees: [] },
         isLoading: employeesLoading,
         isFetching: employeesFetching,
+        isError: employeesError,
         refetch: refetchEmployees,
-    } = useEmployees({ enabled: isHRView });
+    } = useEmployees({ enabled: isHRView, reportErrors: true });
     const employees = useMemo(() => {
         const list = Array.isArray(employeeData?.employees)
             ? employeeData.employees
@@ -269,6 +271,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                 data.workflows = mine.data?.data ? [mine.data.data] : [];
             }
             if (request !== dashboardRequestRef.current) return;
+            setDashboardError(false);
             setDashboard(data);
             if (isHRView) onDashboardLoaded?.(data);
             setSelectedWorkflow((previous) => {
@@ -281,9 +284,11 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
         } catch (error) {
             if (request !== dashboardRequestRef.current) return;
             if (!isHRView && error.response?.status === 404) {
+                setDashboardError(false);
                 setDashboard({ workflows: [], stats: {}, role: {} });
                 setSelectedWorkflow(null);
             } else {
+                setDashboardError(true);
                 toast.error(error.response?.data?.message || 'Failed to load offboarding data');
             }
         } finally {
@@ -651,9 +656,21 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
 
     if (loading) return <LoadingSpinner message="Loading offboarding..." />;
 
+    if (dashboardError) {
+        return (
+            <div className="page-shell lifecycle-workspace hrms-lifecycle cm-hrms">
+                <div className="page-shell-inner">
+                    <CmEmpty title="Could not load offboarding workflows">
+                        <button type="button" className="mt-2 underline" onClick={() => fetchDashboard()}>Retry</button>
+                    </CmEmpty>
+                </div>
+            </div>
+        );
+    }
+
     if (!isHRView && isPersonalView && !workflow) {
         return (
-            <div className="page-shell hrms-lifecycle bg-transparent">
+            <div className="page-shell lifecycle-workspace hrms-lifecycle bg-transparent">
                 <div className="page-shell-inner space-y-4">
                     {showRoleToggles && (
                         <div className="flex justify-end">
@@ -682,7 +699,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
     const breakdown = workflow?.progressBreakdown || {};
 
     return (
-        <div className="page-shell hrms-lifecycle cm-hrms bg-transparent">
+        <div className="page-shell lifecycle-workspace hrms-lifecycle cm-hrms bg-transparent">
             <div className="page-shell-inner hrms-stack pb-10">
                 {!workflow && (
                 <header className="cm-offboard-hero">
@@ -805,7 +822,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             </div>
                         ) : (
                             <>
-                                <div className="space-y-3 p-4 sm:hidden">
+                                <div className="space-y-3 p-3 sm:p-4 lg:hidden">
                                     {filteredWorkflows.map((item) => {
                                         const fullName = `${item.employeeId?.name || ''} ${item.employeeId?.lastName || ''}`.trim();
                                         const pills = deriveClearancePills(item);
@@ -857,7 +874,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                     })}
                                 </div>
 
-                                <div className="hidden sm:block cm-offboard-table-wrap">
+                                <div className="hidden lg:block cm-offboard-table-wrap">
                                     <table className="cm-offboard-table">
                                         <thead>
                                             <tr>
@@ -1089,7 +1106,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             <Section id="offboarding-assets" icon={<FaBoxOpen />} title="Asset Return">
                                 <div className="space-y-3">
                                     {(workflow.assets || []).map((asset) => (
-                                        <div key={asset._id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                                        <div key={asset._id} className="flex flex-col items-start gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                                             <div>
                                                 <p className="font-medium">{asset.assetName || asset.assetType}</p>
                                                 <p className="text-xs text-gray-500">{asset.assetId || 'No serial number'}</p>
@@ -1136,7 +1153,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                 )}
                                 <div className="space-y-3">
                                     {(workflow.accessRevocation || []).map((item) => (
-                                        <div key={item._id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                                        <div key={item._id} className="flex flex-col items-start gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                                             <div><p className="font-medium">{item.system}</p><p className="text-xs text-gray-500">{item.accessType}</p></div>
                                             {(isHRView || role.isIT) ? (
                                                 <select
@@ -1504,7 +1521,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
 
             {showCreateModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <form onSubmit={createWorkflow} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
+                    <form onSubmit={createWorkflow} className="max-h-[90dvh] sm:max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                         <div className="mb-5 flex items-center justify-between">
                             <div><h3 className="text-xl font-bold">Initiate Offboarding</h3><p className="text-sm text-gray-500">Create an independent employee separation workflow.</p></div>
                             <button type="button" onClick={() => setShowCreateModal(false)} className="text-2xl text-gray-500">×</button>
@@ -1569,6 +1586,12 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                     </p>
                                 )}
                             </label>
+                                {employeesError && (
+                                    <p role="alert" className="text-sm text-red-700">
+                                        Could not load the employee list.{' '}
+                                        <button type="button" className="underline" onClick={() => refetchEmployees()}>Retry</button>
+                                    </p>
+                                )}
                             <label className="text-sm">Last working date *
                                 <input required type="date" value={createForm.lastWorkingDate} onChange={(event) => setCreateForm({ ...createForm, lastWorkingDate: event.target.value })} className="mt-1 w-full rounded-lg border p-2" />
                             </label>
@@ -1612,7 +1635,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             <input type="checkbox" checked={createForm.saveAsDraft} onChange={(event) => setCreateForm({ ...createForm, saveAsDraft: event.target.checked })} />
                             Save as draft
                         </label>
-                        <div className="mt-6 flex justify-end gap-3">
+                        <div className="mt-6 flex flex-wrap justify-end gap-3">
                             <button type="button" onClick={() => setShowCreateModal(false)} className="rounded-lg border px-4 py-2">Cancel</button>
                             <button disabled={submitting} type="submit" className="rounded-lg bg-theme-secondary px-4 py-2 text-white">
                                 {submitting ? 'Saving...' : createForm.saveAsDraft ? 'Save Draft' : 'Initiate Workflow'}
@@ -1624,13 +1647,13 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
 
             {pendingDelete && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+                    <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-xl">
                         <h3 className="text-lg font-bold text-gray-800">Delete offboarding workflow?</h3>
                         <p className="mt-2 text-sm text-gray-600">
                             This will delete the workflow for {pendingDelete.employeeId?.name || 'this employee'}.
                             Existing employee, document, asset and payroll records will not be deleted.
                         </p>
-                        <div className="mt-6 flex justify-end gap-3">
+                        <div className="mt-6 flex flex-wrap justify-end gap-3">
                             <button type="button" onClick={() => setPendingDelete(null)} className="rounded-lg border px-4 py-2">
                                 Keep Workflow
                             </button>

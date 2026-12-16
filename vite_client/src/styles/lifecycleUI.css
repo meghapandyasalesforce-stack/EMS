@@ -178,3 +178,51 @@
   font-weight: 600;
   color: #1f2937;
 }
+
+/* Keep lifecycle rosters usable until there is room for the desktop tables. */
+@media (max-width: 1023px) {
+  .lifecycle-workspace.cm-hrms .cm-roster-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .lifecycle-workspace.cm-hrms .cm-roster-toolbar__filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lifecycle-workspace.cm-hrms .cm-roster-toolbar__select {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 639px) {
+  .lifecycle-workspace .page-shell-inner {
+    overflow-wrap: anywhere;
+  }
+
+  .lifecycle-workspace :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .lifecycle-workspace.cm-hrms .cm-lifecycle-tab {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+  }
+
+  .lifecycle-workspace.cm-hrms .cm-offboard-hero {
+    padding: 1rem;
+  }
+
+  .lifecycle-workspace.cm-hrms .cm-dossier .cm-detail-tabs.cm-dossier-tabs {
+    flex-wrap: wrap;
+  }
+
+  .lifecycle-workspace.cm-hrms .cm-dossier .cm-dossier-tabs .cm-detail-tab {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+  }
+}

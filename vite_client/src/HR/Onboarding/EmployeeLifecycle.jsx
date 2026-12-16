@@ -165,11 +165,11 @@ const EmployeeLifecycle = () => {
     return (
         <>
             {!viewingDossier && (
-                <div className="page-shell hrms-lifecycle cm-hrms bg-transparent pt-3">
+                <div className="page-shell lifecycle-workspace hrms-lifecycle cm-hrms bg-transparent pt-3">
                     <div className="page-shell-inner space-y-3">
                         <section className={isHrShell ? 'cm-lifecycle-hero' : 'space-y-4'}>
                             {/* Row 1 — title + actions (ZIP hub header) */}
-                            <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                                 <div className="min-w-0 space-y-1.5">
                                     {isHrShell && <nav className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--cm-muted)]">
                                         <span>Dashboard</span>
@@ -193,7 +193,7 @@ const EmployeeLifecycle = () => {
                                 </div>
 
                                 {isHrShell && lifecycle === 'onboarding' && (
-                                    <div className="flex flex-wrap items-center gap-2.5 shrink-0 md:justify-end">
+                                    <div className="flex flex-wrap items-center gap-2.5 lg:max-w-[55%] lg:justify-end">
                                         {spotlight && (
                                             <button
                                                 type="button"

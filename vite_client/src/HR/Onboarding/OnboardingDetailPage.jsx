@@ -218,7 +218,7 @@ const OnboardingDetailPage = () => {
     };
 
     return (
-        <div className="page-shell min-h-screen bg-transparent transition-all duration-300">
+        <div className="page-shell lifecycle-workspace min-h-screen bg-transparent transition-all duration-300">
             <div className="page-shell-inner hrms-stack">
                 {/* Header */}
                 <div>
@@ -228,7 +228,7 @@ const OnboardingDetailPage = () => {
                     >
                         <FaArrowLeft /> Back to Workflows
                     </button>
-                    <div className="flex justify-between items-start">
+                    <div className="flex flex-wrap justify-between items-start gap-3">
                         <div>
                             <h1 className="text-3xl font-bold text-gray-800">
                                 {workflow.employeeId?.name || 'Employee'} Onboarding
@@ -340,7 +340,7 @@ const OnboardingDetailPage = () => {
                                 <div className="space-y-4">
                                     {workflow.tasks.map((task, index) => (
                                         <div key={task._id || index} className="border rounded-lg p-4 hover:shadow-md transition">
-                                            <div className="flex justify-between items-start mb-2">
+                                            <div className="flex flex-wrap justify-between items-start gap-3 mb-2">
                                                 <div className="flex-1">
                                                     <h3 className="font-semibold text-gray-800">{task.title}</h3>
                                                     {task.description && (
@@ -480,7 +480,7 @@ const OnboardingDetailPage = () => {
             {/* Add Task Modal */}
             {showAddTaskModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+                    <div className="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90dvh] sm:max-h-[90vh] overflow-y-auto">
                         <h3 className="text-xl font-semibold mb-4">Add New Task</h3>
                         <form onSubmit={addTask} className="space-y-4">
                             <div>
@@ -533,7 +533,7 @@ const OnboardingDetailPage = () => {
                                     ))}
                                 </select>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
                                     <select

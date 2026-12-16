@@ -81,6 +81,7 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
     const detailTab = searchParams.get('detailTab') || 'overview';
     const isHRView = isAdmin || userIsHR;
     const [loading, setLoading] = useState(true);
+    const [dashboardError, setDashboardError] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [dashboard, setDashboard] = useState(null);
     const [selectedWorkflow, setSelectedWorkflow] = useState(null);
@@ -145,7 +146,7 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
         return () => window.removeEventListener('ems:onboarding-create', openCreate);
     }, [isHRView, searchParams, setSearchParams]);
 
-    const { data: employeeData = { employees: [] } } = useEmployees({ enabled: isHRView });
+    const { data: employeeData = { employees: [] }, isLoading: employeesLoading, isError: employeesError, refetch: refetchEmployees } = useEmployees({ enabled: isHRView, reportErrors: true });
     const employees = employeeData?.employees ?? [];
     const hrAssignees = useMemo(() => filterHrAssignees(employees), [employees]);
 
@@ -184,6 +185,7 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                 data.workflows = mine.data?.data ? [mine.data.data] : [];
             }
             if (request !== dashboardRequestRef.current) return;
+            setDashboardError(false);
             setDashboard(data);
             if (isHRView) onDashboardLoaded?.(data);
             setSelectedWorkflow((previous) => {
@@ -196,9 +198,11 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
         } catch (error) {
             if (request !== dashboardRequestRef.current) return;
             if (!isHRView && error.response?.status === 404) {
+                setDashboardError(false);
                 setDashboard({ workflows: [], stats: {}, role: {} });
                 setSelectedWorkflow(null);
             } else {
+                setDashboardError(true);
                 toast.error(error.response?.data?.message || 'Failed to load onboarding data');
             }
         } finally {
@@ -762,10 +766,22 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
 
     if (loading) return <LoadingSpinner message="Loading onboarding..." />;
 
+    if (dashboardError) {
+        return (
+            <div className="page-shell lifecycle-workspace hrms-lifecycle cm-hrms">
+                <div className="page-shell-inner">
+                    <CmEmpty title="Could not load onboarding workflows">
+                        <button type="button" className="mt-2 underline" onClick={() => fetchDashboard()}>Retry</button>
+                    </CmEmpty>
+                </div>
+            </div>
+        );
+    }
+
     /* ── Employee with no workflow, or unpublished draft only ── */
     if (!isHRView && !isManagerView && !loading && (!wf || wf?.status === 'Draft')) {
         return (
-            <div className="page-shell hrms-lifecycle bg-transparent">
+            <div className="page-shell lifecycle-workspace hrms-lifecycle bg-transparent">
                 <div className="page-shell-inner space-y-4">
                     {showRoleToggles && (
                         <div className="flex justify-end">
@@ -806,7 +822,7 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
     }
 
     return (
-        <div className="page-shell hrms-lifecycle cm-hrms bg-transparent">
+        <div className="page-shell lifecycle-workspace hrms-lifecycle cm-hrms bg-transparent">
             <div className="page-shell-inner hrms-stack pb-10">
 
                 {/* ── Header ── */}
@@ -1269,16 +1285,16 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
             {/* Create Workflow Modal */}
             {showCreateModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
-                        <div className="border-b border-gray-100 px-6 py-4">
+                    <div className="flex max-h-[90dvh] sm:max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+                        <div className="shrink-0 border-b border-gray-100 px-4 py-3 sm:px-6 sm:py-4">
                             <h3 className="text-lg font-bold text-[var(--cm-inverted)]">Start Employee Onboarding</h3>
                             <p className="mt-1 text-sm text-gray-500">Select employee, assignees, and joining date. Workflow stays Scheduled until joining date.</p>
                         </div>
                         <form onSubmit={createWorkflow} className="flex min-h-0 flex-1 flex-col">
-                            <div className="space-y-4 overflow-y-auto px-6 py-5">
+                            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
                             <div>
                                 <label className="text-sm font-medium">Employee *</label>
-                                <select required className="mt-1 w-full rounded-lg border border-gray-200 p-2.5" value={createForm.employeeId}
+                                <select required disabled={employeesLoading || (employeesError && !employees.length)} className="mt-1 w-full rounded-lg border border-gray-200 p-2.5" value={createForm.employeeId}
                                     onChange={(e) => {
                                         const employeeId = e.target.value;
                                         const emp = employees.find((row) => String(row._id || row.id) === String(employeeId));
@@ -1322,6 +1338,12 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                                         </option>
                                     ))}
                                 </select>
+                                {employeesError && (
+                                    <p role="alert" className="text-sm text-red-700">
+                                        Could not load the employee list.{' '}
+                                        <button type="button" className="underline" onClick={() => refetchEmployees()}>Retry</button>
+                                    </p>
+                                )}
                             </div>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div>
@@ -1418,7 +1440,7 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                                 Save as draft (don&apos;t notify yet)
                             </label>
                             </div>
-                            <div className="flex justify-end gap-3 border-t border-gray-100 bg-gray-50 px-6 py-4">
+                            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-gray-100 bg-gray-50 px-4 py-3 sm:gap-3 sm:px-6 sm:py-4">
                                 <button type="button" onClick={() => setShowCreateModal(false)}
                                     className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium">Cancel</button>
                                 <button type="submit" disabled={submitting}
@@ -1432,12 +1454,12 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
             )}
             {showCancelConfirm && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+                    <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-4 sm:p-6 shadow-xl">
                         <h3 className="text-lg font-bold text-gray-900">Cancel onboarding workflow?</h3>
                         <p className="mt-2 text-sm text-gray-600">
                             This stops the workflow permanently. Completed workflows cannot be restored from this action.
                         </p>
-                        <div className="mt-6 flex justify-end gap-3">
+                        <div className="mt-6 flex flex-wrap justify-end gap-3">
                             <button type="button" onClick={() => setShowCancelConfirm(false)}
                                 className="rounded-lg border px-4 py-2 text-sm">Keep Workflow</button>
                             <button type="button" disabled={submitting}
