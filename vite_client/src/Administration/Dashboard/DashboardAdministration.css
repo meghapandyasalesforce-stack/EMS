@@ -451,6 +451,25 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
   gap: 12px;
 }
 
+.leadership-dashboard--cto .leadership-technology-details {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.leadership-technology-details > summary {
+  padding: 12px 14px;
+  border: 1px solid #dce4e8;
+  border-radius: 9px;
+  background: white;
+  color: var(--ui-primary-deep, #2a6b55);
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.leadership-technology-details[open] > summary {
+  margin-bottom: 12px;
+}
+
 .leadership-dashboard--cto :is(.leadership-metrics, .leadership-overview, .leadership-technology-row, .leadership-technology-actions) {
   display: contents;
 }

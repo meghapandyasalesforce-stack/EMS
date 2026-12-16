@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
@@ -74,6 +74,7 @@ const DashboardAdministration = () => {
   const user = useSelector((state) => state.auth.user);
   const employee = useSelector((state) => state.employeeDetails.employee);
   const [selectedPeriod, setSelectedPeriod] = useState("month");
+  const technologyDetailsRef = useRef(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   const profile = useMemo(() => mergeSessionProfile(user, employee), [user, employee]);
@@ -588,7 +589,13 @@ const DashboardAdministration = () => {
                 <label className="leadership-search">
                   <FiSearch aria-hidden="true" />
                   <span className="sr-only">Search insights, projects, and departments</span>
-                  <input type="search" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Search insights, projects, departments" />
+                  <input type="search" value={searchTerm} onChange={(e) => {
+                    const value = e.target.value;
+                    setSearchTerm(value);
+                    if (value.trim() && technologyDetailsRef.current) {
+                      technologyDetailsRef.current.open = true;
+                    }
+                  }} placeholder="Search insights, projects, departments" />
                 </label>
                 <button type="button" className="leadership-icon-button" onClick={() => navigate("/helpdesk")} aria-label="HR helpdesk">
                   <FiHeadphones aria-hidden="true" />
@@ -684,21 +691,24 @@ const DashboardAdministration = () => {
               )}
 
               {viewKey === "cto" ? (
-                <>
-                  <div className="leadership-technology-row leadership-technology-row--thirds">
-                    {panels.insights}
-                    {panels.trend}
-                    {showForecast && panels.forecast}
-                  </div>
-                  <div className="leadership-technology-row leadership-technology-row--operations">
-                    {panels.roster}
-                    {panels.departments}
-                    <div className="leadership-technology-actions">
-                      {panels.portfolio}
-                      {panels.approvals}
+                <details ref={technologyDetailsRef} className="leadership-technology-details">
+                  <summary>Detailed analytics and approvals</summary>
+                  <div className="leadership-sections">
+                    <div className="leadership-technology-row leadership-technology-row--thirds">
+                      {panels.insights}
+                      {panels.trend}
+                      {showForecast && panels.forecast}
+                    </div>
+                    <div className="leadership-technology-row leadership-technology-row--operations">
+                      {panels.roster}
+                      {panels.departments}
+                      <div className="leadership-technology-actions">
+                        {panels.portfolio}
+                        {panels.approvals}
+                      </div>
                     </div>
                   </div>
-                </>
+                </details>
               ) : (
                 <div className="leadership-detail-grid">
                   {panels.insights}
