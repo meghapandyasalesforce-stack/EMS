@@ -427,11 +427,11 @@
 
 
 /* Keep the existing navigation and branding in the reference's dark teal palette. */
-body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light) {
+body:has(.leadership-dashboard:not(.leadership-dashboard--cto)) [data-hrms-sidebar]:not(.ui-shell-sidebar--light) {
   background: radial-gradient(ellipse at 100% 105%, #1a6957 0%, #103b3f 33%, #092b34 68%);
 }
 
-body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light) :is(.hrms-sidebar-nav__link, .hrms-sidebar-nav__child).is-active {
+body:has(.leadership-dashboard:not(.leadership-dashboard--cto)) [data-hrms-sidebar]:not(.ui-shell-sidebar--light) :is(.hrms-sidebar-nav__link, .hrms-sidebar-nav__child).is-active {
   border-radius: 10px;
   background: #157a43;
   color: #fff;
@@ -441,51 +441,34 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
 
 /* Technology overview */
 .leadership-dashboard--cto {
-  --cto-ink: #09263d;
-  --cto-teal: #006b70;
-  --cto-action: #007c80;
-  --cto-line: #d5e9ec;
-  --ui-heading: var(--cto-ink);
-  --ui-primary-deep: var(--cto-teal);
   min-height: 100%;
-  background: radial-gradient(ellipse at 83% 0%, #e9f8f8, transparent 58%),
-    linear-gradient(145deg, #f8fbfc, #edf9fa);
-  color: var(--cto-ink);
-}
-
-body:has(.leadership-dashboard--cto) [data-hrms-sidebar]:not(.ui-shell-sidebar--light) {
-  background: linear-gradient(160deg, #063f4b, #075660 66%, #087780);
-}
-
-body:has(.leadership-dashboard--cto) [data-hrms-sidebar]:not(.ui-shell-sidebar--light)
-  :is(.hrms-sidebar-nav__link, .hrms-sidebar-nav__child).is-active {
-  background: #087d83;
-  color: white;
+  background: var(--ui-page-bg);
+  color: var(--ui-heading);
 }
 
 .leadership-dashboard--cto > .page-shell { padding-block: clamp(16px, 2vw, 28px); background: transparent; }
 .leadership-dashboard--cto .leadership-content,
 .leadership-dashboard--cto .leadership-sections { gap: clamp(12px, 1.35cqi, 20px); }
 .leadership-dashboard--cto .leadership-header { padding-inline: 0; }
-.leadership-dashboard--cto .leadership-context > span { background: #d8f2f1; }
+.leadership-dashboard--cto .leadership-context > span { background: var(--ui-tertiary); }
 .leadership-dashboard--cto .leadership-header h1 { font-size: clamp(26px, 2.7cqi, 38px); }
 .leadership-dashboard--cto .leadership-greeting { font-size: clamp(14px, 1.4cqi, 19px); }
 
 .leadership-dashboard--cto :is(.leadership-button, .leadership-search, .leadership-icon-button) {
-  border-color: var(--cto-line);
+  border-color: var(--ui-outline-subtle);
   border-radius: 12px;
-  background: #f9fcfd;
+  background: var(--ui-neutral-elevated);
 }
 
-.leadership-dashboard--cto :is(.leadership-button, .leadership-icon-button):hover { background: #e6f4f5; }
-.leadership-dashboard--cto .leadership-periods { background: #e7f0f4; }
-.leadership-dashboard--cto .leadership-periods button { color: var(--cto-ink); }
+.leadership-dashboard--cto :is(.leadership-button, .leadership-icon-button):hover { background: var(--ui-tertiary); }
+.leadership-dashboard--cto .leadership-periods { background: var(--ui-card-surface); }
+.leadership-dashboard--cto .leadership-periods button { color: var(--ui-heading); }
 .leadership-dashboard--cto :is(.leadership-button-primary, .leadership-periods button[aria-pressed="true"]) {
-  background: var(--cto-action);
-  border-color: var(--cto-action);
-  color: white;
+  background: var(--ui-primary-btn);
+  border-color: var(--ui-primary-btn);
+  color: var(--ui-on-primary);
 }
-.leadership-dashboard--cto .leadership-button-primary:hover { background: #006568; }
+.leadership-dashboard--cto .leadership-button-primary:hover { background: var(--ui-primary-btn-hover); }
 
 .leadership-dashboard--cto .leadership-sections {
   display: grid;
@@ -498,35 +481,35 @@ body:has(.leadership-dashboard--cto) [data-hrms-sidebar]:not(.ui-shell-sidebar--
 .leadership-dashboard--cto :is(.leadership-metric, .leadership-panel) {
   grid-column: 1 / -1;
   padding: clamp(14px, 1.5cqi, 23px);
-  border-color: var(--cto-line);
+  border-color: var(--ui-outline-subtle);
   border-radius: 16px;
-  background: #f9fcfd;
-  box-shadow: 0 4px 12px #135f6c0b;
+  background: var(--ui-neutral-elevated);
+  box-shadow: var(--ui-shadow-md);
 }
 
 .leadership-dashboard--cto .leadership-metric {
-  background: linear-gradient(150deg, #f8fcfd, #d9f1f1);
+  background: linear-gradient(150deg, var(--ui-neutral-elevated), var(--ui-tertiary));
   padding-inline: clamp(16px, 2.8cqi, 38px);
 }
 .leadership-dashboard--cto .leadership-metric::after { content: none; }
 .leadership-dashboard--cto :is(.leadership-metric-icon, .leadership-panel-title > svg) { display: none; }
 .leadership-dashboard--cto .leadership-metric h2,
 .leadership-dashboard--cto .leadership-panel-title { font-size: clamp(16px, 1.4cqi, 21px); }
-.leadership-dashboard--cto .leadership-metric-value { color: var(--cto-teal); font-size: clamp(28px, 2.8cqi, 40px); }
+.leadership-dashboard--cto .leadership-metric-value { color: var(--ui-primary-deep); font-size: clamp(28px, 2.8cqi, 40px); }
 .leadership-dashboard--cto :is(.leadership-metric-caption, .leadership-row-description) { font-size: clamp(12px, 1.1cqi, 15px); }
 
 .leadership-dashboard--cto :is(.leadership-project-row, .leadership-alert-row) {
   padding-block: 9px;
   border-radius: 10px;
 }
-.leadership-dashboard--cto .leadership-project-row { background: #e4f4f4; padding-inline-start: 14px; }
+.leadership-dashboard--cto .leadership-project-row { background: var(--ui-tertiary); padding-inline-start: 14px; }
 .leadership-dashboard--cto .leadership-project-row::before { content: none; }
-.leadership-dashboard--cto .leadership-alert-row { background: #fbedf2; }
-.leadership-dashboard--cto .leadership-alert-row:hover { background: #f9e0e9; }
-.leadership-dashboard--cto .leadership-alert-row::before { background: #e93f59; inset-block: 10px; }
+.leadership-dashboard--cto .leadership-alert-row { background: var(--ui-danger-soft); }
+.leadership-dashboard--cto .leadership-alert-row:hover { background: color-mix(in srgb, var(--ui-danger-soft), var(--ui-danger) 8%); }
+.leadership-dashboard--cto .leadership-alert-row::before { background: var(--ui-danger); inset-block: 10px; }
 .leadership-dashboard--cto .leadership-side-section > .leadership-panel-title { margin-bottom: 10px; }
-.leadership-dashboard--cto [aria-label="Approval shortcuts"] button { background: #f0f7f8; border-color: transparent; }
-.leadership-dashboard--cto [aria-label="Approval shortcuts"] button:hover { background: #e1f2f3; }
+.leadership-dashboard--cto [aria-label="Approval shortcuts"] button { background: var(--ui-card-surface); border-color: transparent; }
+.leadership-dashboard--cto [aria-label="Approval shortcuts"] button:hover { background: var(--ui-tertiary); }
 
 .leadership-dashboard--cto .leadership-chart-frame {
   --leadership-chart-height: clamp(105px, 10cqi, 153px);
@@ -537,10 +520,10 @@ body:has(.leadership-dashboard--cto) [data-hrms-sidebar]:not(.ui-shell-sidebar--
 .leadership-dashboard--cto .leadership-chart-bar {
   width: min(68%, 112px);
   border-radius: 7px;
-  background: #63c4b6;
+  background: var(--ui-primary);
 }
-.leadership-dashboard--cto .leadership-chart > li:nth-child(3n) .leadership-chart-bar { background: #89dece; }
-.leadership-dashboard--cto .leadership-chart > :is(li:first-child, li:last-child) .leadership-chart-bar { background: #007d81; }
+.leadership-dashboard--cto .leadership-chart > li:nth-child(3n) .leadership-chart-bar { background: color-mix(in srgb, var(--ui-primary), var(--ui-neutral-elevated) 40%); }
+.leadership-dashboard--cto .leadership-chart > :is(li:first-child, li:last-child) .leadership-chart-bar { background: var(--ui-primary-deep); }
 .leadership-dashboard--cto :is(.leadership-chart-value, .leadership-chart-month) { font-size: clamp(10px, 1cqi, 15px); }
 .leadership-dashboard--cto .leadership-chart-month { overflow-wrap: anywhere; }
 
