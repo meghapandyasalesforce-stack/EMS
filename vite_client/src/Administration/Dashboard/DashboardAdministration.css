@@ -451,7 +451,7 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
   gap: 12px;
 }
 
-.leadership-dashboard--cto :is(.leadership-metrics, .leadership-overview, .leadership-technology-row) {
+.leadership-dashboard--cto :is(.leadership-metrics, .leadership-overview, .leadership-technology-row, .leadership-technology-actions) {
   display: contents;
 }
 
@@ -502,6 +502,23 @@ body:has(.leadership-dashboard) [data-hrms-sidebar]:not(.ui-shell-sidebar--light
 
 @container (min-width: 960px) {
   .leadership-dashboard--cto [aria-label="Approval shortcuts"] button { min-height: 36px; padding-block: 5px; }
+
+  .leadership-dashboard--cto .leadership-technology-row--operations > * {
+    grid-column: span 4;
+  }
+
+  .leadership-dashboard--cto .leadership-technology-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .leadership-dashboard--cto .leadership-technology-actions > .leadership-panel {
+    align-self: stretch;
+  }
+
 
   .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > *,
   .leadership-dashboard--cto :is(.leadership-metrics, .leadership-technology-row--thirds) > :nth-child(3):last-child {

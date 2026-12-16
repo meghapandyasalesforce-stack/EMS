@@ -690,13 +690,13 @@ const DashboardAdministration = () => {
                     {panels.trend}
                     {showForecast && panels.forecast}
                   </div>
-                  <div className="leadership-technology-row">
+                  <div className="leadership-technology-row leadership-technology-row--operations">
                     {panels.roster}
                     {panels.departments}
-                  </div>
-                  <div className="leadership-technology-row">
-                    {panels.portfolio}
-                    {panels.approvals}
+                    <div className="leadership-technology-actions">
+                      {panels.portfolio}
+                      {panels.approvals}
+                    </div>
                   </div>
                 </>
               ) : (
