@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaComments, FaPlus, FaTimes } from 'react-icons/fa';
+import { FaComments, FaDownload, FaPlus, FaTimes } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
 import { MINT_GRADIENT } from '../Reports/constants';
@@ -17,6 +17,8 @@ const FeedbackPanel = ({
     canSubmitFeedback,
     searchQuery,
     onRefresh,
+    onExport,
+    exporting,
 }) => {
     const [submitOpen, setSubmitOpen] = useState(false);
     const [detailItem, setDetailItem] = useState(null);
@@ -96,34 +98,44 @@ const FeedbackPanel = ({
 
     return (
         <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-slate-500">
-                    {isManagerUser
-                        ? 'Review and respond to employee feedback'
-                        : 'Your submitted feedback'}
-                </p>
-                {canSubmitFeedback && (
-                    <button
-                        type="button"
-                        onClick={() => setSubmitOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white"
-                        style={{ background: MINT_GRADIENT }}
-                    >
-                        <FaPlus className="h-3.5 w-3.5" />
-                        Submit Feedback
-                    </button>
-                )}
-            </div>
+            {(canSubmitFeedback || isManagerUser) && (
+                <div className="mb-3 flex flex-wrap items-center gap-2 sm:justify-end">
+                    {canSubmitFeedback && (
+                        <button
+                            type="button"
+                            onClick={() => setSubmitOpen(true)}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-white sm:text-sm"
+                            style={{ background: MINT_GRADIENT }}
+                        >
+                            <FaPlus className="h-3.5 w-3.5" aria-hidden="true" />
+                            Submit Feedback
+                        </button>
+                    )}
+                    {isManagerUser && (
+                        <button
+                            type="button"
+                            disabled={exporting}
+                            onClick={onExport}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-60"
+                        >
+                            <FaDownload className="h-3 w-3" aria-hidden="true" />
+                            {exporting ? 'Exporting...' : 'Export CSV'}
+                        </button>
+                    )}
+                </div>
+            )}
 
             {filteredFeedback.length === 0 ? (
-                <div className="py-16 text-center">
+                <div className="rounded-xl bg-slate-50 px-3 py-6 text-center">
                     <div
-                        className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
+                        className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl"
                         style={{ background: `${MINT}20` }}
                     >
-                        <FaComments className="h-8 w-8" style={{ color: MINT }} />
+                        <FaComments className="h-5 w-5" aria-hidden="true" style={{ color: MINT }} />
                     </div>
-                    <h3 className="text-lg font-semibold text-slate-900">No feedback yet</h3>
+                    <h3 className="text-sm font-semibold text-slate-900">
+                        {searchQuery ? 'No matching feedback' : 'No feedback yet'}
+                    </h3>
                     <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
                         {searchQuery
                             ? 'Try a different search term.'
