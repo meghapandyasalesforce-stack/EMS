@@ -832,15 +832,17 @@ export default function OnboardingHrDetailView({
                         </div>
                     </div>
                     <div className="flex flex-wrap gap-2 shrink-0">
-                        <CmButton
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={pinging || submitting}
-                            onClick={sendInstantPing}
-                        >
-                            {pinging ? 'Sending…' : 'Send Instant Ping'}
-                        </CmButton>
+                        {isHr && (
+                            <CmButton
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={pinging || submitting}
+                                onClick={sendInstantPing}
+                            >
+                                {pinging ? 'Sending…' : 'Send Instant Ping'}
+                            </CmButton>
+                        )}
                         <CmButton
                             type="button"
                             variant="primary"
