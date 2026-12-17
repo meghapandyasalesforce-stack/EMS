@@ -111,8 +111,26 @@
   #root .engagement-page .engagement-summary-card { padding: 12px; }
   #root .engagement-page .engagement-workspace > div:first-child,
   #root .engagement-page .engagement-workspace > div + div { padding: 14px 12px; }
-  #root .engagement-page nav[aria-label='Engagement sections'] > div { gap: 4px; }
-  #root .engagement-page nav[aria-label='Engagement sections'] button { flex: 1 1 135px; justify-content: center; padding-inline: 8px; }
+  #root .engagement-page nav[aria-label='Engagement sections'] {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+  #root .engagement-page nav[aria-label='Engagement sections'] > div {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+  #root .engagement-page nav[aria-label='Engagement sections'] button {
+    flex: 0 0 auto;
+    min-height: 40px;
+    padding-inline: 10px;
+  }
+  #root .engagement-page .engagement-workspace--recognition > div:first-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  #root .engagement-page .engagement-workspace--recognition > div + div {
+    padding-top: 10px;
+  }
   #root .engagement-page .engagement-filters :where(button, select) { min-height: 44px; }
   #root .engagement-page .engagement-filters select,
   #root .engagement-page .engagement-dashboard input { font-size: 16px; }

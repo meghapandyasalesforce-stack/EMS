@@ -1,6 +1,6 @@
 import '../../styles/surveyUI.css';
 import '../../styles/engagementDashboard.css';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -425,6 +425,21 @@ const EngagementPage = () => {
         );
     }, [suggestions, searchQuery, activeSection, activeSub]);
 
+    const engagementNavRef = useRef(null);
+    useEffect(() => {
+        const nav = engagementNavRef.current;
+        const current = nav?.querySelector('[aria-current="page"]');
+        if (!current || nav.scrollWidth <= nav.clientWidth) return;
+
+        const navBounds = nav.getBoundingClientRect();
+        const tabBounds = current.getBoundingClientRect();
+        if (tabBounds.right > navBounds.right) {
+            nav.scrollLeft += tabBounds.right - navBounds.right + 8;
+        } else if (tabBounds.left < navBounds.left) {
+            nav.scrollLeft -= navBounds.left - tabBounds.left + 8;
+        }
+    }, [activeSection, loading]);
+
     const mainNavItems = useMemo(() => {
         const surveysEnabled = engSettings?.features?.surveys !== false;
         const pulseEnabled = isManagerUser && engSettings?.features?.pulse !== false;
@@ -587,6 +602,7 @@ const EngagementPage = () => {
                 </div>
 
                 <nav
+                    ref={engagementNavRef}
                     aria-label="Engagement sections"
                     className="min-w-0 overflow-visible rounded-2xl border border-slate-100 bg-white p-2 shadow-sm sm:p-2.5"
                 >
@@ -595,6 +611,7 @@ const EngagementPage = () => {
                             <button
                                 key={tab.id}
                                 type="button"
+                                aria-current={activeSection === tab.id ? 'page' : undefined}
                                 onClick={() => goToNav(tab.id, tab.defaultSub)}
                                 className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition sm:gap-2 sm:px-4 sm:py-2.5 sm:text-sm ${
                                     activeSection === tab.id
@@ -610,7 +627,7 @@ const EngagementPage = () => {
                     </div>
                 </nav>
 
-                <section className={`engagement-workspace ${activeSection === 'dashboard' ? 'engagement-workspace--dashboard' : ''} min-w-0 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm sm:rounded-[28px]`}>
+                <section className={`engagement-workspace engagement-workspace--${activeSection} min-w-0 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm sm:rounded-[28px]`}>
                     <div className="flex flex-col gap-2 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-4 md:px-6">
                         <h2 className="min-w-0 truncate text-base font-semibold text-slate-900 sm:text-lg">
                             {sectionTitle}

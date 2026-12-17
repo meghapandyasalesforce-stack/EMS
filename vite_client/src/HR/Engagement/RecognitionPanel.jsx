@@ -367,8 +367,8 @@ const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => 
 
     return (
         <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <nav aria-label="Recognition views" className="flex flex-wrap gap-1">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+                <nav aria-label="Recognition views" className="flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 max-sm:w-full max-sm:flex-nowrap">
                     {[
                         { id: 'wall', label: 'Recognition Wall' },
                         ...(isManagerUser
@@ -383,9 +383,9 @@ const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => 
                             type="button"
                             aria-pressed={section === tab.id}
                             onClick={() => setSection(tab.id)}
-                            className={`rounded-lg px-2.5 py-2 text-sm font-semibold transition sm:px-3 ${
+                            className={`rounded-lg px-2 py-2 text-xs font-semibold transition max-sm:flex-1 sm:px-3 sm:text-sm ${
                                 section === tab.id
-                                    ? 'bg-[#0E9370]/10 text-[#0d9488] ring-1 ring-[#0E9370]/30'
+                                    ? 'bg-white text-[#0d9488] shadow-sm'
                                     : 'text-slate-600 hover:bg-slate-50'
                             }`}
                         >
@@ -394,7 +394,7 @@ const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => 
                     ))}
                 </nav>
                 {isManagerUser && (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-end">
                         <button
                             type="button"
                             disabled={exporting}
@@ -460,7 +460,7 @@ const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => 
             {section === 'wall' && (
                 <div className="space-y-3">
                     {wall.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-6 text-center">
+                        <div className="rounded-xl bg-slate-50 py-5 text-center">
                             <div
                                 className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl"
                                 style={{ background: `${MINT}20` }}
