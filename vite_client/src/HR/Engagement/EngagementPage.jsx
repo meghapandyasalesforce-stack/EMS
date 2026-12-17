@@ -784,19 +784,6 @@ const EngagementPage = () => {
                                 />
                                 {activeSub === 'suggestions' ? (
                                     <>
-                            {isManagerUser && (
-                                <div className="mb-4 flex justify-end">
-                                    <button
-                                        type="button"
-                                        disabled={exporting === 'suggestions'}
-                                        onClick={() => handleExport('suggestions')}
-                                        className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 disabled:opacity-60"
-                                    >
-                                        <FaDownload className="h-3 w-3" />
-                                        {exporting === 'suggestions' ? 'Exporting...' : 'Export CSV'}
-                                    </button>
-                                </div>
-                            )}
                             {feedbackError ? (
                                 <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-center">
                                     <p className="text-sm text-red-800">{feedbackError}</p>
@@ -807,6 +794,8 @@ const EngagementPage = () => {
                                 suggestions={suggestions}
                                 filteredSuggestions={filteredSuggestions}
                                 isManagerUser={isManagerUser}
+                                onExport={() => handleExport('suggestions')}
+                                exporting={exporting === 'suggestions'}
                                 onRefresh={fetchAll}
                             />
                             )}

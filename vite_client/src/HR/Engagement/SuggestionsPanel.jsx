@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FaLightbulb, FaTimes } from 'react-icons/fa';
+import { FaDownload, FaLightbulb, FaTimes } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
 import { MINT_GRADIENT } from '../Reports/constants';
@@ -30,7 +30,7 @@ const CATEGORIES = [
 const inputClass =
     'w-full rounded-lg border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#0E9370] focus:ring-2 focus:ring-[#0E9370]/20';
 
-const SuggestionsPanel = ({ suggestions, filteredSuggestions, isManagerUser, onRefresh }) => {
+const SuggestionsPanel = ({ suggestions, filteredSuggestions, isManagerUser, onRefresh, onExport, exporting }) => {
     const [statusFilter, setStatusFilter] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('');
     const [detailItem, setDetailItem] = useState(null);
@@ -121,18 +121,11 @@ const SuggestionsPanel = ({ suggestions, filteredSuggestions, isManagerUser, onR
 
     return (
         <>
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <p className="text-sm text-slate-500">
-                        Review employee suggestions through the full workflow lifecycle.
-                    </p>
-                    <p className="mt-1 text-xs text-slate-400">
-                        {SUGGESTION_STATUSES.join(' → ')}
-                    </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+                <div className="grid w-full grid-cols-2 gap-2 sm:max-w-sm">
                     <select
-                        className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                        aria-label="Suggestion status"
+                        className="min-h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-700"
                         value={statusFilter}
                         onChange={(e) => setStatusFilter(e.target.value)}
                     >
@@ -144,7 +137,8 @@ const SuggestionsPanel = ({ suggestions, filteredSuggestions, isManagerUser, onR
                         ))}
                     </select>
                     <select
-                        className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                        aria-label="Suggestion category"
+                        className="min-h-10 w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm text-slate-700"
                         value={categoryFilter}
                         onChange={(e) => setCategoryFilter(e.target.value)}
                     >
@@ -156,22 +150,34 @@ const SuggestionsPanel = ({ suggestions, filteredSuggestions, isManagerUser, onR
                         ))}
                     </select>
                 </div>
+                {isManagerUser && (
+                    <button
+                        type="button"
+                        disabled={exporting}
+                        onClick={onExport}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-60 sm:ml-auto"
+                    >
+                        <FaDownload className="h-3 w-3" aria-hidden="true" />
+                        {exporting ? 'Exporting...' : 'Export CSV'}
+                    </button>
+                )}
             </div>
 
             {visible.length === 0 ? (
-                <div className="py-16 text-center">
-                    <div
-                        className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
-                        style={{ background: `${MINT}20` }}
-                    >
-                        <FaLightbulb className="h-8 w-8" style={{ color: MINT }} />
+                <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:p-4">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0E9370]/10">
+                        <FaLightbulb className="h-4 w-4" aria-hidden="true" style={{ color: MINT }} />
                     </div>
-                    <h3 className="text-lg font-semibold text-slate-900">No suggestions found</h3>
-                    <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
-                        {suggestions.length === 0
-                            ? 'Employee suggestions will appear here.'
-                            : 'Try adjusting your filters or search term.'}
-                    </p>
+                    <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-slate-900">
+                            {suggestions.length === 0 ? 'No suggestions yet' : 'No matching suggestions'}
+                        </h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                            {suggestions.length === 0
+                                ? 'Employee suggestions will appear here.'
+                                : 'Try adjusting your filters or search term.'}
+                        </p>
+                    </div>
                 </div>
             ) : (
                 <div className="overflow-x-auto rounded-xl border border-slate-100">
