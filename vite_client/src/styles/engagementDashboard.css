@@ -101,6 +101,12 @@
 @media (max-width: 639px) {
   #root .engagement-page.page-shell { padding: 12px; }
   #root .engagement-page > .page-shell-inner > header { padding: 16px; }
+  #root .engagement-page .engagement-summary-grid,
+  #root .engagement-page .engagement-recognition-stats,
+  #root .engagement-page .engagement-recognition-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   #root .engagement-page .engagement-summary-grid { gap: 10px; }
   #root .engagement-page .engagement-summary-card { padding: 12px; }
   #root .engagement-page .engagement-workspace > div:first-child,

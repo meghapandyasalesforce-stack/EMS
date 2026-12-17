@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FaAward, FaHeart, FaPlus, FaTimes } from 'react-icons/fa';
+import { FaAward, FaDownload, FaHeart, FaPlus, FaTimes } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
 import { MINT_GRADIENT } from '../Reports/constants';
@@ -21,7 +21,7 @@ const reactionCounts = (reactions = []) =>
         return acc;
     }, {});
 
-const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
+const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => {
     const [section, setSection] = useState('wall');
     const [wall, setWall] = useState([]);
     const [manageList, setManageList] = useState([]);
@@ -367,8 +367,8 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
 
     return (
         <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <nav aria-label="Recognition views" className="flex flex-wrap gap-1">
                     {[
                         { id: 'wall', label: 'Recognition Wall' },
                         ...(isManagerUser
@@ -381,8 +381,9 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
                         <button
                             key={tab.id}
                             type="button"
+                            aria-pressed={section === tab.id}
                             onClick={() => setSection(tab.id)}
-                            className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                            className={`rounded-lg px-2.5 py-2 text-sm font-semibold transition sm:px-3 ${
                                 section === tab.id
                                     ? 'bg-[#0E9370]/10 text-[#0d9488] ring-1 ring-[#0E9370]/30'
                                     : 'text-slate-600 hover:bg-slate-50'
@@ -391,16 +392,28 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
                             {tab.label}
                         </button>
                     ))}
-                </div>
+                </nav>
                 {isManagerUser && (
-                    <button
-                        type="button"
-                        onClick={() => setGiveOpen(true)}
-                        className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold text-white"
-                        style={{ background: MINT_GRADIENT }}
-                    >
-                        <FaPlus className="h-3.5 w-3.5" /> Give Recognition
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={exporting}
+                            onClick={onExport}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-60"
+                        >
+                            <FaDownload className="h-3 w-3" aria-hidden="true" />
+                            {exporting ? 'Exporting...' : 'Export CSV'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setGiveOpen(true)}
+                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white"
+                            style={{ background: MINT_GRADIENT }}
+                        >
+                            <FaPlus className="h-3 w-3" aria-hidden="true" />
+                            Give Recognition
+                        </button>
+                    </div>
                 )}
             </div>
 
@@ -415,9 +428,10 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
                         />
                         Require HR approval for employee-submitted recognition
                     </label>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="engagement-recognition-filters grid max-w-md grid-cols-2 gap-2">
                         <select
-                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            aria-label="Recognition status"
+                            className="min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-sm"
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value)}
                         >
@@ -427,7 +441,8 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
                             <option value="Rejected">Rejected</option>
                         </select>
                         <select
-                            className="rounded-lg border border-slate-200 px-3 py-2 text-sm"
+                            aria-label="Recognition category"
+                            className="min-w-0 rounded-lg border border-slate-200 px-2 py-2 text-sm"
                             value={categoryFilter}
                             onChange={(e) => setCategoryFilter(e.target.value)}
                         >
@@ -445,12 +460,12 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
             {section === 'wall' && (
                 <div className="space-y-3">
                     {wall.length === 0 ? (
-                        <div className="py-16 text-center">
+                        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-6 text-center">
                             <div
-                                className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
+                                className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl"
                                 style={{ background: `${MINT}20` }}
                             >
-                                <FaAward className="h-8 w-8" style={{ color: MINT }} />
+                                <FaAward className="h-5 w-5" aria-hidden="true" style={{ color: MINT }} />
                             </div>
                             <p className="text-sm text-slate-500">No public recognition yet.</p>
                         </div>
@@ -463,7 +478,7 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
             {section === 'manage' && isManagerUser && (
                 <div className="space-y-3">
                     {manageList.length === 0 ? (
-                        <p className="py-10 text-center text-sm text-slate-500">No recognition records.</p>
+                        <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-3 py-5 text-center text-sm text-slate-500">No recognition records.</p>
                     ) : (
                         manageList.map((r) => renderCard(r, { showActions: true }))
                     )}
@@ -476,7 +491,7 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
                         <p className="py-10 text-center text-sm text-slate-500">Analytics unavailable.</p>
                     ) : (
                         <>
-                            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                            <div className="engagement-recognition-stats grid grid-cols-2 gap-2 sm:gap-4 md:grid-cols-4">
                                 {[
                                     { label: 'Total', value: analytics.total },
                                     { label: 'Approved', value: analytics.approved },
@@ -485,7 +500,7 @@ const RecognitionPanel = ({ isManagerUser, onRefresh }) => {
                                 ].map((k) => (
                                     <div
                                         key={k.label}
-                                        className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4"
+                                        className="min-w-0 rounded-xl border border-slate-100 bg-slate-50/60 p-3 sm:p-4"
                                     >
                                         <p className="text-xs font-semibold uppercase text-slate-500">
                                             {k.label}
