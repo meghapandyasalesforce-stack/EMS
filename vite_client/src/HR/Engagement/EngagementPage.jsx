@@ -81,6 +81,7 @@ const SubTabBar = ({ tabs, active, onChange, trailing = null }) => {
                     <button
                         key={tab.id}
                         type="button"
+                        aria-pressed={active === tab.id}
                         onClick={() => onChange(tab.id)}
                         className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:gap-2 sm:px-4 sm:py-2 sm:text-sm ${
                             active === tab.id

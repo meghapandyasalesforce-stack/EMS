@@ -383,7 +383,7 @@ const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => 
                             type="button"
                             aria-pressed={section === tab.id}
                             onClick={() => setSection(tab.id)}
-                            className={`rounded-lg px-2 py-2 text-xs font-semibold transition max-sm:flex-1 sm:px-3 sm:text-sm ${
+                            className={`min-h-10 min-w-0 rounded-lg px-2 py-2 text-xs font-semibold transition max-sm:flex-1 sm:px-3 sm:text-sm ${
                                 section === tab.id
                                     ? 'bg-white text-[#0d9488] shadow-sm'
                                     : 'text-slate-600 hover:bg-slate-50'
@@ -394,24 +394,24 @@ const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => 
                     ))}
                 </nav>
                 {isManagerUser && (
-                    <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:justify-end">
-                        <button
-                            type="button"
-                            disabled={exporting}
-                            onClick={onExport}
-                            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-60"
-                        >
-                            <FaDownload className="h-3 w-3" aria-hidden="true" />
-                            {exporting ? 'Exporting...' : 'Export CSV'}
-                        </button>
+                    <div className="engagement-panel-actions flex flex-wrap items-center gap-2 max-sm:w-full">
                         <button
                             type="button"
                             onClick={() => setGiveOpen(true)}
-                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white"
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold text-white"
                             style={{ background: MINT_GRADIENT }}
                         >
                             <FaPlus className="h-3 w-3" aria-hidden="true" />
                             Give Recognition
+                        </button>
+                        <button
+                            type="button"
+                            disabled={exporting}
+                            onClick={onExport}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-60"
+                        >
+                            <FaDownload className="h-3 w-3" aria-hidden="true" />
+                            {exporting ? 'Exporting...' : 'Export CSV'}
                         </button>
                     </div>
                 )}
@@ -460,14 +460,11 @@ const RecognitionPanel = ({ isManagerUser, onRefresh, onExport, exporting }) => 
             {section === 'wall' && (
                 <div className="space-y-3">
                     {wall.length === 0 ? (
-                        <div className="rounded-xl bg-slate-50 py-5 text-center">
-                            <div
-                                className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl"
-                                style={{ background: `${MINT}20` }}
-                            >
-                                <FaAward className="h-5 w-5" aria-hidden="true" style={{ color: MINT }} />
+                        <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:p-4">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0E9370]/10">
+                                <FaAward className="h-4 w-4" aria-hidden="true" style={{ color: MINT }} />
                             </div>
-                            <p className="text-sm text-slate-500">No public recognition yet.</p>
+                            <p className="text-sm font-semibold text-slate-900">No public recognition yet.</p>
                         </div>
                     ) : (
                         wall.map((r) => renderCard(r))

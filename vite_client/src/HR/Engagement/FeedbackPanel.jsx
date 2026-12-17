@@ -99,7 +99,7 @@ const FeedbackPanel = ({
     return (
         <>
             {(canSubmitFeedback || isManagerUser) && (
-                <div className="mb-3 flex flex-wrap items-center gap-2 sm:justify-end">
+                <div className="engagement-panel-actions mb-3 flex flex-wrap items-center gap-2 sm:justify-end">
                     {canSubmitFeedback && (
                         <button
                             type="button"
@@ -126,23 +126,20 @@ const FeedbackPanel = ({
             )}
 
             {filteredFeedback.length === 0 ? (
-                <div className="rounded-xl bg-slate-50 px-3 py-6 text-center">
-                    <div
-                        className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl"
-                        style={{ background: `${MINT}20` }}
-                    >
-                        <FaComments className="h-5 w-5" aria-hidden="true" style={{ color: MINT }} />
+                <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3 sm:p-4">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0E9370]/10">
+                        <FaComments className="h-4 w-4" aria-hidden="true" style={{ color: MINT }} />
                     </div>
-                    <h3 className="text-sm font-semibold text-slate-900">
-                        {searchQuery ? 'No matching feedback' : 'No feedback yet'}
-                    </h3>
-                    <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
-                        {searchQuery
-                            ? 'Try a different search term.'
-                            : canSubmitFeedback
-                              ? 'Share a suggestion or concern with HR.'
-                              : 'No feedback records to show.'}
-                    </p>
+                    <div className="min-w-0">
+                        <h3 className="text-sm font-semibold text-slate-900">
+                            {searchQuery ? 'No matching feedback' : 'No feedback yet'}
+                        </h3>
+                        {(searchQuery || canSubmitFeedback) && (
+                            <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                                {searchQuery ? 'Try a different search term.' : 'Share a suggestion or concern with HR.'}
+                            </p>
+                        )}
+                    </div>
                 </div>
             ) : (
                 <div className="overflow-x-auto rounded-xl border border-slate-100">

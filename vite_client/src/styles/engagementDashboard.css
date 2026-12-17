@@ -121,6 +121,29 @@
     min-height: 40px;
     padding-inline: 8px;
   }
+  #root .engagement-page .engagement-workspace--feedback .engagement-subtabs > div:first-child {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: #f1f5f9;
+  }
+  #root .engagement-page .engagement-workspace--feedback .engagement-subtabs button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 40px;
+    justify-content: center;
+    border-radius: 8px;
+    background: transparent;
+    color: #475569;
+  }
+  #root .engagement-page .engagement-workspace--feedback .engagement-subtabs button[aria-pressed='true'] {
+    background: white;
+    color: #0f766e;
+  }
+  #root .engagement-page .engagement-panel-actions > button {
+    justify-content: center;
+  }
   #root .engagement-page .engagement-workspace--recognition > div:first-child {
     border-bottom: 0;
     padding-bottom: 0;
