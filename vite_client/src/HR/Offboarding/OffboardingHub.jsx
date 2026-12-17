@@ -22,7 +22,6 @@ import { isHR } from '../../utils/managerHelper';
 import { useEmployees } from '../../Hooks/useDashboardData';
 import { getTokenFromCookie } from '../../utils/authHelper';
 import { getSocketIOUrl } from '../../utils/socketUrl';
-import ExitInterviewWorkflowPanel from './ExitInterviewWorkflowPanel';
 import OffboardingLettersPanel from './OffboardingLettersPanel';
 import OffboardingAlumniPanel from './OffboardingAlumniPanel';
 import useLifecycleFeatures from '../../Hooks/useLifecycleFeatures';
@@ -1402,16 +1401,6 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                     </select>
                                 ) : <span className="rounded-full bg-gray-100 px-2 py-1 text-xs">{workflow.finalSettlement?.status}</span>}
                             </div>
-                        </Section>
-                        )}
-
-                        {isFeatureEnabled('exitInterview') && (
-                        <Section id="offboarding-exit-interview" icon={<FaUserFriends />} title="Exit Interview" collapsible>
-                            <ExitInterviewWorkflowPanel
-                                workflowId={workflow._id}
-                                isHRView={isHRView}
-                                onUpdated={() => fetchDashboard({ soft: true })}
-                            />
                         </Section>
                         )}
 

@@ -13,7 +13,7 @@ vi.mock('../../utils/socketUrl', () => ({ getSocketIOUrl: () => null }));
 vi.mock('../../Hooks/useDashboardData', () => ({ useEmployees: () => ({}) }));
 vi.mock('../../Hooks/useLifecycleFeatures', () => ({
     default: () => ({
-        isEnabled: feature => ['assetReturn', 'clearance'].includes(feature),
+        isEnabled: feature => ['assetReturn', 'clearance', 'exitInterview'].includes(feature),
         filterByFeature: items => items,
     }),
 }));
@@ -40,6 +40,7 @@ it('keeps one progress indicator and links a derived task to its existing asset 
     const progress = await screen.findByRole('progressbar', { name: 'Offboarding progress' });
     expect(progress).toHaveAttribute('aria-valuenow', '42');
     expect(screen.getAllByRole('progressbar')).toHaveLength(1);
+    expect(screen.queryByText('Exit Interview')).not.toBeInTheDocument();
     const assets = document.getElementById('offboarding-assets');
     const group = assets.closest('details');
     assets.scrollIntoView = vi.fn();
