@@ -6,8 +6,8 @@
 import {
     getOrCreateLifecycleSettings,
     isFeatureEnabled,
-    resolveEnabledFeatureSet,
     isModuleEnabled,
+    resolveEnabledFeatureSet,
 } from './lifecycleConfigService.js';
 import { LIFECYCLE_DOCUMENT_CATALOG } from '../constants/lifecycleDocumentCatalog.js';
 import { OnboardingWorkflow, OffboardingWorkflow } from '../models/onboarding.model.js';
@@ -441,16 +441,11 @@ export async function restoreEnabledPackArtifacts(workflow, organizationId, sett
 
 export async function getOrgFeatureFlags(organizationId) {
     const settings = await getOrCreateLifecycleSettings(organizationId);
-    const enabledSet = resolveEnabledFeatureSet(settings);
-    const enabledFeatures = {};
-    for (const key of enabledSet) enabledFeatures[key] = true;
-
     const { getFullFeatureRegistry } = await import('./lifecycleConfigService.js');
-    for (const feature of getFullFeatureRegistry()) {
-        if (enabledFeatures[feature.key] === undefined) {
-            enabledFeatures[feature.key] = false;
-        }
-    }
+    const enabledSet = resolveEnabledFeatureSet(settings);
+    const enabledFeatures = Object.fromEntries(getFullFeatureRegistry().map(
+        feature => [feature.key, isModuleEnabled(settings, feature.module) && enabledSet.has(feature.key)],
+    ));
 
     return {
         modules: {

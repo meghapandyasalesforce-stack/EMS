@@ -11,7 +11,7 @@ const OffboardingAlumniPanel = ({ isHRView }) => {
     const [records, setRecords] = useState([]);
     const [dashboard, setDashboard] = useState(null);
     const [submitting, setSubmitting] = useState(false);
-    const { isEnabled: isFeatureEnabled } = useLifecycleFeatures({ admin: true, showAll: true });
+    const { isEnabled: isFeatureEnabled } = useLifecycleFeatures();
 
     const load = useCallback(async () => {
         try {

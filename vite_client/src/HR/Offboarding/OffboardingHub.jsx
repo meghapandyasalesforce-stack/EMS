@@ -1,6 +1,6 @@
 import useLifecycleWorkflowPage from '../../Hooks/useLifecycleWorkflowPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { io } from 'socket.io-client';
 import { format } from 'date-fns';
@@ -194,7 +194,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
     const userObj = user || employee;
     const isAdmin = user?.role === 'admin';
     const isHRView = isAdmin || isHR(userObj);
-    const { isEnabled: isFeatureEnabled, filterByFeature } = useLifecycleFeatures({ admin: isHRView, showAll: true });
+    const { isEnabled: isFeatureEnabled, isModuleOn, loaded: featuresLoaded, filterByFeature, loading: featuresLoading } = useLifecycleFeatures();
     const workflowIdParam = searchParams.get('id') || '';
     const viewParam = searchParams.get('view') || '';
     const [loading, setLoading] = useState(true);
@@ -678,7 +678,11 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
         return false;
     };
 
-    if (loading) return <LoadingSpinner message="Loading offboarding..." />;
+    if (loading || featuresLoading) return <LoadingSpinner message="Loading offboarding..." />;
+
+    if (featuresLoaded && !isModuleOn('offboarding')) {
+        return <CmEmpty title="Offboarding is disabled for your organization" />;
+    }
 
     if (dashboardError) {
         return (
@@ -724,14 +728,17 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
     const visibleTasks = filterByFeature(workflow?.tasks || []);
     const isOpenTask = task => !['Completed', 'Cancelled', 'Waived'].includes(task.status);
     const pendingTasks = visibleTasks.filter(isOpenTask);
-    const clearanceItems = workflow?.clearanceChecklist || [];
+    const clearanceItems = filterByFeature(workflow?.clearanceChecklist || []);
+    const assets = filterByFeature(workflow?.assets || []);
+    const accessItems = filterByFeature(workflow?.accessRevocation || []);
+    const handoverItems = filterByFeature(workflow?.knowledgeTransfer || []);
     // These standard tasks are completed by the corresponding offboarding section.
     const taskSections = {
         'Complete knowledge transfer': (isFeatureEnabled('knowledgeTransfer') || isFeatureEnabled('projectHandover'))
-            && workflow?.knowledgeTransfer?.length && 'offboarding-knowledge',
-        'Collect company assets': isFeatureEnabled('assetReturn') && workflow?.assets?.length && 'offboarding-assets',
+            && handoverItems.length && 'offboarding-knowledge',
+        'Collect company assets': isFeatureEnabled('assetReturn') && assets.length && 'offboarding-assets',
         'Revoke system and physical access': (isFeatureEnabled('accessRevocation') || isFeatureEnabled('emailAccessRemoval'))
-            && workflow?.accessRevocation?.length && 'offboarding-access',
+            && accessItems.length && 'offboarding-access',
         'Issue experience letter': isFeatureEnabled('experienceLetter') && 'offboarding-experience-letter',
         'Complete final settlement clearance': isFeatureEnabled('fnfSettlement') && 'offboarding-payroll',
     };
@@ -1137,9 +1144,9 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             )}
                         </section>
 
-                        <Section id="offboarding-clearance" icon={<FaClipboardCheck />} title="Clearance sign-offs" collapsible
-                            status={`${clearanceItems.filter(item => item.completed).length} of ${clearanceItems.length} recorded`}>
-                            {(isFeatureEnabled('clearance') || isFeatureEnabled('hrClearance')) ? (
+                        {isFeatureEnabled('clearance') && (
+                            <Section id="offboarding-clearance" icon={<FaClipboardCheck />} title="Clearance sign-offs" collapsible
+                                status={`${clearanceItems.filter(item => item.completed).length} of ${clearanceItems.length} recorded`}>
                                 <div className="grid gap-3 md:grid-cols-2">
                                     {clearanceItems.map((item) => (
                                         <label key={item._id} className="flex items-start gap-3 rounded-lg border border-gray-100 p-3">
@@ -1157,17 +1164,8 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                         </label>
                                     ))}
                                 </div>
-                            ) : (
-                                <EmptyItems>
-                                    Clearance checklist is disabled.{' '}
-                                    {isHRView ? (
-                                        <Link to="/onboarding?lifecycle=offboarding&configure=1" className="font-medium underline">
-                                            Open lifecycle settings
-                                        </Link>
-                                    ) : 'Contact HR to enable it.'}
-                                </EmptyItems>
-                            )}
-                        </Section>
+                            </Section>
+                        )}
 
                         {showAssetsAndAccess && (
                         <Section title="Assets & Access" icon={<FaBoxOpen />} collapsible
@@ -1177,7 +1175,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             {isFeatureEnabled('assetReturn') && (
                             <Section id="offboarding-assets" icon={<FaBoxOpen />} title="Asset Return">
                                 <div className="space-y-3">
-                                    {(workflow.assets || []).map((asset) => (
+                                    {assets.map((asset) => (
                                         <div key={asset._id} className="flex flex-col items-start gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                                             <div>
                                                 <p className="font-medium">{asset.assetName || asset.assetType}</p>
@@ -1201,7 +1199,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                             )}
                                         </div>
                                     ))}
-                                    {!workflow.assets?.length && <EmptyItems>No assigned onboarding assets found.</EmptyItems>}
+                                    {!assets.length && <EmptyItems>No assigned onboarding assets found.</EmptyItems>}
                                 </div>
                             </Section>
                             )}
@@ -1224,7 +1222,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                     </div>
                                 )}
                                 <div className="space-y-3">
-                                    {(workflow.accessRevocation || []).map((item) => (
+                                    {accessItems.map((item) => (
                                         <div key={item._id} className="flex flex-col items-start gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between">
                                             <div><p className="font-medium">{item.system}</p><p className="text-xs text-gray-500">{item.accessType}</p></div>
                                             {(isHRView || role.isIT) ? (
@@ -1314,7 +1312,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                         {(isFeatureEnabled('knowledgeTransfer') || isFeatureEnabled('projectHandover')) && (
                         <Section id="offboarding-knowledge" icon={<FaExchangeAlt />} title="Handover" collapsible status={`${breakdown.knowledgeTransfer ?? 0}% complete`}>
                             <div className="space-y-3">
-                                {(workflow.knowledgeTransfer || []).map((item) => {
+                                {handoverItems.map((item) => {
                                     const owner = (item.transferredBy?._id || item.transferredBy)?.toString();
                                     const recipient = (item.transferredTo?._id || item.transferredTo)?.toString();
                                     const canUpdate = isHRView || owner === myEmployeeId || recipient === myEmployeeId;

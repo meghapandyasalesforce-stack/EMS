@@ -22,7 +22,7 @@ function personFromField(field) {
  * Overview right rail — Onboarding Squad (display-only UI matching dossier mock).
  * Uses existing assignedHR / assignedManager / assignedBuddy fields only.
  */
-export default function OnboardingOverviewSnapshot({ wf }) {
+export default function OnboardingOverviewSnapshot({ wf, showBuddy }) {
     const hireFirst = useMemo(() => {
         const emp = wf?.employeeId;
         if (!emp) return 'this hire';
@@ -33,7 +33,7 @@ export default function OnboardingOverviewSnapshot({ wf }) {
     const squad = useMemo(() => {
         const items = [];
         const buddy = personFromField(wf.assignedBuddy);
-        if (buddy) {
+        if (showBuddy && buddy) {
             items.push({
                 id: 'buddy',
                 ...buddy,
@@ -64,7 +64,7 @@ export default function OnboardingOverviewSnapshot({ wf }) {
             });
         }
         return items;
-    }, [wf.assignedHR, wf.assignedManager, wf.assignedBuddy]);
+    }, [wf.assignedHR, wf.assignedManager, wf.assignedBuddy, showBuddy]);
 
     return (
         <div className="cm-card cm-onboarding-squad h-full flex flex-col">
@@ -82,7 +82,7 @@ export default function OnboardingOverviewSnapshot({ wf }) {
                 <div className="rounded-xl border border-dashed border-[rgba(187,202,193,0.55)] px-4 py-6 text-center">
                     <FaUser className="mx-auto mb-2 text-[var(--cm-muted)] opacity-60" />
                     <p className="text-sm text-[var(--cm-muted)]">
-                        No HR, manager, or buddy assigned yet.
+                        No onboarding contacts assigned yet.
                     </p>
                 </div>
             ) : (

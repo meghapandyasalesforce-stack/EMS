@@ -28,7 +28,7 @@ function featureKeyForLetter(letter) {
 const OffboardingLettersPanel = ({ workflowId }) => {
     const [loading, setLoading] = useState(true);
     const [letters, setLetters] = useState([]);
-    const { isEnabled: isFeatureEnabled } = useLifecycleFeatures({ admin: true, showAll: true });
+    const { isEnabled: isFeatureEnabled } = useLifecycleFeatures();
 
     const load = useCallback(async () => {
         if (!workflowId) return;

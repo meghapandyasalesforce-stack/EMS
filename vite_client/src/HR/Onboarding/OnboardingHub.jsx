@@ -103,7 +103,7 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
     const workflowIdRef = React.useRef(workflowIdParam);
     workflowIdRef.current = workflowIdParam;
 
-    const { isEnabled: isFeatureEnabled, filterByFeature } = useLifecycleFeatures({ admin: isHRView, showAll: true });
+    const { isEnabled: isFeatureEnabled, isModuleOn, loaded: featuresLoaded, filterByFeature, loading: featuresLoading } = useLifecycleFeatures();
 
     const roleFromApi = dashboard?.role;
     const myEmployeeId = (employee?._id || employee?.id || user?.employeeId || roleFromApi?.employeeId)?.toString();
@@ -764,7 +764,11 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
         }
     };
 
-    if (loading) return <LoadingSpinner message="Loading onboarding..." />;
+    if (loading || featuresLoading) return <LoadingSpinner message="Loading onboarding..." />;
+
+    if (featuresLoaded && !isModuleOn('onboarding')) {
+        return <CmEmpty title="Onboarding is disabled for your organization" />;
+    }
 
     if (dashboardError) {
         return (
@@ -1003,14 +1007,18 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                                                         <CmProgress value={row.progress} attention={w.status === 'Overdue'} />
                                                     </div>
                                                     <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                                                        <div>
-                                                            <p className="mb-1 font-semibold uppercase tracking-wide text-gray-500">Banking</p>
-                                                            <CmBadge tone={row.bankTone}>{row.bankLabel}</CmBadge>
-                                                        </div>
-                                                        <div>
-                                                            <p className="mb-1 font-semibold uppercase tracking-wide text-gray-500">Verification</p>
-                                                            <CmBadge tone={row.bgvTone}>{row.bgvLabel}</CmBadge>
-                                                        </div>
+                                                        {isFeatureEnabled('bankDetails') && (
+                                                            <div>
+                                                                <p className="mb-1 font-semibold uppercase tracking-wide text-gray-500">Banking</p>
+                                                                <CmBadge tone={row.bankTone}>{row.bankLabel}</CmBadge>
+                                                            </div>
+                                                        )}
+                                                        {isFeatureEnabled('backgroundVerification') && (
+                                                            <div>
+                                                                <p className="mb-1 font-semibold uppercase tracking-wide text-gray-500">Verification</p>
+                                                                <CmBadge tone={row.bgvTone}>{row.bgvLabel}</CmBadge>
+                                                            </div>
+                                                        )}
                                                         <div>
                                                             <p className="mb-1 font-semibold uppercase tracking-wide text-gray-500">Join date</p>
                                                             <p className="font-medium text-[var(--cm-on-surface)]">
@@ -1018,8 +1026,10 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                                                             </p>
                                                         </div>
                                                         <div>
-                                                            <p className="mb-1 font-semibold uppercase tracking-wide text-gray-500">Buddy / Mgr</p>
-                                                            <p className="font-medium text-[var(--cm-on-surface)]">{row.buddyName}</p>
+                                                            <p className="mb-1 font-semibold uppercase tracking-wide text-gray-500">{isFeatureEnabled('buddyProgram') ? 'Buddy / Manager' : 'Manager'}</p>
+                                                            {isFeatureEnabled('buddyProgram') && (
+                                                                <p className="font-medium text-[var(--cm-on-surface)]">{row.buddyName}</p>
+                                                            )}
                                                             <p className="text-[var(--cm-muted)]">Mgr: {row.managerName}</p>
                                                         </div>
                                                     </div>
@@ -1047,10 +1057,10 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                                                     <th>Employee / New Hire</th>
                                                     <th>Role &amp; Department</th>
                                                     <th>Joining Date</th>
-                                                    <th>Buddy &amp; Manager</th>
+                                                    <th>{isFeatureEnabled('buddyProgram') ? 'Buddy & Manager' : 'Manager'}</th>
                                                     <th>Induction Progress</th>
-                                                    <th>Banking</th>
-                                                    <th>BGV Status</th>
+                                                    {isFeatureEnabled('bankDetails') && <th>Banking</th>}
+                                                    {isFeatureEnabled('backgroundVerification') && <th>BGV Status</th>}
                                                     <th>Status</th>
                                                     <th className="text-right">Actions</th>
                                                 </tr>
@@ -1085,10 +1095,12 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                                                                 </p>
                                                             </td>
                                                             <td>
-                                                                <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--cm-on-surface)]">
-                                                                    <FaUser className="text-[10px] text-[var(--cm-muted)]" />
-                                                                    {row.buddyName}
-                                                                </p>
+                                                                {isFeatureEnabled('buddyProgram') && (
+                                                                    <p className="flex items-center gap-1.5 text-xs font-semibold text-[var(--cm-on-surface)]">
+                                                                        <FaUser className="text-[10px] text-[var(--cm-muted)]" />
+                                                                        {row.buddyName}
+                                                                    </p>
+                                                                )}
                                                                 <p className="text-[11px] text-[var(--cm-muted)]">Mgr: {row.managerName}</p>
                                                             </td>
                                                             <td>
@@ -1100,12 +1112,16 @@ const OnboardingHub = ({ onDashboardLoaded } = {}) => {
                                                                     <CmProgress value={row.progress} attention={w.status === 'Overdue'} />
                                                                 </div>
                                                             </td>
-                                                            <td>
-                                                                <CmBadge tone={row.bankTone}>{row.bankLabel}</CmBadge>
-                                                            </td>
-                                                            <td>
-                                                                <CmBadge tone={row.bgvTone}>{row.bgvLabel}</CmBadge>
-                                                            </td>
+                                                            {isFeatureEnabled('bankDetails') && (
+                                                                <td>
+                                                                    <CmBadge tone={row.bankTone}>{row.bankLabel}</CmBadge>
+                                                                </td>
+                                                            )}
+                                                            {isFeatureEnabled('backgroundVerification') && (
+                                                                <td>
+                                                                    <CmBadge tone={row.bgvTone}>{row.bgvLabel}</CmBadge>
+                                                                </td>
+                                                            )}
                                                             <td>
                                                                 <CmBadge tone={statusTone(w.status)}>{w.status}</CmBadge>
                                                             </td>

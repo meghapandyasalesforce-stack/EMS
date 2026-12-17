@@ -329,6 +329,21 @@ const LifecycleConfigurationPanel = ({ onBack, initialModule = 'onboarding' }) =
         );
     }
 
+    const changeFeature = (key, enabled) => {
+        const features = snapshot?.registry?.features || [];
+        const affected = new Set([key]);
+        for (const featureKey of affected) {
+            const related = enabled
+                ? features.find(feature => feature.key === featureKey)?.dependsOn || []
+                : features.filter(feature => feature.dependsOn?.includes(featureKey)).map(feature => feature.key);
+            related.forEach(relatedKey => affected.add(relatedKey));
+        }
+        setEnabledFeatures(previous => ({
+            ...previous,
+            ...Object.fromEntries([...affected].map(featureKey => [featureKey, enabled])),
+        }));
+    };
+
     const search = featureSearch.trim().toLowerCase();
     const featureModules = Object.keys(featuresByModule).filter(module =>
         search ? featuresByModule[module].some(feature => feature.label.toLowerCase().includes(search))
@@ -350,7 +365,7 @@ const LifecycleConfigurationPanel = ({ onBack, initialModule = 'onboarding' }) =
                                 <Toggle
                                     label={feature.label}
                                     checked={enabledFeatures[feature.key] === true}
-                                    onChange={value => setEnabledFeatures(prev => ({ ...prev, [feature.key]: value }))}
+                                    onChange={value => changeFeature(feature.key, value)}
                                 />
                             </li>
                         ))}
@@ -412,14 +427,15 @@ const LifecycleConfigurationPanel = ({ onBack, initialModule = 'onboarding' }) =
                         </button>
                     </div>
                     <div className="mt-3 flex flex-wrap items-start gap-3 border-t border-gray-100 pt-3">
-                        <button
-                            type="button"
-                            aria-pressed={activeSection === 'modules'}
-                            className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-800"
-                            onClick={() => setActiveSection('modules')}
-                        >
-                            Features
-                        </button>
+                        {activeSection !== 'modules' && (
+                            <button
+                                type="button"
+                                className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-800"
+                                onClick={() => setActiveSection('modules')}
+                            >
+                                Back to features
+                            </button>
+                        )}
                         <details className="min-w-0 flex-1 text-sm">
                             <summary className="cursor-pointer px-2 py-2 font-semibold text-gray-700">
                                 Advanced settings{activeSection !== 'modules'
@@ -449,7 +465,7 @@ const LifecycleConfigurationPanel = ({ onBack, initialModule = 'onboarding' }) =
                     {activeSection === 'modules' && (
                         <div className="space-y-4">
                             <div className="flex flex-wrap items-center gap-2">
-                                {Object.keys(featuresByModule).map(module => (
+                                {Object.keys(featuresByModule).filter(module => module !== 'shared' || featuresByModule.shared.length).map(module => (
                                     <button
                                         type="button"
                                         key={module}

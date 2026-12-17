@@ -277,18 +277,6 @@ const EmployeeLifecycle = () => {
                                         </button>
                                     )}
                                 </div>
-                                {isHrShell && (
-                                    <div className="cm-lifecycle-hero__live">
-                                        <span className="inline-flex items-center gap-1.5">
-                                            <span className="cm-live-dot" aria-hidden />
-                                            BGV Gateway Sync: Live
-                                        </span>
-                                        <span className="inline-flex items-center gap-1.5">
-                                            <span className="cm-live-dot" aria-hidden />
-                                            IT Asset Warehouse: 98% Stocked
-                                        </span>
-                                    </div>
-                                )}
                             </div>
                         </section>
                     </div>

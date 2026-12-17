@@ -11,9 +11,10 @@ vi.mock('react-redux', () => ({
 vi.mock('../../utils/axios', () => ({ default: { get: vi.fn() }, openDocumentPreview: vi.fn() }));
 vi.mock('../../utils/socketUrl', () => ({ getSocketIOUrl: () => null }));
 vi.mock('../../Hooks/useDashboardData', () => ({ useEmployees: () => ({}) }));
+const { enabledFeatures } = vi.hoisted(() => ({ enabledFeatures: new Set(['assetReturn', 'clearance', 'exitInterview']) }));
 vi.mock('../../Hooks/useLifecycleFeatures', () => ({
     default: () => ({
-        isEnabled: feature => ['assetReturn', 'clearance', 'exitInterview'].includes(feature),
+        isEnabled: feature => enabledFeatures.has(feature),
         filterByFeature: items => items,
     }),
 }));
@@ -35,7 +36,8 @@ it('keeps one progress indicator and links a derived task to its existing asset 
         clearanceChecklist: [{ _id: 'sign-off', item: 'Asset return clearance completed', completed: false }],
     };
     axios.get.mockResolvedValue({ data: { data: { workflows: [workflow] } } });
-    render(<MemoryRouter initialEntries={['/onboarding?lifecycle=offboarding&id=exit']}><OffboardingHub /></MemoryRouter>);
+    const view = <MemoryRouter initialEntries={['/onboarding?lifecycle=offboarding&id=exit']}><OffboardingHub /></MemoryRouter>;
+    const { rerender } = render(view);
 
     const progress = await screen.findByRole('progressbar', { name: 'Offboarding progress' });
     expect(progress).toHaveAttribute('aria-valuenow', '42');
@@ -52,4 +54,16 @@ it('keeps one progress indicator and links a derived task to its existing asset 
     expect(screen.getByRole('button', { name: 'Complete' })).toBeVisible();
     fireEvent.click(screen.getByText(/Clearance sign-offs/));
     expect(screen.getByRole('checkbox', { name: /Asset return clearance completed/ })).not.toBeChecked();
+
+    enabledFeatures.delete('clearance');
+    enabledFeatures.delete('assetReturn');
+    rerender(React.cloneElement(view, {}, <OffboardingHub />));
+    expect(screen.queryByText(/Clearance sign-offs/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Assets & Access')).not.toBeInTheDocument();
+
+    enabledFeatures.add('clearance');
+    enabledFeatures.add('assetReturn');
+    rerender(React.cloneElement(view, {}, <OffboardingHub />));
+    expect(screen.getByText(/Clearance sign-offs/)).toBeVisible();
+    expect(screen.getByText('Assets & Access')).toBeVisible();
 });

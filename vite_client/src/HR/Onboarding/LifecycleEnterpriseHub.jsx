@@ -32,7 +32,7 @@ const CATEGORY_ORDER = [
 ];
 
 const LifecycleEnterpriseHub = () => {
-    const { isEnabled, loaded } = useLifecycleFeatures({ admin: true });
+    const { isEnabled, loaded } = useLifecycleFeatures();
     const [tab, setTab] = useState('dashboards');
     const [searchQ, setSearchQ] = useState('');
     const [searchResults, setSearchResults] = useState([]);

@@ -6,7 +6,7 @@ import {
     FaCalendarAlt, FaIdBadge, FaUsers, FaMoneyCheckAlt,
     FaPlay, FaEdit, FaThLarge, FaFolderOpen, FaShieldAlt,
     FaGraduationCap, FaPause, FaTimes, FaExclamationTriangle, FaMapMarkerAlt,
-    FaFlag, FaTruck, FaBuilding, FaFileSignature, FaLock, FaPlus,
+    FaLock, FaPlus,
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
@@ -51,13 +51,6 @@ function toDateInputValue(value) {
     const date = value instanceof Date ? value : new Date(value);
     if (!isValid(date)) return '';
     return format(date, 'yyyy-MM-dd');
-}
-
-function formatDisplayDate(value) {
-    if (!value) return null;
-    const date = value instanceof Date ? value : new Date(value);
-    if (!isValid(date)) return null;
-    return format(date, 'MMM dd, yyyy');
 }
 
 const TASK_GROUP_META = {
@@ -144,96 +137,10 @@ const TASK_ACTION_ROUTES = {
     'Verify employee documents': '/documents',
 };
 
-/** Induction Runway stages — fixed 4-card layout (dossier mock). */
-const DEFAULT_OVERVIEW_PHASES = [
-    {
-        title: 'Offer Accepted & Signed',
-        description: 'Formal Letter of Appointment countersigned via DocuSign.',
-        Icon: FaFileSignature,
-        completeBadge: 'Completed',
-    },
-    {
-        title: 'Welcome Swag Kit Dispatched',
-        description: 'EMS hoodie, thermos flask, notebook delivered via courier.',
-        Icon: FaTruck,
-        completeBadge: 'Delivered',
-    },
-    {
-        title: 'IT Hardware Handover',
-        description: 'Laptop and security key staged at IT Desk for pickup.',
-        Icon: FaLaptop,
-        activeBadge: 'Ready for Pickup',
-    },
-    {
-        title: 'Official Induction Day 1',
-        description: 'Orientation with Executive Leadership & team introductions.',
-        Icon: FaBuilding,
-        upcomingBadge: 'Upcoming',
-    },
-];
-
-function buildOverviewMilestones(wf, progressPct) {
-    let activeIndex = 0;
-    if (progressPct >= 90) activeIndex = 3;
-    else if (progressPct >= 65) activeIndex = 2;
-    else if (progressPct >= 35) activeIndex = 1;
-
-    // Prefer real joining / start dates for stage meta when present.
-    const joinLabel = formatDisplayDate(wf?.joiningDate);
-    const startLabel = formatDisplayDate(wf?.scheduledStartDate) || joinLabel;
-    const targetLabel = formatDisplayDate(wf?.expectedCompletionDate);
-
-    return DEFAULT_OVERVIEW_PHASES.map((phase, idx) => {
-        let phaseStatus = 'upcoming';
-        if (progressPct >= 100) phaseStatus = 'complete';
-        else if (idx < activeIndex) phaseStatus = 'complete';
-        else if (idx === activeIndex) phaseStatus = 'active';
-
-        let meta = null;
-        if (phaseStatus === 'complete') {
-            meta = joinLabel ? `${joinLabel}${idx === 1 ? ' • Signature Verified' : ''}` : null;
-        } else if (phaseStatus === 'active') {
-            meta = startLabel || targetLabel;
-        } else if (targetLabel) {
-            meta = targetLabel;
-        }
-
-        return {
-            id: phase.title,
-            title: phase.title,
-            description: phase.description,
-            Icon: phase.Icon,
-            completeBadge: phase.completeBadge,
-            activeBadge: phase.activeBadge,
-            upcomingBadge: phase.upcomingBadge,
-            phase: phaseStatus,
-            meta,
-            last: idx === DEFAULT_OVERVIEW_PHASES.length - 1,
-        };
-    });
-}
-
 function workflowStatusLabel(status) {
     if (['In Progress', 'Not Started', 'Scheduled', 'Draft', 'Overdue'].includes(status)) return 'In Onboarding';
     if (status === 'Completed') return 'Onboarded';
     return status;
-}
-
-function milestonePhaseBadge(item, idx) {
-    if (item.phase === 'complete') {
-        const label = item.completeBadge
-            || (idx === 1 ? 'Delivered' : 'Completed');
-        return { label, className: 'cm-milestone-badge cm-milestone-badge--solid' };
-    }
-    if (item.phase === 'active') {
-        const label = item.activeBadge
-            || (idx === 2 ? 'Ready for Pickup' : 'Active');
-        return { label, className: 'cm-milestone-badge cm-milestone-badge--ready' };
-    }
-    return {
-        label: item.upcomingBadge || 'Upcoming',
-        className: 'cm-milestone-badge cm-milestone-badge--upcoming',
-    };
 }
 
 function taskStatusPill(status) {
@@ -444,15 +351,9 @@ export default function OnboardingHrDetailView({
         }
     };
 
-    const overviewMilestones = useMemo(
-        () => buildOverviewMilestones(wf, progressPct),
-        [wf, progressPct],
-    );
-
     const docTotal = wf.documentSummary?.total ?? (wf.documents?.length || 0);
     const docVerified = wf.documentSummary?.verified
         ?? (wf.documents || []).filter((d) => d.status === 'Verified').length;
-    const docPct = docTotal > 0 ? Math.round((docVerified / docTotal) * 100) : (breakdown.documents || 0);
 
     const renderTaskRow = (task) => {
         const blockers = getTaskCompletionBlockers(wf, task);
@@ -641,14 +542,10 @@ export default function OnboardingHrDetailView({
     const bgvPctLabel = (() => {
         const checks = wf.bgvCase?.checks || wf.bgv?.checks || [];
         if (checks.length) {
-            const cleared = checks.filter((c) => /clear|pass|complet/i.test(c.status || '')).length;
+            const cleared = checks.filter(c => /^(clear|cleared|pass|passed)$/i.test(c.status || '')).length;
             return `${Math.round((cleared / checks.length) * 100)}%`;
         }
-        return docPct > 0 ? `${Math.min(98, docPct + 12)}%` : null;
     })();
-    const nextCheckpoint = overviewMilestones.find((m) => m.phase === 'active')
-        || overviewMilestones.find((m) => m.phase === 'upcoming');
-
     return (
         <div ref={detailSectionRef} className={`cm-detail-view cm-dossier${isEmployeeView ? ' cm-dossier--self' : ''}`}>
             {(isHr || isManagerView) && (
@@ -814,7 +711,7 @@ export default function OnboardingHrDetailView({
                 })}
             </nav>
 
-            {detailTab === 'overview' && (pendingDoc || docsPendingCount > 0) && (
+            {detailTab === 'overview' && isFeatureEnabled('documentCollection') && (pendingDoc || docsPendingCount > 0) && (
                 <div className="cm-dossier-alert" role="status">
                     <div className="flex min-w-0 items-start gap-3">
                         <span className="cm-dossier-alert__icon" aria-hidden>
@@ -857,77 +754,7 @@ export default function OnboardingHrDetailView({
             )}
 
             {detailTab === 'overview' && (
-                <div className="cm-dossier-overview">
-                    <div className="cm-card cm-induction-runway min-w-0 w-full">
-                        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0">
-                                <h2 className="text-base font-semibold tracking-tight text-[var(--cm-on-surface)] mb-0">
-                                    Induction Runway &amp; Key Milestones
-                                </h2>
-                                <p className="mt-0.5 text-sm leading-snug text-[var(--cm-muted)]">
-                                    Scheduled physical &amp; virtual touchpoints
-                                </p>
-                            </div>
-                            <span className="cm-runway-batch">
-                                {(() => {
-                                    const d = wf.joiningDate ? new Date(wf.joiningDate) : new Date();
-                                    if (!isValid(d)) return `${progressPct}% Complete`;
-                                    const q = Math.floor(d.getMonth() / 3) + 1;
-                                    return `Batch ${d.getFullYear()}-Q${q}`;
-                                })()}
-                            </span>
-                        </div>
-                        <div className="cm-runway-grid">
-                            {overviewMilestones.slice(0, 4).map((item, idx) => {
-                                const badge = milestonePhaseBadge(item, idx);
-                                const stage = String(idx + 1).padStart(2, '0');
-                                const StageIcon = item.Icon || FaCalendarAlt;
-                                const metaTone = item.phase === 'upcoming' ? 'cm-runway-card__meta--muted' : '';
-                                return (
-                                    <article
-                                        key={item.id}
-                                        className={`cm-runway-card ${item.phase === 'upcoming' ? 'cm-runway-card--muted' : ''}`}
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="cm-runway-card__stage">Stage {stage}</span>
-                                            <span className={badge.className}>{badge.label}</span>
-                                        </div>
-                                        <h3 className="mt-2.5 text-[0.9375rem] font-bold leading-snug text-[var(--cm-on-surface)]">
-                                            {item.title}
-                                        </h3>
-                                        <p className="mt-1 text-sm leading-relaxed text-[var(--cm-muted)]">
-                                            {item.description}
-                                        </p>
-                                        {item.meta && (
-                                            <p className={`cm-runway-card__meta ${metaTone}`}>
-                                                <StageIcon aria-hidden />
-                                                {item.meta}
-                                            </p>
-                                        )}
-                                    </article>
-                                );
-                            })}
-                        </div>
-                        {nextCheckpoint && (
-                            <div className="cm-runway-footer">
-                                <p className="cm-runway-footer__text min-w-0">
-                                    <FaFlag className="cm-runway-footer__icon" aria-hidden />
-                                    <span>
-                                        Next Critical Checkpoint:{' '}
-                                        <strong>{nextCheckpoint.title}</strong>
-                                        {wf.expectedCompletionDate && isValid(new Date(wf.expectedCompletionDate))
-                                            ? ` on ${format(new Date(wf.expectedCompletionDate), 'dd MMM yyyy')}`
-                                            : ''}
-                                    </span>
-                                </p>
-                            </div>
-                        )}
-                    </div>
-
-                    <aside className="cm-dossier-overview__side min-w-0 w-full">
-                        <OnboardingOverviewSnapshot wf={wf} />
-                    </aside>
-                </div>
+                <OnboardingOverviewSnapshot wf={wf} showBuddy={isFeatureEnabled('buddyProgram')} />
             )}
 
             {detailTab === 'tasks' && (
@@ -969,14 +796,6 @@ export default function OnboardingHrDetailView({
                 />
             )}
 
-            {detailTab === 'documents' && !isFeatureEnabled('documentCollection') && (
-                <div className="cm-card py-10 text-center">
-                    <FaFolderOpen className="mx-auto mb-3 text-3xl text-[var(--cm-primary-deep)] opacity-60" />
-                    <p className="font-semibold text-[var(--cm-on-surface)]">Documents &amp; Verification</p>
-                    <p className="mt-2 text-sm text-[var(--cm-muted)]">Document collection is not enabled for this organization.</p>
-                </div>
-            )}
-
             {detailTab === 'bgv' && isFeatureEnabled('backgroundVerification') && (
                 <OnboardingBgvPanel
                     workflow={wf}
@@ -988,28 +807,14 @@ export default function OnboardingHrDetailView({
                 />
             )}
 
-            {detailTab === 'training' && (
-                <div className="space-y-4">
-                    {(isFeatureEnabled('mandatoryTraining')
-                        || isFeatureEnabled('trainingLms')
-                        || (wf.trainingModules?.length > 0)) ? (
-                        <OnboardingTrainingTab
-                            wf={wf}
-                            viewerRole={viewerRole}
-                            completeTraining={completeTraining}
-                            submitting={submitting}
-                            onUpdated={refreshWorkflow}
-                        />
-                    ) : (
-                        <div className="cm-card py-10 text-center">
-                            <FaGraduationCap className="mx-auto mb-3 text-3xl text-[var(--cm-primary-deep)] opacity-60" />
-                            <p className="font-semibold text-[var(--cm-on-surface)]">Training</p>
-                            <p className="mt-2 text-sm text-[var(--cm-muted)]">
-                                Training is not enabled for this organization.
-                            </p>
-                        </div>
-                    )}
-                </div>
+            {detailTab === 'training' && detailTabs.some(tab => tab.id === 'training') && (
+                <OnboardingTrainingTab
+                    wf={wf}
+                    viewerRole={viewerRole}
+                    completeTraining={completeTraining}
+                    submitting={submitting}
+                    onUpdated={refreshWorkflow}
+                />
             )}
 
             {detailTab === 'activity' && (
