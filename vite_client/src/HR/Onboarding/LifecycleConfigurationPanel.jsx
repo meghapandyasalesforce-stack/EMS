@@ -113,7 +113,7 @@ const Toggle = ({ checked, onChange, disabled = false }) => (
     </button>
 );
 
-const LifecycleConfigurationPanel = () => {
+const LifecycleConfigurationPanel = ({ onBack }) => {
     const [activeSection, setActiveSection] = useState('modules');
     const [builderTab, setBuilderTab] = useState('forms');
     const [loading, setLoading] = useState(true);
@@ -310,6 +310,21 @@ const LifecycleConfigurationPanel = () => {
         );
     }
 
+    if (!snapshot) {
+        return (
+            <div className="page-shell">
+                <div className="page-shell-inner space-y-3">
+                    <h1 className="text-xl font-semibold">Lifecycle settings</h1>
+                    <p role="alert">Could not load your organization’s lifecycle settings.</p>
+                    <div className="flex flex-wrap gap-3">
+                        <button type="button" className="rounded-lg border px-3 py-2" onClick={load}>Retry</button>
+                        <button type="button" className="rounded-lg border px-3 py-2" onClick={onBack}>Back to workflows</button>
+                    </div>
+                </div>
+            </div>
+        );
+    }
+
     const renderFeatureGroup = (title, features) => (
         <div className="mb-5">
             <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{title}</h3>
@@ -368,6 +383,12 @@ const LifecycleConfigurationPanel = () => {
     return (
         <div className="page-shell bg-transparent pb-8">
             <div className="page-shell-inner space-y-4">
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-xl font-semibold text-gray-900">Lifecycle settings</h1>
+                    <button type="button" className="rounded-lg border px-3 py-2 text-sm font-medium" onClick={onBack}>
+                        Back to workflows
+                    </button>
+                </header>
                 <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <p className="text-sm text-gray-600">

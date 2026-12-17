@@ -933,6 +933,9 @@ export const getHrBgvDashboardHandler = async (req, res) => {
 
 export const getHrBgvCaseDetailHandler = async (req, res) => {
     try {
+        if (req.featureDisabled) {
+            return res.json({ success: true, data: { enabled: false } });
+        }
         const bgvCase = await getHrBgvCaseDetail(orgId(req), req.params.id);
         return res.json({ success: true, data: bgvCase });
     } catch (error) {

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
+import { Link } from 'react-router-dom';
 import axios from '../../utils/axios';
 import { ADMIN_LIFECYCLE_ENDPOINT, BOTH_LIFECYCLE_ENDPOINT, BOTH_DOCUMENT_ENDPOINT } from '../../utils/constant';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -159,6 +160,11 @@ const OnboardingBgvPanel = ({
                     const detail = await axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/bgv/hr/${match._id}/detail`, {
                         withCredentials: true,
                     });
+                    if (detail.data.data?.enabled === false) {
+                        setFeatureDisabled(true);
+                        setBgvCase(null);
+                        return;
+                    }
                     setBgvCase(detail.data.data);
                 } else {
                     setBgvCase(null);
@@ -241,7 +247,10 @@ const OnboardingBgvPanel = ({
             <div className="rounded-lg border border-gray-200 bg-gray-50 p-6 text-center">
                 <FaExclamationTriangle className="mx-auto mb-3 text-3xl text-gray-400" />
                 <p className="text-sm text-gray-600">
-                    Background verification is disabled. Contact HR to enable it.
+                    Background verification is disabled.{' '}
+                    {isHRView ? (
+                        <Link to="/onboarding?configure=1" className="font-medium underline">Open lifecycle settings</Link>
+                    ) : 'Contact HR to enable it.'}
                 </p>
             </div>
         );

@@ -1,6 +1,6 @@
 import useLifecycleWorkflowPage from '../../Hooks/useLifecycleWorkflowPage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { io } from 'socket.io-client';
 import { format } from 'date-fns';
@@ -1158,7 +1158,14 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                     ))}
                                 </div>
                             ) : (
-                                <EmptyItems>Clearance checklist is disabled in Configure.</EmptyItems>
+                                <EmptyItems>
+                                    Clearance checklist is disabled.{' '}
+                                    {isHRView ? (
+                                        <Link to="/onboarding?lifecycle=offboarding&configure=1" className="font-medium underline">
+                                            Open lifecycle settings
+                                        </Link>
+                                    ) : 'Contact HR to enable it.'}
+                                </EmptyItems>
                             )}
                         </Section>
 

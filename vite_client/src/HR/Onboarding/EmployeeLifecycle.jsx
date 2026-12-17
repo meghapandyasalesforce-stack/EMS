@@ -1,7 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { FaSignInAlt, FaSignOutAlt, FaChartBar, FaDownload, FaUserPlus } from 'react-icons/fa';
+import { FaSignInAlt, FaSignOutAlt, FaChartBar, FaDownload, FaUserPlus, FaCog } from 'react-icons/fa';
 import OnboardingHub from './OnboardingHub';
 import OffboardingHub from '../Offboarding/OffboardingHub';
 import LoadingSpinner from '../../components/LoadingSpinner';
@@ -10,14 +10,13 @@ import { CmButton } from '../../components/corporateModern';
 import axios from '../../utils/axios';
 import { ADMIN_ONBOARDING_ENDPOINT, ADMIN_OFFBOARDING_ENDPOINT } from '../../utils/constant';
 
-// Reports kept (lazy); Configure + Enterprise entry points hidden for now
 const LifecycleReportsHub = React.lazy(() => import('./LifecycleReportsHub'));
+const LifecycleConfigurationPanel = React.lazy(() => import('./LifecycleConfigurationPanel'));
 
 /**
  * Employee Lifecycle shell.
  * - Onboarding / Offboarding workflows (all necessary sections shown).
- * - Configure + Enterprise UI hidden for now.
- * - Reports available for HR/Admin when permitted.
+ * - Configuration and reports are available to authorized lifecycle users.
  */
 const EmployeeLifecycle = () => {
     const [searchParams, setSearchParams] = useSearchParams();
@@ -32,21 +31,19 @@ const EmployeeLifecycle = () => {
 
     const lifecycle = searchParams.get('lifecycle') === 'offboarding' ? 'offboarding' : 'onboarding';
     const showReports = searchParams.get('reports') === '1';
+    const showConfigure = searchParams.get('configure') === '1';
     const viewingDossier = Boolean(searchParams.get('id'));
-    // Legacy Configure / Enterprise URLs — send back to workflows
-    const legacyConfigureOrEnterprise = searchParams.get('configure') === '1'
-        || searchParams.get('enterprise') === '1';
+    const legacyEnterprise = searchParams.get('enterprise') === '1';
 
     const [tabCounts, setTabCounts] = useState({ onboardingActive: null, offboardingActive: null });
     const [spotlight, setSpotlight] = useState(null);
 
     useEffect(() => {
-        if (!legacyConfigureOrEnterprise) return;
+        if (!legacyEnterprise) return;
         const next = new URLSearchParams(searchParams);
-        next.delete('configure');
         next.delete('enterprise');
         setSearchParams(next, { replace: true });
-    }, [legacyConfigureOrEnterprise, searchParams, setSearchParams]);
+    }, [legacyEnterprise, searchParams, setSearchParams]);
 
     const handleOnboardingDashboard = useCallback((data) => {
         setTabCounts(previous => ({ ...previous, onboardingActive: data.stats?.active ?? null }));
@@ -61,7 +58,7 @@ const EmployeeLifecycle = () => {
     }, []);
 
     useEffect(() => {
-        if (!isHrShell || showReports) return undefined;
+        if (!isHrShell || showReports || showConfigure) return undefined;
         const controller = new AbortController();
         const onOffboarding = lifecycle === 'offboarding';
         const url = onOffboarding
@@ -75,11 +72,7 @@ const EmployeeLifecycle = () => {
             })
             .catch(() => { /* The workflow list has its own request and error handling. */ });
         return () => controller.abort();
-    }, [isHrShell, showReports, lifecycle, handleOnboardingDashboard, handleOffboardingDashboard]);
-
-    if (showReports && !canAccessEnterprise) {
-        return <Navigate to="/onboarding" replace />;
-    }
+    }, [isHrShell, showReports, showConfigure, lifecycle, handleOnboardingDashboard, handleOffboardingDashboard]);
 
     const switchLifecycle = (nextLifecycle) => {
         const next = new URLSearchParams(searchParams);
@@ -94,15 +87,16 @@ const EmployeeLifecycle = () => {
         setSearchParams(next, { replace: false });
     };
 
-    const openReports = () => {
+    const openLifecyclePage = (page) => {
         if (!canAccessEnterprise) return;
         const next = new URLSearchParams(searchParams);
-        next.set('reports', '1');
+        next.delete('reports');
         next.delete('configure');
         next.delete('enterprise');
         next.delete('create');
         next.delete('id');
         next.delete('view');
+        next.set(page, '1');
         setSearchParams(next, { replace: false });
     };
 
@@ -118,6 +112,7 @@ const EmployeeLifecycle = () => {
         const next = new URLSearchParams(searchParams);
         next.delete('lifecycle');
         next.delete('reports');
+        next.delete('configure');
         next.set('create', '1');
         setSearchParams(next, { replace: false });
         window.dispatchEvent(new CustomEvent('ems:onboarding-create'));
@@ -147,6 +142,18 @@ const EmployeeLifecycle = () => {
         const season = month < 3 ? 'Winter' : month < 6 ? 'Spring' : month < 9 ? 'Summer' : 'Fall';
         return `${season} ${year} Cohort`;
     }, []);
+
+    if ((showConfigure || showReports) && !canAccessEnterprise) {
+        return <Navigate to="/onboarding" replace />;
+    }
+
+    if (showConfigure) {
+        return (
+            <Suspense fallback={<LoadingSpinner message="Loading lifecycle settings..." />}>
+                <LifecycleConfigurationPanel onBack={backToWorkflows} />
+            </Suspense>
+        );
+    }
 
     if (showReports && canAccessEnterprise) {
         return (
@@ -256,11 +263,17 @@ const EmployeeLifecycle = () => {
                                     {canAccessEnterprise && (
                                         <button
                                             type="button"
-                                            onClick={openReports}
+                                            onClick={() => openLifecyclePage('reports')}
                                             className="cm-lifecycle-tab"
                                         >
                                             <FaChartBar className="shrink-0 opacity-80" />
                                             Analytics
+                                        </button>
+                                    )}
+                                    {canAccessEnterprise && (
+                                        <button type="button" onClick={() => openLifecyclePage('configure')} className="cm-lifecycle-tab">
+                                            <FaCog className="shrink-0 opacity-80" aria-hidden="true" />
+                                            Configure
                                         </button>
                                     )}
                                 </div>
