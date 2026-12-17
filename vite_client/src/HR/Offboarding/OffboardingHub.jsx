@@ -1105,8 +1105,11 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                             </div>
                                             <p className="text-sm text-gray-500">{task.description}</p>
                                             <p className="mt-1 text-xs text-gray-500">
-                                                {task.assigneeRole} · {task.assignedTo?.name || 'Role queue'}
-                                                {task.dueDate ? ` · Due ${format(new Date(task.dueDate), 'MMM dd')}` : ''}
+                                                {[
+                                                    task.assigneeRole,
+                                                    task.assignedTo?.name || 'Role queue',
+                                                    task.dueDate && 'Due ' + format(new Date(task.dueDate), 'MMM dd'),
+                                                ].filter(Boolean).join(' \u00B7 ')}
                                             </p>
                                         </div>
                                         {((isHRView && taskSections[task.title]) || canActOnTask(task)) && (
