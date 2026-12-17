@@ -102,18 +102,22 @@ function applyPackFeatureState(prev, pack, enable) {
     return next;
 }
 
-const Toggle = ({ checked, onChange, disabled = false }) => (
+const Toggle = ({ checked, onChange, disabled = false, label }) => (
     <button
         type="button"
         onClick={() => !disabled && onChange(!checked)}
         className={`text-2xl ${disabled ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'}`}
         aria-pressed={checked}
+        aria-label={label}
+        disabled={disabled}
     >
         {checked ? <FiToggleRight className="text-emerald-600" /> : <FiToggleLeft className="text-gray-400" />}
     </button>
 );
 
-const LifecycleConfigurationPanel = ({ onBack }) => {
+const LifecycleConfigurationPanel = ({ onBack, initialModule = 'onboarding' }) => {
+    const [featureModule, setFeatureModule] = useState(initialModule);
+    const [featureSearch, setFeatureSearch] = useState('');
     const [activeSection, setActiveSection] = useState('modules');
     const [builderTab, setBuilderTab] = useState('forms');
     const [loading, setLoading] = useState(true);
@@ -325,32 +329,36 @@ const LifecycleConfigurationPanel = ({ onBack }) => {
         );
     }
 
-    const renderFeatureGroup = (title, features) => (
-        <div className="mb-5">
-            <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{title}</h3>
-            <div className="grid gap-2">
-                {features.map((feature) => {
-                    const enabled = enabledFeatures[feature.key] === true;
-                    return (
-                        <div key={feature.key} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg">
-                            <div className="min-w-0 pr-3">
-                                <p className="font-medium text-gray-900 text-sm">{feature.label}</p>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                                <span className={`text-xs font-semibold ${enabled ? 'text-emerald-700' : 'text-red-600'}`}>
-                                    {enabled ? 'On' : 'Off'}
-                                </span>
-                                <Toggle
-                                    checked={enabled}
-                                    onChange={(v) => setEnabledFeatures((prev) => ({ ...prev, [feature.key]: v }))}
-                                />
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
+    const search = featureSearch.trim().toLowerCase();
+    const featureModules = Object.keys(featuresByModule).filter(module =>
+        search ? featuresByModule[module].some(feature => feature.label.toLowerCase().includes(search))
+            : module === featureModule,
     );
+
+    const renderFeatureGroup = (module) => {
+        const features = featuresByModule[module].filter(feature =>
+            feature.label.toLowerCase().includes(search),
+        );
+        return (
+            <div key={module}>
+                {search && <h3 className="mb-2 font-semibold capitalize text-gray-900">{module}</h3>}
+                {features.length ? (
+                    <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 px-3">
+                        {features.map(feature => (
+                            <li key={feature.key} className="flex items-center justify-between gap-3 py-2">
+                                <span className="text-sm font-medium text-gray-900">{feature.label}</span>
+                                <Toggle
+                                    label={feature.label}
+                                    checked={enabledFeatures[feature.key] === true}
+                                    onChange={value => setEnabledFeatures(prev => ({ ...prev, [feature.key]: value }))}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                ) : <p className="text-sm text-gray-600">No features in this section.</p>}
+            </div>
+        );
+    };
 
     const renderPackGrid = (packs, type, emptyLabel) => (
         <div className="grid sm:grid-cols-2 gap-3">
@@ -403,42 +411,85 @@ const LifecycleConfigurationPanel = ({ onBack }) => {
                             <FiSave /> {saving ? 'Saving...' : 'Save Configuration'}
                         </button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5 mt-4 pt-4 border-t border-gray-100">
-                        {visibleSections.map(({ id, label, icon: Icon }) => (
-                            <button
-                                key={id}
-                                type="button"
-                                onClick={() => setActiveSection(id)}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
-                                    activeSection === id ? 'bg-theme-primary/10 text-theme-primary' : 'text-gray-600 hover:bg-gray-100'
-                                }`}
-                            >
-                                <Icon className="shrink-0" /> {label}
-                            </button>
-                        ))}
+                    <div className="mt-3 flex flex-wrap items-start gap-3 border-t border-gray-100 pt-3">
+                        <button
+                            type="button"
+                            aria-pressed={activeSection === 'modules'}
+                            className="rounded-lg bg-gray-100 px-3 py-2 text-sm font-semibold text-gray-800"
+                            onClick={() => setActiveSection('modules')}
+                        >
+                            Features
+                        </button>
+                        <details className="min-w-0 flex-1 text-sm">
+                            <summary className="cursor-pointer px-2 py-2 font-semibold text-gray-700">
+                                Advanced settings{activeSection !== 'modules'
+                                    ? ` · ${visibleSections.find(section => section.id === activeSection)?.label || ''}`
+                                    : ''}
+                            </summary>
+                            <div className="mt-1 flex flex-wrap gap-1.5">
+                                {visibleSections.filter(section => section.id !== 'modules').map(({ id, label, icon: Icon }) => (
+                                    <button
+                                        key={id}
+                                        type="button"
+                                        aria-pressed={activeSection === id}
+                                        onClick={() => setActiveSection(id)}
+                                        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+                                            activeSection === id ? 'bg-theme-primary/10 text-theme-primary' : 'text-gray-600 hover:bg-gray-100'
+                                        }`}
+                                    >
+                                        <Icon className="shrink-0" aria-hidden="true" /> {label}
+                                    </button>
+                                ))}
+                            </div>
+                        </details>
                     </div>
                 </section>
 
                 <section className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 shadow-sm">
                     {activeSection === 'modules' && (
-                        <div className="space-y-5">
-                            <div className="grid sm:grid-cols-2 gap-3">
-                                {['onboarding', 'offboarding'].map((mod) => (
-                                    <div key={mod} className="p-3 border border-gray-200 rounded-lg flex items-center justify-between">
-                                        <div>
-                                            <p className="font-semibold text-sm capitalize">{mod}</p>
-                                            <p className="text-xs text-gray-500">Enable or disable module</p>
-                                        </div>
-                                        <Toggle
-                                            checked={modules[mod]?.enabled !== false}
-                                            onChange={(v) => setModules((prev) => ({ ...prev, [mod]: { enabled: v } }))}
-                                        />
-                                    </div>
+                        <div className="space-y-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                                {Object.keys(featuresByModule).map(module => (
+                                    <button
+                                        type="button"
+                                        key={module}
+                                        aria-pressed={!search && featureModule === module}
+                                        onClick={() => { setFeatureModule(module); setFeatureSearch(''); }}
+                                        className={`rounded-lg px-3 py-2 text-sm font-semibold capitalize ${
+                                            !search && featureModule === module
+                                                ? 'bg-theme-primary text-white'
+                                                : 'bg-gray-100 text-gray-700'
+                                        }`}
+                                    >
+                                        {module}
+                                    </button>
                                 ))}
                             </div>
-                            {featuresByModule.onboarding.length > 0 && renderFeatureGroup('Onboarding Features', featuresByModule.onboarding)}
-                            {featuresByModule.offboarding.length > 0 && renderFeatureGroup('Offboarding Features', featuresByModule.offboarding)}
-                            {featuresByModule.shared.length > 0 && renderFeatureGroup('Shared / Automation', featuresByModule.shared)}
+                            <input
+                                type="search"
+                                aria-label="Find a lifecycle feature"
+                                placeholder="Find a feature"
+                                value={featureSearch}
+                                onChange={event => setFeatureSearch(event.target.value)}
+                                className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm sm:max-w-xs"
+                            />
+                            {!search && featureModule !== 'shared' && (
+                                <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2">
+                                    <span className="text-sm font-semibold text-gray-800">
+                                        {featureModule === 'onboarding' ? 'Enable onboarding' : 'Enable offboarding'}
+                                    </span>
+                                    <Toggle
+                                        label={featureModule === 'onboarding' ? 'Enable onboarding' : 'Enable offboarding'}
+                                        checked={modules[featureModule]?.enabled !== false}
+                                        onChange={enabled => setModules(prev => ({
+                                            ...prev,
+                                            [featureModule]: { ...prev[featureModule], enabled },
+                                        }))}
+                                    />
+                                </div>
+                            )}
+                            {featureModules.map(renderFeatureGroup)}
+                            {!featureModules.length && <p className="text-sm text-gray-600">No features match your search.</p>}
                         </div>
                     )}
 

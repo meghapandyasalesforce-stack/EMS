@@ -150,7 +150,7 @@ const EmployeeLifecycle = () => {
     if (showConfigure) {
         return (
             <Suspense fallback={<LoadingSpinner message="Loading lifecycle settings..." />}>
-                <LifecycleConfigurationPanel onBack={backToWorkflows} />
+                <LifecycleConfigurationPanel key={lifecycle} onBack={backToWorkflows} initialModule={lifecycle} />
             </Suspense>
         );
     }
