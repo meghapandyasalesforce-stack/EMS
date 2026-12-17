@@ -244,8 +244,8 @@ const CareerJobApply = () => {
             ? (trackUrl.startsWith('http') ? new URL(trackUrl).pathname : trackUrl)
             : '';
         return (
-            <div className="cm-hrms ats-ui ats-public-shell ats-public-shell--centered">
-                <div className="ats-public-state-card">
+            <div className="cm-hrms ats-ui ats-apply-result">
+                <div className="ats-public-state-card ats-apply-result__card">
                     <div className="ats-public-state-card__icon" aria-hidden>
                         <FaCheckCircle />
                     </div>
@@ -253,14 +253,19 @@ const CareerJobApply = () => {
                     <p className="ats-public-state-card__text">
                         Thank you. Our recruitment team will review your application for {job.jobTitle}.
                     </p>
-                    {portalPath && (
-                        <Link to={portalPath} className="mt-6 block">
-                            <CmButton className="w-full">Track your application</CmButton>
+                    <div className="ats-apply-result__actions">
+                        {portalPath && (
+                            <Link to={portalPath} className="cm-btn cm-btn--primary">
+                                Track your application
+                            </Link>
+                        )}
+                        <Link
+                            to={`/careers/${organizationId}`}
+                            className="cm-btn cm-btn--secondary"
+                        >
+                            View other openings
                         </Link>
-                    )}
-                    <Link to={`/careers/${organizationId}`} className="ats-link mt-4 inline-block">
-                        View other openings
-                    </Link>
+                    </div>
                 </div>
             </div>
         );
