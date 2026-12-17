@@ -111,18 +111,15 @@
   #root .engagement-page .engagement-summary-card { padding: 12px; }
   #root .engagement-page .engagement-workspace > div:first-child,
   #root .engagement-page .engagement-workspace > div + div { padding: 14px 12px; }
-  #root .engagement-page nav[aria-label='Engagement sections'] {
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-  }
   #root .engagement-page nav[aria-label='Engagement sections'] > div {
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
   }
   #root .engagement-page nav[aria-label='Engagement sections'] button {
-    flex: 0 0 auto;
+    min-width: 0;
     min-height: 40px;
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
   #root .engagement-page .engagement-workspace--recognition > div:first-child {
     border-bottom: 0;

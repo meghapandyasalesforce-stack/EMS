@@ -1,6 +1,6 @@
 import '../../styles/surveyUI.css';
 import '../../styles/engagementDashboard.css';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
@@ -425,21 +425,6 @@ const EngagementPage = () => {
         );
     }, [suggestions, searchQuery, activeSection, activeSub]);
 
-    const engagementNavRef = useRef(null);
-    useEffect(() => {
-        const nav = engagementNavRef.current;
-        const current = nav?.querySelector('[aria-current="page"]');
-        if (!current || nav.scrollWidth <= nav.clientWidth) return;
-
-        const navBounds = nav.getBoundingClientRect();
-        const tabBounds = current.getBoundingClientRect();
-        if (tabBounds.right > navBounds.right) {
-            nav.scrollLeft += tabBounds.right - navBounds.right + 8;
-        } else if (tabBounds.left < navBounds.left) {
-            nav.scrollLeft -= navBounds.left - tabBounds.left + 8;
-        }
-    }, [activeSection, loading]);
-
     const mainNavItems = useMemo(() => {
         const surveysEnabled = engSettings?.features?.surveys !== false;
         const pulseEnabled = isManagerUser && engSettings?.features?.pulse !== false;
@@ -602,7 +587,6 @@ const EngagementPage = () => {
                 </div>
 
                 <nav
-                    ref={engagementNavRef}
                     aria-label="Engagement sections"
                     className="min-w-0 overflow-visible rounded-2xl border border-slate-100 bg-white p-2 shadow-sm sm:p-2.5"
                 >
@@ -620,7 +604,7 @@ const EngagementPage = () => {
                                 }`}
                             >
                                 <tab.icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                                <span className="whitespace-nowrap sm:hidden">{tab.shortLabel || tab.label}</span>
+                                <span className="min-w-0 break-words text-left sm:hidden">{tab.shortLabel || tab.label}</span>
                                 <span className="hidden whitespace-nowrap sm:inline">{tab.label}</span>
                             </button>
                         ))}
