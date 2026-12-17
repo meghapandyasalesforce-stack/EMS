@@ -45,36 +45,61 @@ const STATUS_COLORS = {
     Overdue: 'bg-red-100 text-red-800',
 };
 
-const ProgressRing = ({ value = 0, label }) => {
+const OverallProgress = ({ value }) => {
     const progress = Math.max(0, Math.min(100, Number(value) || 0));
     return (
-        <div className="text-center">
-            <div className="relative mx-auto h-20 w-20">
-                <svg className="h-20 w-20 -rotate-90" viewBox="0 0 36 36">
-                    <circle cx="18" cy="18" r="15.9" fill="none" stroke="#e5e7eb" strokeWidth="3" />
-                    <circle
-                        cx="18" cy="18" r="15.9" fill="none" stroke="var(--color-primary)"
-                        strokeWidth="3" strokeDasharray={`${progress} 100`} strokeLinecap="round"
-                    />
-                </svg>
-                <span className="absolute inset-0 flex items-center justify-center text-sm font-bold">{progress}%</span>
+        <div className="w-full rounded-lg bg-gray-50 p-3 xl:max-w-xs">
+            <div className="mb-2 flex justify-between gap-2 text-sm font-semibold text-gray-800">
+                <span>Offboarding progress</span>
+                <span>{progress}%</span>
             </div>
-            <p className="mt-1 text-xs text-gray-500">{label}</p>
+            <div className="h-2 overflow-hidden rounded-full bg-gray-200" role="progressbar"
+                aria-label="Offboarding progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+                <div className="h-full rounded-full bg-theme-secondary" style={{ width: `${progress}%` }} />
+            </div>
         </div>
     );
 };
 
-const Section = ({ id, icon, title, subtitle, children }) => (
-    <section id={id} className="rounded-xl bg-white p-5 shadow-sm">
-        <div className="mb-4">
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800">
-                <span className="text-theme-secondary">{icon}</span> {title}
-            </h3>
-            {subtitle ? <p className="mt-1 text-sm text-gray-500">{subtitle}</p> : null}
-        </div>
-        {children}
-    </section>
-);
+const Section = ({ id, icon, title, subtitle, status, collapsible = false, children }) => {
+    const heading = (
+        <span className="inline-flex min-w-0 items-center gap-2 text-base font-semibold text-gray-800">
+            <span className="shrink-0 text-theme-secondary" aria-hidden="true">{icon}</span>
+            {title}
+        </span>
+    );
+    if (collapsible) {
+        return (
+            <details id={id} className="scroll-mt-4 rounded-xl bg-white shadow-sm">
+                <summary className="cursor-pointer rounded-xl px-4 py-3 text-gray-700 sm:px-5">
+                    <span className="ml-2 inline-flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-x-3 gap-y-1 align-middle">
+                        {heading}
+                        {status != null && <span className="text-xs text-gray-600">{status}</span>}
+                    </span>
+                </summary>
+                <div className="border-t border-gray-100 px-4 py-4 sm:px-5">{children}</div>
+            </details>
+        );
+    }
+    return (
+        <section id={id} className="scroll-mt-4 rounded-xl bg-white p-5 shadow-sm">
+            <div className="mb-4">
+                <h3>{heading}</h3>
+                {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+            </div>
+            {children}
+        </section>
+    );
+};
+
+function openOffboardingSection(id) {
+    const section = document.getElementById(id);
+    if (!section) return;
+    const disclosure = section.closest('details');
+    if (disclosure) disclosure.open = true;
+    section.scrollIntoView({ block: 'start' });
+    disclosure?.querySelector('summary')?.focus({ preventScroll: true });
+}
 
 const EmptyItems = ({ children = 'No items are required.' }) => (
     <p className="rounded-lg border border-dashed border-gray-200 p-4 text-center text-sm text-gray-500">
@@ -697,6 +722,22 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
     }
 
     const breakdown = workflow?.progressBreakdown || {};
+    const visibleTasks = filterByFeature(workflow?.tasks || []);
+    const isOpenTask = task => !['Completed', 'Cancelled', 'Waived'].includes(task.status);
+    const pendingTasks = visibleTasks.filter(isOpenTask);
+    const clearanceItems = workflow?.clearanceChecklist || [];
+    // These standard tasks are completed by the corresponding offboarding section.
+    const taskSections = {
+        'Complete knowledge transfer': (isFeatureEnabled('knowledgeTransfer') || isFeatureEnabled('projectHandover'))
+            && workflow?.knowledgeTransfer?.length && 'offboarding-knowledge',
+        'Collect company assets': isFeatureEnabled('assetReturn') && workflow?.assets?.length && 'offboarding-assets',
+        'Revoke system and physical access': (isFeatureEnabled('accessRevocation') || isFeatureEnabled('emailAccessRemoval'))
+            && workflow?.accessRevocation?.length && 'offboarding-access',
+        'Issue experience letter': isFeatureEnabled('experienceLetter') && 'offboarding-experience-letter',
+        'Complete final settlement clearance': isFeatureEnabled('fnfSettlement') && 'offboarding-payroll',
+    };
+    const showAssetsAndAccess = isFeatureEnabled('assetReturn') || isFeatureEnabled('accessRevocation') || isFeatureEnabled('emailAccessRemoval');
+    const showLetters = isFeatureEnabled('experienceLetter') || isFeatureEnabled('relievingLetter') || isFeatureEnabled('serviceCertificate');
 
     return (
         <div className="page-shell lifecycle-workspace hrms-lifecycle cm-hrms bg-transparent">
@@ -1035,20 +1076,19 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                         </div>
                                     )}
                                 </div>
-                                <div className="flex flex-wrap justify-center gap-4">
-                                    <ProgressRing value={workflow.progress} label="Overall" />
-                                    <ProgressRing value={breakdown.tasks} label="Tasks" />
-                                    <ProgressRing value={breakdown.checklist} label="Clearance" />
-                                    <ProgressRing value={breakdown.assets} label="Assets" />
-                                    <ProgressRing value={breakdown.knowledgeTransfer} label="Handover" />
-                                    <ProgressRing value={breakdown.accessRevocation} label="Access" />
-                                </div>
+                                <OverallProgress value={workflow.progress} />
                             </div>
                         </section>
 
-                        <Section id="offboarding-tasks" icon={<FaTasks />} title="Role-based Tasks">
-                            <div className="space-y-3">
-                                {filterByFeature(workflow.tasks || []).map((task) => (
+                        <section id="offboarding-tasks" className="rounded-xl bg-white p-4 shadow-sm sm:p-5">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="flex items-center gap-2 text-base font-semibold text-gray-800">
+                                    <FaTasks className="text-theme-secondary" aria-hidden="true" /> Needs action
+                                </h3>
+                                <span className="text-sm text-gray-600">{pendingTasks.length} pending</span>
+                            </div>
+                            <div className="space-y-2">
+                                {pendingTasks.map((task) => (
                                     <div key={task._id} className="flex flex-col justify-between gap-3 rounded-lg border border-gray-100 p-4 md:flex-row md:items-center">
                                         <div>
                                             <h4 className="font-medium text-gray-800">{task.title}</h4>
@@ -1058,11 +1098,16 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                                 {task.dueDate ? ` · Due ${format(new Date(task.dueDate), 'MMM dd')}` : ''}
                                             </p>
                                         </div>
-                                        <div className="flex items-center gap-2">
+                                        <div className="flex flex-wrap items-center gap-2">
                                             <span className={`rounded-full px-2.5 py-1 text-xs ${STATUS_COLORS[task.status] || 'bg-gray-100 text-gray-700'}`}>
                                                 {task.status}
                                             </span>
-                                            {canActOnTask(task) && task.status !== 'Completed' && (
+                                            {isHRView && taskSections[task.title] ? (
+                                                <button type="button" className="rounded border px-3 py-1.5 text-xs font-medium"
+                                                    onClick={() => openOffboardingSection(taskSections[task.title])}>
+                                                    Open
+                                                </button>
+                                            ) : canActOnTask(task) && (
                                                 <>
                                                     {task.status !== 'In Progress' && (
                                                         <button disabled={submitting} onClick={() => updateTask(task, 'In Progress')} className="rounded border px-3 py-1 text-xs">Start</button>
@@ -1073,14 +1118,27 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                         </div>
                                     </div>
                                 ))}
-                                {!filterByFeature(workflow.tasks || []).length && <EmptyItems />}
+                                {!pendingTasks.length && <EmptyItems>No pending tasks.</EmptyItems>}
                             </div>
-                        </Section>
+                            {visibleTasks.length > pendingTasks.length && (
+                                <details className="mt-3 text-sm text-gray-600">
+                                    <summary className="cursor-pointer font-medium">Closed tasks ({visibleTasks.length - pendingTasks.length})</summary>
+                                    <ul className="mt-2 divide-y divide-gray-100">
+                                        {visibleTasks.filter(task => !isOpenTask(task)).map(task => (
+                                            <li key={task._id} className="flex justify-between gap-3 py-2">
+                                                <span>{task.title}</span><span>{task.status}</span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </details>
+                            )}
+                        </section>
 
-                        <Section id="offboarding-clearance" icon={<FaClipboardCheck />} title="Clearance Checklist">
+                        <Section id="offboarding-clearance" icon={<FaClipboardCheck />} title="Clearance sign-offs" collapsible
+                            status={`${clearanceItems.filter(item => item.completed).length} of ${clearanceItems.length} recorded`}>
                             {(isFeatureEnabled('clearance') || isFeatureEnabled('hrClearance')) ? (
                                 <div className="grid gap-3 md:grid-cols-2">
-                                    {(workflow.clearanceChecklist || []).map((item) => (
+                                    {clearanceItems.map((item) => (
                                         <label key={item._id} className="flex items-start gap-3 rounded-lg border border-gray-100 p-3">
                                             <input
                                                 type="checkbox"
@@ -1101,7 +1159,11 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             )}
                         </Section>
 
-                        <div className="grid gap-5 xl:grid-cols-2">
+                        {showAssetsAndAccess && (
+                        <Section title="Assets & Access" icon={<FaBoxOpen />} collapsible
+                            status={[isFeatureEnabled('assetReturn') && `Assets ${breakdown.assets ?? 0}%`,
+                                (isFeatureEnabled('accessRevocation') || isFeatureEnabled('emailAccessRemoval')) && `Access ${breakdown.accessRevocation ?? 0}%`].filter(Boolean).join(' · ')}>
+                        <div className="grid items-start gap-3 lg:grid-cols-2">
                             {isFeatureEnabled('assetReturn') && (
                             <Section id="offboarding-assets" icon={<FaBoxOpen />} title="Asset Return">
                                 <div className="space-y-3">
@@ -1175,9 +1237,11 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             </Section>
                             )}
                         </div>
+                        </Section>
+                        )}
 
                         {isFeatureEnabled('noticePeriod') && (
-                        <Section id="offboarding-notice-period" icon={<FaClock />} title="Notice Period">
+                        <Section id="offboarding-notice-period" icon={<FaClock />} title="Notice details" collapsible status={workflow.noticePeriod?.status || 'Not applicable'}>
                             <div className="grid gap-4 md:grid-cols-2">
                                 <div className="rounded-lg border p-4">
                                     <p className="text-sm text-gray-500">Policy days</p>
@@ -1187,16 +1251,6 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                     <p className="text-sm text-gray-500">Served / Remaining</p>
                                     <p className="text-xl font-semibold">
                                         {workflow.noticePeriod?.servedDays ?? 0} / {workflow.noticePeriod?.remainingDays ?? '—'}
-                                    </p>
-                                </div>
-                                <div className="rounded-lg border p-4">
-                                    <p className="text-sm text-gray-500">Status</p>
-                                    <p className="text-xl font-semibold">{workflow.noticePeriod?.status || 'Not Applicable'}</p>
-                                </div>
-                                <div className="rounded-lg border p-4">
-                                    <p className="text-sm text-gray-500">Last working day</p>
-                                    <p className="text-xl font-semibold">
-                                        {workflow.lastWorkingDate ? format(new Date(workflow.lastWorkingDate), 'dd MMM yyyy') : '—'}
                                     </p>
                                 </div>
                             </div>
@@ -1248,7 +1302,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                         )}
 
                         {(isFeatureEnabled('knowledgeTransfer') || isFeatureEnabled('projectHandover')) && (
-                        <Section id="offboarding-knowledge" icon={<FaExchangeAlt />} title="Knowledge Transfer">
+                        <Section id="offboarding-knowledge" icon={<FaExchangeAlt />} title="Handover" collapsible status={`${breakdown.knowledgeTransfer ?? 0}% complete`}>
                             <div className="space-y-3">
                                 {(workflow.knowledgeTransfer || []).map((item) => {
                                     const owner = (item.transferredBy?._id || item.transferredBy)?.toString();
@@ -1274,7 +1328,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                         )}
 
                         {isFeatureEnabled('fnfSettlement') && (
-                        <Section id="offboarding-payroll" icon={<FaMoneyCheckAlt />} title="Full & Final Settlement">
+                        <Section id="offboarding-payroll" icon={<FaMoneyCheckAlt />} title="Full & Final Settlement" collapsible status={workflow.finalSettlement?.status || 'Pending'}>
                             <p className="mb-3 text-sm text-gray-500">
                                 Calculate settlement components here. Payment execution remains in Payroll.
                             </p>
@@ -1352,7 +1406,7 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                         )}
 
                         {isFeatureEnabled('exitInterview') && (
-                        <Section id="offboarding-exit-interview" icon={<FaUserFriends />} title="Exit Interview">
+                        <Section id="offboarding-exit-interview" icon={<FaUserFriends />} title="Exit Interview" collapsible>
                             <ExitInterviewWorkflowPanel
                                 workflowId={workflow._id}
                                 isHRView={isHRView}
@@ -1361,11 +1415,15 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                         </Section>
                         )}
 
-                        {(isFeatureEnabled('experienceLetter') || isFeatureEnabled('relievingLetter') || isFeatureEnabled('serviceCertificate')) && (
+                        {showLetters && (
+                        <Section title="Letters" icon={<FaFileAlt />} collapsible
+                            status={isFeatureEnabled('experienceLetter')
+                                ? (workflow.experienceLetter?.status === 'Issued' ? 'Experience letter issued' : 'Experience letter pending')
+                                : undefined}>
+                        <div className="space-y-3">
                         <Section id="offboarding-generated-letters" icon={<FaFileAlt />} title="Auto-Generated Letters">
                             <OffboardingLettersPanel workflowId={workflow._id} />
                         </Section>
-                        )}
 
                         {isFeatureEnabled('experienceLetter') && (
                         <Section id="offboarding-experience-letter" icon={<FaFileAlt />} title="Experience Letter">
@@ -1454,6 +1512,10 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                                     </div>
                                 </div>
                             </div>
+                        </Section>
+                        )}
+
+                        </div>
                         </Section>
                         )}
 
