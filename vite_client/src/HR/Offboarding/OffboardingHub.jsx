@@ -1088,33 +1088,37 @@ const OffboardingHub = ({ onDashboardLoaded } = {}) => {
                             </div>
                             <div className="space-y-2">
                                 {pendingTasks.map((task) => (
-                                    <div key={task._id} className="flex flex-col justify-between gap-3 rounded-lg border border-gray-100 p-4 md:flex-row md:items-center">
-                                        <div>
-                                            <h4 className="font-medium text-gray-800">{task.title}</h4>
+                                    <div key={task._id} className="flex flex-col justify-between gap-2.5 rounded-xl border border-gray-200 bg-white p-3 sm:p-4 md:flex-row md:items-center">
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                <h4 className="font-semibold text-gray-800">{task.title}</h4>
+                                                <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[task.status] || 'bg-gray-100 text-gray-700'}`}>
+                                                    {task.status}
+                                                </span>
+                                            </div>
                                             <p className="text-sm text-gray-500">{task.description}</p>
                                             <p className="mt-1 text-xs text-gray-500">
                                                 {task.assigneeRole} · {task.assignedTo?.name || 'Role queue'}
                                                 {task.dueDate ? ` · Due ${format(new Date(task.dueDate), 'MMM dd')}` : ''}
                                             </p>
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className={`rounded-full px-2.5 py-1 text-xs ${STATUS_COLORS[task.status] || 'bg-gray-100 text-gray-700'}`}>
-                                                {task.status}
-                                            </span>
-                                            {isHRView && taskSections[task.title] ? (
-                                                <button type="button" className="rounded border px-3 py-1.5 text-xs font-medium"
-                                                    onClick={() => openOffboardingSection(taskSections[task.title])}>
-                                                    Open
-                                                </button>
-                                            ) : canActOnTask(task) && (
-                                                <>
-                                                    {task.status !== 'In Progress' && (
-                                                        <button disabled={submitting} onClick={() => updateTask(task, 'In Progress')} className="rounded border px-3 py-1 text-xs">Start</button>
-                                                    )}
-                                                    <button disabled={submitting} onClick={() => updateTask(task, 'Completed')} className="rounded bg-emerald-600 px-3 py-1 text-xs text-white">Complete</button>
-                                                </>
-                                            )}
-                                        </div>
+                                        {((isHRView && taskSections[task.title]) || canActOnTask(task)) && (
+                                            <div className="flex flex-wrap items-center gap-2 self-start md:shrink-0 md:self-center">
+                                                {isHRView && taskSections[task.title] ? (
+                                                    <button type="button" className="inline-flex min-h-11 w-auto items-center justify-center rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50"
+                                                        onClick={() => openOffboardingSection(taskSections[task.title])}>
+                                                        Open
+                                                    </button>
+                                                ) : (
+                                                    <>
+                                                        {task.status !== 'In Progress' && (
+                                                            <button disabled={submitting} onClick={() => updateTask(task, 'In Progress')} className="inline-flex min-h-11 w-auto items-center justify-center rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50 disabled:opacity-50">Start</button>
+                                                        )}
+                                                        <button disabled={submitting} onClick={() => updateTask(task, 'Completed')} className="inline-flex min-h-11 w-auto items-center justify-center rounded-lg bg-theme-secondary px-3 text-sm font-semibold text-white hover:bg-theme-primary disabled:opacity-50">Complete</button>
+                                                    </>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 ))}
                                 {!pendingTasks.length && <EmptyItems>No pending tasks.</EmptyItems>}
