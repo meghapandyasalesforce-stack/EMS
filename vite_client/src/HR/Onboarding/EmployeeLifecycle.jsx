@@ -176,7 +176,7 @@ const EmployeeLifecycle = () => {
                     <div className="page-shell-inner space-y-3">
                         <section className={isHrShell ? 'cm-lifecycle-hero' : 'space-y-4'}>
                             {/* Row 1 — title + actions (ZIP hub header) */}
-                            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                            <div className="cm-lifecycle-hero__heading flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                                 <div className="min-w-0 space-y-1.5">
                                     {isHrShell && <nav className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-[var(--cm-muted)]">
                                         <span>Dashboard</span>
@@ -200,30 +200,32 @@ const EmployeeLifecycle = () => {
                                 </div>
 
                                 {isHrShell && lifecycle === 'onboarding' && (
-                                    <div className="flex flex-wrap items-center gap-2.5 lg:max-w-[55%] lg:justify-end">
-                                        {spotlight && (
-                                            <button
-                                                type="button"
-                                                className="cm-lifecycle-dossier-link"
-                                                onClick={openSpotlightDossier}
-                                            >
-                                                Open {spotlight.name}&rsquo;s onboarding dossier
-                                            </button>
-                                        )}
-                                        <span className="cm-lifecycle-cohort">{cohortLabel}</span>
+                                    <div className="cm-lifecycle-hero__actions flex flex-wrap items-center gap-2.5 lg:max-w-[55%] lg:justify-end">
+                                        <div className="cm-lifecycle-hero__meta flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                                            {spotlight && (
+                                                <button
+                                                    type="button"
+                                                    className="cm-lifecycle-dossier-link"
+                                                    onClick={openSpotlightDossier}
+                                                >
+                                                    Open {spotlight.name}&rsquo;s onboarding dossier
+                                                </button>
+                                            )}
+                                            <span className="cm-lifecycle-cohort">{cohortLabel}</span>
+                                        </div>
                                         <CmButton type="button" variant="outline" onClick={exportCsv}>
                                             <FaDownload className="shrink-0" />
                                             Export CSV
                                         </CmButton>
                                         <CmButton type="button" variant="inverted" onClick={openCreateOnboarding}>
-                                            <FaUserPlus className="shrink-0 text-base" />
-                                            + Create Onboarding
+                                            <FaUserPlus className="shrink-0 text-base" aria-hidden="true" />
+                                            Create Onboarding
                                         </CmButton>
                                     </div>
                                 )}
                             </div>
 
-                            {/* Row 2 — compact lifecycle switch + live status */}
+                            {/* Row 2 — lifecycle navigation */}
                             <div className={isHrShell ? 'cm-lifecycle-hero__rail' : undefined}>
                                 <div
                                     className="cm-lifecycle-tabs cm-lifecycle-tabs--compact"
