@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { format, differenceInCalendarDays, isValid } from 'date-fns';
 import {
     FaArrowLeft, FaCheckCircle, FaTasks, FaLaptop,
@@ -196,6 +196,21 @@ export default function OnboardingHrDetailView({
         () => tabsForViewer(viewerRole, isFeatureEnabled),
         [viewerRole, isFeatureEnabled],
     );
+
+    const tabsRef = useRef(null);
+    useEffect(() => {
+        const tabList = tabsRef.current;
+        const selectedTab = tabList?.querySelector('[aria-selected="true"]');
+        if (!selectedTab || tabList.scrollWidth <= tabList.clientWidth) return;
+
+        const listRect = tabList.getBoundingClientRect();
+        const tabRect = selectedTab.getBoundingClientRect();
+        if (tabRect.left < listRect.left) {
+            tabList.scrollLeft -= listRect.left - tabRect.left;
+        } else if (tabRect.right > listRect.right) {
+            tabList.scrollLeft += tabRect.right - listRect.right;
+        }
+    }, [detailTab, detailTabs]);
 
     useEffect(() => {
         if (!detailTabs.some((t) => t.id === detailTab) && detailTabs[0]) {
@@ -686,7 +701,7 @@ export default function OnboardingHrDetailView({
             </div>
 
             {/* Tabs */}
-            <nav className="cm-detail-tabs cm-detail-tabs--pills cm-dossier-tabs" role="tablist" aria-label="Onboarding sections">
+            <nav ref={tabsRef} className="cm-detail-tabs cm-detail-tabs--pills cm-dossier-tabs" role="tablist" aria-label="Onboarding sections">
                 {detailTabs.map((tab) => {
                     const TabIcon = tab.Icon;
                     let badge = null;
