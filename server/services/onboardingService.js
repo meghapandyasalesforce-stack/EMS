@@ -118,7 +118,7 @@ export async function getOrgOnboardingSettings(organizationId) {
 
 function calcRoleTaskProgress(tasks, role) {
     const roleTasks = (tasks || []).filter((t) => (t.assigneeRole || 'employee') === role);
-    if (!roleTasks.length) return 100;
+    if (!roleTasks.length) return 0;
     const done = roleTasks.filter((t) => t.status === 'Completed').length;
     return Math.round((done / roleTasks.length) * 100);
 }
@@ -394,81 +394,56 @@ export function hasWorkflowActivity(workflow) {
 
 export function calculateProgressBreakdown(workflow, settings = null) {
     const tasks = workflow.tasks || [];
-    const documents = workflow.documents || [];
-    const checklist = workflow.checklist || [];
-    const training = workflow.trainingModules || [];
-    const policies = workflow.policySignatures || [];
-    const assets = workflow.assets || [];
+    const weights = settings ? resolveOnboardingProgressWeights(settings) : PROGRESS_WEIGHTS;
 
-    const weights = settings
-        ? resolveOnboardingProgressWeights(settings)
-        : PROGRESS_WEIGHTS;
+    const completionPercent = (items, isComplete) => items.length
+        ? items.filter(isComplete).length / items.length * 100
+        : null;
+    const mandatory = (items = []) => items.filter(item => item.mandatory !== false);
 
-    const mandatoryTasks = tasks.filter((task) => task.mandatory !== false);
-    const completedTasks = mandatoryTasks.filter((t) => t.status === 'Completed').length;
-    const tasksProgress = mandatoryTasks.length > 0
-        ? (completedTasks / mandatoryTasks.length) * 100
-        : 100;
+    const formItems = Array.isArray(workflow.formGateStatus) ? workflow.formGateStatus : [];
+    const formsGateOpen = workflow.mandatoryFormsCompleted !== false
+        || (Array.isArray(workflow.formGateStatus) && formItems.length === 0);
+    const goals = workflow.onboardingGoals;
+    const goalsProgress = Array.isArray(goals)
+        ? completionPercent(goals, goal => goal.status === 'Completed')
+        : workflow.assignedGoalIds?.length ? (workflow.goalsProgress === 100 ? 100 : 0) : null;
+    const bgvRequired = weights.bgv > 0
+        && Boolean(workflow.bgvBlocksJoining || settings?.bgvPolicy?.blockJoiningUntilClear)
+        && workflow.bgvStatus !== 'Waived';
+    const bgvGateOpen = !bgvRequired || workflow.bgvStatus === 'Clear';
 
-    const mandatoryDocs = documents.filter((d) => d.mandatory !== false);
-    const mandatoryVerified = mandatoryDocs.filter((d) => d.status === 'Verified').length;
-    const documentsProgress = mandatoryDocs.length > 0
-        ? (mandatoryVerified / mandatoryDocs.length) * 100
-        : 100;
-
-    const mandatoryChecklist = checklist.filter((c) => c.mandatory !== false);
-    const completedChecklist = mandatoryChecklist.filter((c) => c.completed).length;
-    const checklistProgress = mandatoryChecklist.length > 0
-        ? (completedChecklist / mandatoryChecklist.length) * 100
-        : 100;
-
-    const mandatoryTraining = training.filter((t) =>
-        t.mandatory !== false && (t.videoUrl || t.documentUrl || t.quizQuestions?.length));
-    const completedTraining = mandatoryTraining.filter((t) => t.status === 'Completed').length;
-    const trainingProgress = mandatoryTraining.length > 0
-        ? (completedTraining / mandatoryTraining.length) * 100
-        : 100;
-
-    const mandatoryPolicies = policies.filter((p) => p.mandatory !== false && p.documentUrl);
-    const policiesProgress = mandatoryPolicies.length > 0
-        ? (mandatoryPolicies.filter((p) => p.status === 'Signed').length / mandatoryPolicies.length) * 100
-        : 100;
-
-    const mandatoryAssets = assets.filter((a) => a.mandatory !== false);
-    const assetsProgress = mandatoryAssets.length > 0
-        ? (mandatoryAssets.filter((a) => a.status === 'Assigned').length / mandatoryAssets.length) * 100
-        : 100;
-
-    const hasFormGate = !Array.isArray(workflow.formGateStatus) || workflow.formGateStatus.length > 0;
-    const formsProgress = hasFormGate ? (workflow.formsProgress ?? 100) : 100;
-    const hasGoals = !Array.isArray(workflow.assignedGoalIds) || workflow.assignedGoalIds.length > 0;
-    const goalsProgress = hasGoals ? (workflow.goalsProgress ?? 100) : 100;
-    const bgvRequired = weights.bgv > 0 && Boolean(
-        workflow.bgvBlocksJoining || settings?.bgvPolicy?.blockJoiningUntilClear
-    );
-    const bgvProgress = !bgvRequired || ['Clear', 'Waived'].includes(workflow.bgvStatus)
-        ? 100
-        : Math.min(99, Number.isFinite(workflow.bgvProgress) ? workflow.bgvProgress : 0);
-    const softwareRequests = (workflow.softwareRequests || []).filter(request => request.mandatory);
-    const softwareProgress = softwareRequests.length
-        ? Math.floor((softwareRequests.filter(request =>
-            ['Provisioned', 'Completed'].includes(request.status) || request.approvalStatus === 'Approved'
-        ).length / softwareRequests.length) * 100)
-        : 100;
-
-    const sections = [
-        ['tasks', tasksProgress],
-        ['documents', documentsProgress],
-        ['checklist', checklistProgress],
-        ['training', trainingProgress],
-        ['policies', policiesProgress],
-        ['assets', assetsProgress],
-        ['forms', formsProgress],
-        ['goals', goalsProgress],
-        ['bgv', bgvProgress],
-        ['software', softwareProgress],
-    ];
-    const overall = Math.round(sections.reduce((sum, [key, value]) => sum + value * (weights[key] || 0), 0));
+    const sections = {
+        tasks: completionPercent(mandatory(tasks), task => task.status === 'Completed'),
+        documents: completionPercent(mandatory(workflow.documents), doc => doc.status === 'Verified'),
+        checklist: completionPercent(mandatory(workflow.checklist), item => item.completed === true),
+        training: completionPercent(
+            mandatory(workflow.trainingModules).filter(item => item.videoUrl || item.documentUrl || item.quizQuestions?.length),
+            item => item.status === 'Completed',
+        ),
+        policies: completionPercent(
+            mandatory(workflow.policySignatures).filter(item => item.documentUrl),
+            item => item.status === 'Signed',
+        ),
+        assets: completionPercent(mandatory(workflow.assets), item => item.status === 'Assigned'),
+        forms: completionPercent(formItems, item => item.completed === true),
+        goals: goalsProgress,
+        bgv: bgvRequired ? (bgvGateOpen ? 100 : 0) : null,
+        software: completionPercent(
+            (workflow.softwareRequests || []).filter(item => item.mandatory),
+            item => ['Provisioned', 'Completed'].includes(item.status),
+        ),
+    };
+    const applicable = Object.entries(sections).filter(([key, value]) => value !== null && weights[key] > 0);
+    const totalWeight = applicable.reduce((sum, [key]) => sum + weights[key], 0);
+    const weightedProgress = applicable.reduce((sum, [key, value]) => sum + value * weights[key], 0);
+    const overall = totalWeight ? Math.round(weightedProgress / totalWeight) : 0;
+    const hasIncompleteRequirements = applicable.some(([, value]) => value < 100)
+        || (weights.forms > 0 && !formsGateOpen)
+        || !bgvGateOpen;
+    const displaySections = Object.fromEntries(Object.entries(sections).map(([key, value]) => [
+        key, value === 100 ? 100 : Math.min(99, Math.round(value ?? 0)),
+    ]));
 
     const byRole = {
         employee: calcRoleTaskProgress(tasks, 'employee'),
@@ -479,29 +454,13 @@ export function calculateProgressBreakdown(workflow, settings = null) {
         payroll: calcRoleTaskProgress(tasks, 'payroll'),
     };
 
-    let finalOverall = Math.min(100, overall);
-    if (weights.forms > 0 && hasFormGate && workflow.mandatoryFormsCompleted === false) {
-        finalOverall = Math.min(finalOverall, 99);
-    }
-    if (sections.some(([key, value]) => weights[key] > 0 && value < 100)) {
-        finalOverall = Math.min(finalOverall, 99);
-    }
-
     return {
-        tasks: tasksProgress < 100 ? Math.min(99, Math.round(tasksProgress)) : 100,
-        documents: documentsProgress < 100 ? Math.min(99, Math.round(documentsProgress)) : 100,
-        checklist: checklistProgress < 100 ? Math.min(99, Math.round(checklistProgress)) : 100,
-        training: trainingProgress < 100 ? Math.min(99, Math.round(trainingProgress)) : 100,
-        policies: policiesProgress < 100 ? Math.min(99, Math.round(policiesProgress)) : 100,
-        assets: assetsProgress < 100 ? Math.min(99, Math.round(assetsProgress)) : 100,
-        forms: formsProgress,
-        goals: goalsProgress,
-        bgv: bgvProgress,
-        software: softwareProgress,
+        ...displaySections,
         byRole,
-        overall: finalOverall,
-        formsGateOpen: workflow.mandatoryFormsCompleted !== false,
-        bgvGateOpen: !workflow.bgvBlocksJoining || ['Clear', 'Waived'].includes(workflow.bgvStatus),
+        overall: Math.min(hasIncompleteRequirements ? 99 : 100, overall),
+        hasApplicableRequirements: applicable.length > 0,
+        formsGateOpen,
+        bgvGateOpen,
     };
 }
 
@@ -535,7 +494,7 @@ export function applyProgressToWorkflow(workflow, settings = null) {
 
     const terminal = ['Completed', 'Cancelled', 'Draft', 'Paused'];
     if (terminal.includes(workflow.status)) {
-        if (workflow.status === 'Completed' && workflow.progress < 100) {
+        if (workflow.status === 'Completed' && breakdown.hasApplicableRequirements && workflow.progress < 100) {
             workflow.status = 'In Progress';
             workflow.actualCompletionDate = undefined;
         } else {
@@ -552,8 +511,8 @@ export function applyProgressToWorkflow(workflow, settings = null) {
     }
 
     const canComplete = workflow.progress === 100
-        && workflow.mandatoryFormsCompleted !== false
-        && breakdown.bgvGateOpen !== false
+        && breakdown.formsGateOpen
+        && breakdown.bgvGateOpen
         && ['Not Started', 'In Progress', 'Overdue', 'Scheduled'].includes(workflow.status);
 
     if (canComplete) {
