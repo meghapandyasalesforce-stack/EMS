@@ -429,7 +429,11 @@
     padding: 0.25rem;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+  }
+
+  .lifecycle-workspace.cm-hrms .cm-dossier .cm-detail-tabs.cm-dossier-tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .lifecycle-workspace.cm-hrms .cm-dossier .cm-detail-tabs.cm-dossier-tabs .cm-detail-tab {
