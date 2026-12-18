@@ -6,6 +6,7 @@
 
 import Employee from '../../models/employee.model.js';
 import Payroll from '../../models/payroll.model.js';
+import { deleteEmployeeWithIdCards } from '../../services/employeeService.js';
 import mongoose from 'mongoose';
 import logger from '../../helpers/logger.js';
 import { sendSuccess, sendError, sendNotFound, sendForbidden, sendValidationError, sendInternalError } from '../../helpers/responseHelper.js';
@@ -599,18 +600,15 @@ export const deleteEmployee = async (req, res) => {
             return sendValidationError(res, { employeeId: 'Invalid employee ID format' });
         }
 
-        // Delete employee - ensure employee belongs to same organization
         const organizationId = getOrganizationId(req);
-        
-        // Get employee before deletion for audit log
-        const employee = await Employee.findOne({ _id: employeeId, organizationId }).select('-password').lean();
-        
+        if (!organizationId) {
+            return sendForbidden(res, 'Organization context required.');
+        }
+
+        const employee = await deleteEmployeeWithIdCards(employeeId, organizationId);
         if (!employee) {
             return sendNotFound(res, 'Employee');
         }
-
-        // Delete employee
-        await Employee.findOneAndDelete({ _id: employeeId, organizationId });
 
         // Optionally delete associated payroll data
         await Payroll.deleteMany({ employeeId: employee._id });

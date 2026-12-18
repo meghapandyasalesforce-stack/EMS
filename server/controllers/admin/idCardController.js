@@ -16,6 +16,25 @@ import { extractS3Key, getSignedUrl } from '../../helpers/storageHelper.js';
 /** Actor running admin/HR ID-card actions (JWT sets req.user for admin, req.employee for employee). */
 const getActorId = (req) => req.user?._id || req.employee?._id;
 
+// A card can outlive its employee record for audit purposes.
+function applyMissingEmployeeStatus(card) {
+    if (!card.employeeId && ['active', 'suspended'].includes(card.status)) {
+        card.status = 'cancelled';
+    }
+    return card;
+}
+
+async function verifyCardEmployee(card) {
+    const employee = await Employee.exists({
+        _id: card.employeeId,
+        organizationId: card.organizationId,
+    });
+    if (employee) return true;
+
+    await IdCard.updateOne({ _id: card._id, organizationId: card.organizationId }, { $set: { status: 'cancelled' } });
+    return false;
+}
+
 /**
  * Attach a short-lived display URL onto populated employee.profilePhoto so ID card
  * UI can render without a separate profile-photo round-trip.
@@ -121,6 +140,17 @@ const generateAndSaveQRCode = async (employee, employeeCode) => {
 // Reusable function for auto-generating ID cards
 export const autoGenerateIdCard = async (employeeId, organizationId, generatedBy = null) => {
     try {
+        // Fetch employee data
+        const employee = await Employee.findOne({
+            _id: employeeId,
+            organizationId
+        }).select('name lastName employeeId jobTitle department email joiningDate profilePhoto position jobCategory phone1 phone2 address bloodGroup');
+
+        if (!employee) {
+            logger.warn('Employee not found for ID card generation', { employeeId, organizationId });
+            return { success: false, reason: 'employee_not_found' };
+        }
+
         // Check if ID card already exists
         const existingActiveCard = await IdCard.findOne({
             employeeId,
@@ -131,17 +161,6 @@ export const autoGenerateIdCard = async (employeeId, organizationId, generatedBy
         if (existingActiveCard) {
             logger.debug('Active ID card already exists for employee', { employeeId });
             return { success: false, reason: 'already_exists', idCard: existingActiveCard };
-        }
-
-        // Fetch employee data
-        const employee = await Employee.findOne({
-            _id: employeeId,
-            organizationId
-        }).select('name lastName employeeId jobTitle department email joiningDate profilePhoto position jobCategory phone1 phone2 address bloodGroup');
-
-        if (!employee) {
-            logger.warn('Employee not found for ID card generation', { employeeId, organizationId });
-            return { success: false, reason: 'employee_not_found' };
         }
 
         // Generate QR code
@@ -199,6 +218,10 @@ export const autoGenerateIdCard = async (employeeId, organizationId, generatedBy
         }
 
         const newIdCard = await IdCard.create(idCardData);
+        if (!await verifyCardEmployee(newIdCard)) {
+            return { success: false, reason: 'employee_not_found' };
+        }
+
         
         logger.info('ID card auto-generated successfully', { 
             idCardId: newIdCard._id, 
@@ -363,6 +386,10 @@ export const generateIdCard = async (req, res) => {
         }
 
         const newIdCard = await IdCard.create(idCardData);
+        if (!await verifyCardEmployee(newIdCard)) {
+            return res.status(404).json({ message: 'Employee not found' });
+        }
+
 
         logger.info('ID card created successfully', { idCardId: newIdCard._id, employeeId: employee._id });
         res.status(201).json({ 
@@ -390,7 +417,9 @@ export const getAllIdCards = async (req, res) => {
 
         const allowedStatuses = ['active', 'expired', 'suspended', 'cancelled'];
         if (status && allowedStatuses.includes(String(status))) {
-            query.status = status;
+            query.status = status === 'cancelled'
+                ? { $in: ['cancelled', 'active', 'suspended'] }
+                : status;
         }
 
         const allowedTypes = ['employee', 'visitor', 'contractor', 'temporary'];
@@ -406,9 +435,11 @@ export const getAllIdCards = async (req, res) => {
             .sort({ updatedAt: -1 })
             .lean();
 
-        await attachSignedProfilePhotosToCards(idCards);
+        const visibleCards = idCards.map(applyMissingEmployeeStatus)
+            .filter(card => !allowedStatuses.includes(String(status)) || card.status === status);
+        await attachSignedProfilePhotosToCards(visibleCards);
 
-        res.status(200).json({ success: true, data: idCards });
+        res.status(200).json({ success: true, data: visibleCards });
     } catch (error) {
         res.status(500).json({ message: 'Failed to retrieve ID cards', error: error.message });
     }
@@ -431,7 +462,7 @@ export const getIdCardByEmployeeId = async (req, res) => {
         if (idCard.employeeId && typeof idCard.employeeId === 'object') {
             idCard.employeeId = await attachSignedProfilePhoto(idCard.employeeId);
         }
-        res.status(200).json({ idCard });
+        res.status(200).json({ idCard: applyMissingEmployeeStatus(idCard) });
     } catch (error) {
         res.status(500).json({ message: 'Failed to retrieve ID card', error: error.message });
     }
@@ -463,6 +494,13 @@ export const updateIdCard = async (req, res) => {
             allowedUpdates.cardType = updates.cardType;
         }
 
+        if (['active', 'suspended'].includes(allowedUpdates.status)) {
+            const card = await IdCard.findOne(orgQuery);
+            if (!card || !await verifyCardEmployee(card)) {
+                return res.status(404).json({ message: 'Employee or ID card not found' });
+            }
+        }
+
         const updatedIdCard = await IdCard.findOneAndUpdate(
             orgQuery,
             allowedUpdates,
@@ -471,6 +509,9 @@ export const updateIdCard = async (req, res) => {
 
         if (!updatedIdCard) {
             return res.status(404).json({ message: 'ID card not found' });
+        }
+        if (['active', 'suspended'].includes(updatedIdCard.status) && !await verifyCardEmployee(updatedIdCard)) {
+            return res.status(404).json({ message: 'Employee not found' });
         }
         res.status(200).json({ message: 'ID card updated successfully', idCard: updatedIdCard });
     } catch (error) {
@@ -523,7 +564,7 @@ export const getEmployeeIdCard = async (req, res) => {
             idCard.employeeId = await attachSignedProfilePhoto(idCard.employeeId);
         }
         
-        res.status(200).json({ success: true, idCard });
+        res.status(200).json({ success: true, idCard: applyMissingEmployeeStatus(idCard) });
     } catch (error) {
         logger.error('Get Employee ID Card Error', {
             error: error.message,

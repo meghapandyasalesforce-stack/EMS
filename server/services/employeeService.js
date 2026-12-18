@@ -5,6 +5,7 @@
  */
 
 import Employee from '../models/employee.model.js';
+import IdCard from '../models/idCard.model.js';
 import { parsePagination } from '../helpers/paginationHelper.js';
 import { getCachedEmployees, setCachedEmployees, invalidateEmployeesCache } from '../helpers/cacheHelper.js';
 import { addOrganizationFilter, getOrganizationId } from '../helpers/organizationHelper.js';
@@ -205,6 +206,22 @@ export const updateEmployeeService = async (employeeId, updateData, organization
     }
 };
 
+// Cancel cards even if an earlier deletion succeeded but the card update failed.
+export const deleteEmployeeWithIdCards = async (employeeId, organizationId) => {
+    if (!organizationId) throw new Error('Organization context required');
+
+    const employee = await Employee.findOneAndDelete({ _id: employeeId, organizationId })
+        .select('-password')
+        .lean();
+
+    await IdCard.updateMany(
+        { employeeId, organizationId, status: { $in: ['active', 'suspended'] } },
+        { $set: { status: 'cancelled' } },
+    );
+
+    return employee;
+};
+
 /**
  * Delete employee
  * @param {string} employeeId - Employee ID
@@ -213,10 +230,7 @@ export const updateEmployeeService = async (employeeId, updateData, organization
  */
 export const deleteEmployeeService = async (employeeId, organizationId) => {
     try {
-        const result = await Employee.findOneAndDelete({
-            _id: employeeId,
-            organizationId
-        });
+        const result = await deleteEmployeeWithIdCards(employeeId, organizationId);
 
         if (!result) {
             throw new Error('Employee not found');
