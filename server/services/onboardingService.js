@@ -437,7 +437,10 @@ export function calculateProgressBreakdown(workflow, settings = null) {
     const applicable = Object.entries(sections).filter(([key, value]) => value !== null && weights[key] > 0);
     const totalWeight = applicable.reduce((sum, [key]) => sum + weights[key], 0);
     const weightedProgress = applicable.reduce((sum, [key, value]) => sum + value * weights[key], 0);
-    const overall = totalWeight ? Math.round(weightedProgress / totalWeight) : 0;
+    // Existing profile documents can be verified before any required onboarding task is done.
+    const overall = totalWeight && sections.tasks !== 0
+        ? Math.round(weightedProgress / totalWeight)
+        : 0;
     const hasIncompleteRequirements = applicable.some(([, value]) => value < 100)
         || (weights.forms > 0 && !formsGateOpen)
         || !bgvGateOpen;

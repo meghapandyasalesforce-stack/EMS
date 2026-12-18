@@ -52,6 +52,26 @@ describe('onboarding progress', () => {
         expect(workflow.status).toBe('In Progress');
     });
 
+    it('starts at zero when a profile photo is verified but required tasks are pending', () => {
+        const workflow = {
+            status: 'Not Started',
+            tasks: [{ status: 'Pending' }, { status: 'Pending' }],
+            documents: [{ documentType: 'PHOTO', mandatory: true, status: 'Pending' }],
+        };
+        applyEmployeeProfilePhoto(workflow, {
+            _id: 'employee-1',
+            profilePhoto: { url: '/uploads/profile-photos/profile.jpg' },
+        });
+
+        applyProgressToWorkflow(workflow);
+        expect(workflow.progressBreakdown.documents).toBe(100);
+        expect(workflow.progress).toBe(0);
+
+        workflow.tasks[0].status = 'Completed';
+        applyProgressToWorkflow(workflow);
+        expect(workflow.progress).toBe(73);
+    });
+
     it('keeps an empty workflow at zero without automatically completing it', () => {
         const workflow = { status: 'Not Started', tasks: [] };
         applyProgressToWorkflow(workflow);
