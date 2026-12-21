@@ -315,8 +315,8 @@ const DocumentsAndIdPage = () => {
           </div>
         </div>
 
-        <div className="hrms-main-rail gap-2!">
-          <div className="grid min-w-0 content-start gap-2">
+        <div className="hrms-main-rail items-stretch! gap-2!">
+          <div className="grid min-w-0 gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 shadow-sm">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#20C997]/15 text-[#0a8f6c]">
                 <FaUpload />
@@ -457,27 +457,24 @@ const DocumentsAndIdPage = () => {
             </div>
           </div>
 
-          <aside className="grid min-w-0 content-start gap-2">
+          <aside className="grid min-w-0 gap-2">
             <section className="min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
               <h2 className="mb-2 text-xl font-semibold text-slate-900">Digital Employee ID</h2>
               {idCard ? (
                 <>
-                  <details className="rounded-xl bg-slate-50 px-3 py-2">
-                    <summary className="cursor-pointer text-sm font-semibold text-[#08785e]">Preview ID card</summary>
-                    <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-2">
-                      <PaarsivIdCard
-                        size="mini"
-                        name={idCard.employeeId?.name}
-                        lastName={idCard.employeeId?.lastName}
-                        jobTitle={idCard.employeeId?.jobTitle || idCard.employeeId?.position || 'Employee'}
-                        employeeId={idCard.employeeId?.employeeId}
-                        cardNumber={idCard.cardNumber}
-                        photoUrl={idCardProfilePhoto}
-                        profilePhoto={idCard.employeeId?.profilePhoto || idCard.employeeId?.profilePicture}
-                        userId={idCard.employeeId?._id || idCard.employeeId?.id}
-                      />
-                    </div>
-                  </details>
+                  <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-2">
+                    <PaarsivIdCard
+                      size="mini"
+                      name={idCard.employeeId?.name}
+                      lastName={idCard.employeeId?.lastName}
+                      jobTitle={idCard.employeeId?.jobTitle || idCard.employeeId?.position || 'Employee'}
+                      employeeId={idCard.employeeId?.employeeId}
+                      cardNumber={idCard.cardNumber}
+                      photoUrl={idCardProfilePhoto}
+                      profilePhoto={idCard.employeeId?.profilePhoto || idCard.employeeId?.profilePicture}
+                      userId={idCard.employeeId?._id || idCard.employeeId?.id}
+                    />
+                  </div>
                   <dl className="mt-2 space-y-1 text-sm">
                     {idCard.employeeId?.department && (
                       <div className="flex justify-between gap-3">
