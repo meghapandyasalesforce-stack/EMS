@@ -540,13 +540,12 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
 
                             <details
                                 className="rounded-lg border p-4"
-                                open={missingRequired.length > 0 ? true : undefined}
                             >
                                 <summary className="cursor-pointer text-sm font-semibold text-gray-800">
-                                    Advanced / manual mapping (fallback only)
+                                    Manual mapping
                                 </summary>
                                 <p className="mt-2 text-xs text-gray-500">
-                                    Not part of the normal workflow. Use only when a required field was not detected automatically.
+                                    Use manual mapping if a field was missed during detection.
                                 </p>
                                 <div className="mt-3 space-y-3">
                                     {allFieldOptions.map((field) => {

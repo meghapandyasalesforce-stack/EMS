@@ -161,10 +161,14 @@ export function assessPdfMappingSafety(mapping, extractedTextItems = []) {
             return { incoherent: true, reason: `${token} mapped to salary label "${source}"` };
         }
         if (token === 'candidateName') {
-            if (isInvalidCandidateNameFragment(source)) {
+            const placeholder = source.match(/^\[([^\[\]]+)\]$|^\{\{([^{}]+)\}\}$/);
+            const placeholderLabel = (placeholder?.[1] || placeholder?.[2] || '')
+                .trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+            const explicitName = /^(?:name|candidate ?name|employee name|applicant name|(?:your )?full name|your name)$/.test(placeholderLabel);
+            if (!explicitName && isInvalidCandidateNameFragment(source)) {
                 return { incoherent: true, reason: `candidateName mapped to non-name fragment "${source.slice(0, 50)}"` };
             }
-            if (!looksLikePersonName(source)) {
+            if (!explicitName && !looksLikePersonName(source)) {
                 return { incoherent: true, reason: `candidateName source is not a person name: "${source.slice(0, 50)}"` };
             }
             const hasNameContext = isStrongCandidateNameLabel(label)

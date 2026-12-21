@@ -354,6 +354,37 @@ function makeDetection({
     };
 }
 
+const EXPLICIT_PLACEHOLDER_TOKENS = new Map([
+    ...FIELD_LABEL_RULES.flatMap(({ token, labels }) => [
+        [token.toLowerCase(), token],
+        ...labels.map((label) => [label, token]),
+    ]),
+    ['your full name', 'candidateName'],
+    ['your name', 'candidateName'],
+    ['target job title', 'position'],
+    ['offered position', 'position'],
+]);
+
+function detectExplicitPlaceholders(line) {
+    const detections = [];
+    for (const [sourceText, bracket, braces] of line.text.matchAll(/\[([^\[\]{}]+)\]|\{\{([^{}\[\]]+)\}\}/g)) {
+        const label = bracket ?? braces;
+        const normalized = label.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
+        const token = EXPLICIT_PLACEHOLDER_TOKENS.get(normalized);
+        if (!token) continue;
+        const detection = makeDetection({
+            token,
+            sourceText,
+            valueItems: findValueItems(line, sourceText),
+            line,
+            detectedLabel: label,
+            baseScore: 40,
+        });
+        if (detection) detections.push(detection);
+    }
+    return detections;
+}
+
 function detectInlineLabelValue(line) {
     const patterns = [
         /^(.+?)\s*[:：]\s*(.+)$/,
@@ -814,7 +845,8 @@ export function detectPdfFields(extractedItems = []) {
 
     for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i];
-        const detectors = [
+        const explicit = detectExplicitPlaceholders(line);
+        const detectors = explicit.length ? explicit : [
             detectInlineLabelValue(line),
             detectLabelAboveValue(lines, i),
             detectDearPattern(line),
@@ -830,7 +862,7 @@ export function detectPdfFields(extractedItems = []) {
             if (assessPdfMappingSafety(detection, extractedItems).incoherent) continue;
             candidates.push(detection);
         }
-        const amountRows = detectLabeledAmountRow(line);
+        const amountRows = explicit.length ? [] : detectLabeledAmountRow(line);
         if (amountRows.length) {
             for (const row of amountRows) {
                 if (assessPdfMappingSafety(row, extractedItems).incoherent) continue;

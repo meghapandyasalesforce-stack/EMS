@@ -45,6 +45,27 @@ async function buildSampleOfferPdf() {
 }
 
 describe('pdfFieldDetector', () => {
+    it('maps explicit placeholders without selecting PDF text manually', async () => {
+        const doc = await PDFDocument.create();
+        const page = doc.addPage();
+        const font = await doc.embedFont(StandardFonts.Helvetica);
+        page.drawText('[YOUR FULL NAME]', { x: 51, y: 769, size: 12, font });
+        page.drawText('[Target Job Title]', { x: 51, y: 752, size: 12, font });
+        page.drawText('[City, State] | [Phone Number] | [Professional Email]', { x: 51, y: 738, size: 12, font });
+        page.drawText('Department: {{department}}', { x: 51, y: 710, size: 12, font });
+
+        const items = await extractPdfTextItems(Buffer.from(await doc.save()));
+        const { detections } = detectPdfFields(items);
+        expect(detections.map(({ placeholderToken, sourceText, confidenceLevel }) => [
+            placeholderToken, sourceText, confidenceLevel,
+        ])).toEqual([
+            ['candidateName', '[YOUR FULL NAME]', 'high'],
+            ['position', '[Target Job Title]', 'high'],
+            ['phone', '[Phone Number]', 'high'],
+            ['department', '{{department}}', 'high'],
+        ]);
+    });
+
     it('groups text items into reading-order lines', async () => {
         const buffer = await buildSampleOfferPdf();
         const items = await extractPdfTextItems(buffer);
