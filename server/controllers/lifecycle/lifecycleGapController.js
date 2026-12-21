@@ -4,6 +4,7 @@ import { OffboardingWorkflow, OnboardingWorkflow } from '../../models/onboarding
 import {
     listOfferTemplates,
     upsertOfferTemplate,
+    deleteOfferTemplate,
     createOfferLetter,
     previewOfferLetter,
     previewOfferTemplate,
@@ -106,6 +107,24 @@ export const saveOfferTemplate = async (req, res) => {
             actor: actor(req),
         });
         return res.json({ success: true, data: template, message: 'Offer template saved' });
+    } catch (error) {
+        return res.status(400).json({ success: false, message: error.message });
+    }
+};
+
+export const removeOfferTemplate = async (req, res) => {
+    try {
+        const template = await deleteOfferTemplate(orgId(req), req.params.id);
+        if (!template) return res.status(404).json({ success: false, message: 'Offer template not found' });
+        await logLifecycleAudit({
+            action: 'Delete',
+            entityType: 'Offer',
+            entityId: template._id,
+            entityName: template.name,
+            req,
+            actor: actor(req),
+        });
+        return res.json({ success: true, message: 'Offer template deleted' });
     } catch (error) {
         return res.status(400).json({ success: false, message: error.message });
     }

@@ -23,7 +23,7 @@ import { getOrCreateLifecycleSettings, isFeatureEnabled, assertFeatureEnabled } 
 import { logLifecycleAudit } from './lifecycleAuditService.js';
 import { notify } from '../helpers/notificationManager.js';
 import logger from '../helpers/logger.js';
-import { getSignedUrl, extractS3Key } from '../helpers/storageHelper.js';
+import { deleteFile, getSignedUrl, extractS3Key } from '../helpers/storageHelper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LIFECYCLE_LETTERS_DIR = path.join(__dirname, '../uploads/lifecycle-letters');
@@ -39,30 +39,21 @@ function deleteOfferPdfFile(pdfUrl) {
     }
 }
 
-const DEFAULT_OFFER_BODY = `<p>Dear {{candidateName}},</p>
-<p>We are pleased to offer you the position of <strong>{{position}}</strong> at {{companyName}}.</p>
-<p><strong>Department:</strong> {{department}}<br/>
-<strong>Location:</strong> {{location}}<br/>
-<strong>Annual CTC:</strong> {{salary}}<br/>
-<strong>Date of Joining:</strong> {{startDate}}<br/>
-<strong>Offer Valid Until:</strong> {{offerExpiryDate}}</p>
-<p>Please accept this offer through the candidate portal.</p>
-<p>Regards,<br/>{{companyName}} HR Team</p>`;
+function findActiveOfferTemplate(organizationId, templateId) {
+    const query = { organizationId, isActive: { $ne: false } };
+    if (templateId) return OfferLetterTemplate.findOne({ ...query, _id: templateId });
+    return OfferLetterTemplate.findOne({ ...query, templateType: { $ne: 'pdf' } })
+        .sort({ isDefault: -1, name: 1 });
+}
 
-export async function ensureDefaultOfferTemplate(organizationId) {
-    let template = await OfferLetterTemplate.findOne({ organizationId, isDefault: true });
-    if (template) return template;
-    template = await OfferLetterTemplate.create({
-        organizationId,
-        name: 'Default Offer Letter',
-        bodyHtml: DEFAULT_OFFER_BODY,
-        isDefault: true,
-    });
+export async function deleteOfferTemplate(organizationId, templateId) {
+    await assertFeatureEnabled(organizationId, 'offerLetter', 'Offer letter');
+    const template = await OfferLetterTemplate.findOneAndDelete({ _id: templateId, organizationId });
+    if (template?.pdfTemplate?.pdfS3Key) await deleteFile(template.pdfTemplate.pdfS3Key);
     return template;
 }
 
 export async function listOfferTemplates(organizationId, { includeInactive = true } = {}) {
-    await ensureDefaultOfferTemplate(organizationId);
     const query = { organizationId };
     if (!includeInactive) query.isActive = { $ne: false };
     const templates = await OfferLetterTemplate.find(query).sort({ isDefault: -1, isActive: -1, name: 1 }).lean();
@@ -140,9 +131,7 @@ export async function previewOfferLetter({
     const candidate = await Candidate.findOne({ _id: candidateId, organizationId });
     if (!candidate) throw new Error('Candidate not found');
 
-    const template = payload.templateId
-        ? await OfferLetterTemplate.findOne({ _id: payload.templateId, organizationId })
-        : await ensureDefaultOfferTemplate(organizationId);
+    const template = await findActiveOfferTemplate(organizationId, payload.templateId);
     if (!template) throw new Error('Offer template not found');
 
     if (template.templateType === 'pdf') {
@@ -188,7 +177,7 @@ export async function previewOfferLetter({
 export async function previewOfferTemplate(organizationId, templateId, { useSampleData = true } = {}) {
     const template = templateId
         ? await OfferLetterTemplate.findOne({ _id: templateId, organizationId })
-        : await ensureDefaultOfferTemplate(organizationId);
+        : await findActiveOfferTemplate(organizationId);
     if (!template) throw new Error('Offer template not found');
 
     const placeholderMap = useSampleData
@@ -217,9 +206,7 @@ export async function createOfferLetter({
     const candidate = await Candidate.findOne({ _id: candidateId, organizationId });
     if (!candidate) throw new Error('Candidate not found');
 
-    const template = payload.templateId
-        ? await OfferLetterTemplate.findOne({ _id: payload.templateId, organizationId })
-        : await ensureDefaultOfferTemplate(organizationId);
+    const template = await findActiveOfferTemplate(organizationId, payload.templateId);
     if (!template) throw new Error('Offer template not found');
 
     if (template.templateType === 'pdf') {

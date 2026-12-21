@@ -567,6 +567,7 @@ export async function previewPdfOfferLetter({
         _id: payload.templateId,
         organizationId,
         templateType: 'pdf',
+        isActive: { $ne: false },
     });
     if (!template) throw new Error('PDF offer template not found');
     assertPdfMappingsConfigured(template);
@@ -654,6 +655,7 @@ export async function createOfferLetterFromPdfTemplate({
         _id: payload.templateId,
         organizationId,
         templateType: 'pdf',
+        isActive: { $ne: false },
     });
     if (!template) throw new Error('PDF offer template not found');
     assertPdfMappingsConfigured(template);

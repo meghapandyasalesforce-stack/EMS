@@ -100,9 +100,12 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
         if (!showCreate) return;
         const expiry = new Date();
         expiry.setDate(expiry.getDate() + Number(defaultExpiryDays || 7));
+        const templateType = sourceOffer?.templateType || 'html';
+        const pool = templateType === 'pdf' ? pdfTemplates : htmlTemplates;
+        const sourceTemplate = pool.find(template => template._id === sourceOffer?.templateId);
         setForm({
-            templateType: sourceOffer?.templateType || 'html',
-            templateId: sourceOffer?.templateId || htmlTemplates.find((t) => t.isDefault)?._id || htmlTemplates[0]?._id || '',
+            templateType,
+            templateId: sourceOffer ? sourceTemplate?._id || '' : pool.find(template => template.isDefault)?._id || pool[0]?._id || '',
             position: sourceOffer?.position || candidate?.offerDetails?.position || candidate?.jobPostingId?.jobTitle || '',
             department: sourceOffer?.department || candidate?.jobPostingId?.department || '',
             salary: sourceOffer?.salary ?? candidate?.offerDetails?.salary ?? '',
@@ -110,7 +113,7 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                 ? format(new Date(sourceOffer?.startDate || candidate.offerDetails.startDate), 'yyyy-MM-dd') : '',
             expiryDate: format(sourceOffer?.status === 'Draft' && sourceOffer?.expiryDate ? new Date(sourceOffer.expiryDate) : expiry, 'yyyy-MM-dd'),
             benefits: (sourceOffer?.benefits || candidate?.offerDetails?.benefits || []).join(', '),
-            pdfFieldValues: sourceOffer?.pdfFieldValues || {},
+            pdfFieldValues: sourceTemplate ? sourceOffer.pdfFieldValues || {} : {},
             probationPeriod: candidate?.offerDetails?.probationPeriod || '',
             noticePeriod: '',
             workingHours: sourceOffer?.workingHours || '',
@@ -119,7 +122,7 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
             gratuity: '',
         });
         setCreatePreview(null);
-    }, [showCreate, htmlTemplates, candidate, defaultExpiryDays, sourceOffer]);
+    }, [showCreate, htmlTemplates, pdfTemplates, candidate, defaultExpiryDays, sourceOffer]);
 
     const offerPayload = useMemo(() => ({
         candidateId,
@@ -553,9 +556,14 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                     <select value={form.templateId} onChange={(e) => { setForm((p) => ({ ...p, templateId: e.target.value, pdfFieldValues: {} })); setCreatePreview(null); }} className="cm-select w-full">
                                         {filteredTemplates.length === 0 ? (
                                             <option value="">No {form.templateType === 'pdf' ? 'PDF' : 'HTML'} templates available</option>
-                                        ) : filteredTemplates.map((t) => (
-                                            <option key={t._id} value={t._id}>{t.name}{t.isDefault ? ' (Default)' : ''}</option>
-                                        ))}
+                                        ) : (
+                                            <>
+                                                <option value="" disabled>Select a template</option>
+                                                {filteredTemplates.map((t) => (
+                                                    <option key={t._id} value={t._id}>{t.name}{t.isDefault ? ' (Default)' : ''}</option>
+                                                ))}
+                                            </>
+                                        )}
                                     </select>
                                 </label>
                                 <label className="block text-sm">
@@ -688,10 +696,10 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                 )}
                                 <div className="flex justify-end gap-2 pt-2" style={{ borderTop: '1px solid rgba(113,121,116,0.12)' }}>
                                     <CmButton variant="secondary" type="button" onClick={() => setShowCreate(false)}>Cancel</CmButton>
-                                    {!isPdf && <CmButton variant="outline" type="button" disabled={previewLoading || submitting} onClick={previewCreateOffer}>
+                                    {!isPdf && <CmButton variant="outline" type="button" disabled={!selectedTemplate || previewLoading || submitting} onClick={previewCreateOffer}>
                                         {previewLoading ? 'Previewing...' : 'Preview'}
                                     </CmButton>}
-                                    <CmButton type="submit" disabled={submitting || (isPdf && (!createPreview?.isValid || previewLoading)) || (!isPdf && createPreview && !createPreview.isValid)}>
+                                    <CmButton type="submit" disabled={!selectedTemplate || submitting || (isPdf && (!createPreview?.isValid || previewLoading)) || (!isPdf && createPreview && !createPreview.isValid)}>
                                         {submitting ? 'Generating...' : sourceOffer?.status === 'Draft' ? 'Save draft' : 'Generate'}
                                     </CmButton>
                                 </div>

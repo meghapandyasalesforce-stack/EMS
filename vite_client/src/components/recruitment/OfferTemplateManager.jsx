@@ -130,25 +130,38 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
     };
 
     const setTemplateActive = async (template, isActive) => {
+        setSaving(true);
         try {
-            await axios.post(`${ADMIN_LIFECYCLE_ENDPOINT}/offers/templates`, {
+            const { data } = await axios.post(`${ADMIN_LIFECYCLE_ENDPOINT}/offers/templates`, {
                 id: template._id,
-                name: template.name,
-                bodyHtml: template.bodyHtml || '',
-                templateType: template.templateType || 'html',
-                description: template.description || '',
                 isActive,
             }, { withCredentials: true });
+            if (!data.success) throw new Error(data.message);
             toast.success(isActive ? 'Template activated' : 'Template deactivated');
             await loadTemplates();
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Failed to update template status');
+            toast.error(error.response?.data?.message || error.message || 'Failed to update template status');
+        } finally {
+            setSaving(false);
         }
     };
 
-    const deactivateTemplate = async (template) => {
-        if (!window.confirm(`Deactivate template "${template.name}"?`)) return;
-        await setTemplateActive(template, false);
+    const deleteTemplate = async (template) => {
+        if (!window.confirm(`Permanently delete template "${template.name}"? Previously generated offer PDFs will remain available.`)) return;
+        setSaving(true);
+        try {
+            const { data } = await axios.delete(
+                `${ADMIN_LIFECYCLE_ENDPOINT}/offers/templates/${template._id}`,
+                { withCredentials: true },
+            );
+            if (!data.success) throw new Error(data.message);
+            toast.success('Template deleted');
+            await loadTemplates();
+        } catch (error) {
+            toast.error(error.response?.data?.message || error.message || 'Failed to delete template');
+        } finally {
+            setSaving(false);
+        }
     };
 
     const openTemplatePreview = async (template) => {
@@ -262,6 +275,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
                                         <input
                                             type="checkbox"
                                             checked={active}
+                                            disabled={saving}
                                             onChange={(e) => setTemplateActive(template, e.target.checked)}
                                             aria-label={`${active ? 'Deactivate' : 'Activate'} ${template.name}`}
                                         />
@@ -325,7 +339,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
                                                 <FaHistory />
                                             </button>
                                         ) : null}
-                                        {!template.isDefault ? (
+                                        {active && !template.isDefault ? (
                                             <button
                                                 type="button"
                                                 className="otmpl__action otmpl__action--ghost"
@@ -338,10 +352,11 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
                                         <button
                                             type="button"
                                             className="otmpl__action otmpl__action--danger"
-                                            title="Deactivate"
-                                            onClick={() => deactivateTemplate(template)}
+                                            title="Delete template"
+                                            disabled={saving}
+                                            onClick={() => deleteTemplate(template)}
                                         >
-                                            <FaTrash />
+                                            <FaTrash /> Delete
                                         </button>
                                     </div>
                                 </div>

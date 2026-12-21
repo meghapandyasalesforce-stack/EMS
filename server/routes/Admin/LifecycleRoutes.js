@@ -115,6 +115,7 @@ import {
 import {
     getOfferTemplates,
     saveOfferTemplate,
+    removeOfferTemplate,
     postOfferLetter,
     postOfferPreview,
     postOfferTemplatePreview,
@@ -675,6 +676,9 @@ router.route('/offers/templates/pdf/upload')
         offerPdfTemplateUpload.single('pdf'),
         postPdfTemplateUpload,
     );
+
+router.route('/offers/templates/:id')
+    .delete(isAdminOrHROrExecutiveAuthenticated, writeLimiter, removeOfferTemplate);
 
 router.route('/offers/templates/:id/pdf/file')
     .get(isAdminOrHROrExecutiveAuthenticated, readLimiter, getPdfTemplateFile);
