@@ -13,7 +13,7 @@ import ResumeInboxImport from '../models/resumeInboxImport.model.js';
 import { encryptSecret, decryptSecret, normalizeMailboxPassword } from '../helpers/resumeInboxCrypto.js';
 import {
     resolveResumeInboxImapSettings,
-    fetchUnreadResumeEmails,
+    fetchResumeEmails,
     markMessageSeen,
     testImapConnection,
     MAX_ATTACHMENT_BYTES,
@@ -902,7 +902,7 @@ export async function processInboxMessage(organizationId, message, imapSettings)
 /**
  * Poll one organization mailbox and import resumes.
  */
-export async function pollOrganizationInbox(organizationId) {
+export async function pollOrganizationInbox(organizationId, { includeRecentRead = false } = {}) {
     const imapSettings = await resolveImapForOrg(organizationId);
     if (!imapSettings) {
         return { skipped: true, reason: 'not_configured', imported: 0, failed: 0, duplicates: 0 };
@@ -910,7 +910,7 @@ export async function pollOrganizationInbox(organizationId) {
 
     let messages;
     try {
-        messages = await fetchUnreadResumeEmails(imapSettings, { limit: 30 });
+        messages = await fetchResumeEmails(imapSettings, { limit: 30, includeRecentRead });
         await Organization.findByIdAndUpdate(organizationId, {
             $set: {
                 'settings.resumeInbox.lastPolledAt': new Date(),

@@ -63,7 +63,7 @@ export const putInboxConfig = asyncHandler(async (req, res) => {
 export const pollResumeInbox = asyncHandler(async (req, res, next) => {
     const organizationId = getOrganizationId(req);
     try {
-        const result = await pollOrganizationInbox(organizationId);
+        const result = await pollOrganizationInbox(organizationId, { includeRecentRead: true });
         return res.json({
             success: true,
             message: result.skipped

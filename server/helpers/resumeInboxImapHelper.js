@@ -133,12 +133,12 @@ function parseAddressList(value) {
 }
 
 /**
- * Fetch recent unread messages with resume attachments from INBOX.
- * Marks processed UIDs as seen only when markSeen=true (caller decides after successful import).
+ * Fetch messages with resume attachments from the configured folder.
+ * The caller marks messages as seen after successful processing.
  *
  * @returns {Promise<Array>} messages with attachments buffers
  */
-export async function fetchUnreadResumeEmails(imapSettings, { limit = 25 } = {}) {
+export async function fetchResumeEmails(imapSettings, { limit = 25, includeRecentRead = false } = {}) {
     const settings = {
         ...imapSettings,
         password: normalizeMailboxPassword(imapSettings?.password),
@@ -177,11 +177,16 @@ export async function fetchUnreadResumeEmails(imapSettings, { limit = 25 } = {})
         const folder = settings.folder || 'INBOX';
         const lock = await client.getMailboxLock(folder);
         try {
-            // Unseen messages, newest first — cap with limit
-            const uids = await client.search({ seen: false }, { uid: true });
-            const slice = (uids || []).slice(-limit);
+            const unreadUids = await client.search({ seen: false }, { uid: true });
+            const messageUids = (unreadUids || []).slice(-limit);
+            if (includeRecentRead) {
+                const since = new Date();
+                since.setDate(since.getDate() - 7);
+                const readUids = await client.search({ seen: true, since }, { uid: true });
+                messageUids.push(...(readUids || []).slice(-limit));
+            }
 
-            for (const uid of slice) {
+            for (const uid of new Set(messageUids)) {
                 try {
                     const msg = await client.fetchOne(uid, {
                         uid: true,
