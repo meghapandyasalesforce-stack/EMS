@@ -8450,6 +8450,39 @@
   color: var(--rec-primary);
 }
 
+@media (max-width: 767px) {
+  .ats-ui .rec-hub__toolbar--jobs {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .ats-ui .rec-hub__toolbar--jobs .rec-hub__search,
+  .ats-ui .rec-hub__toolbar--jobs .rec-hub__select {
+    grid-column: 1 / -1;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .ats-ui .rec-hub__toolbar--jobs .rec-hub__view-toggle {
+    width: auto;
+  }
+
+  .ats-ui .rec-hub__toolbar--jobs .rec-hub__view-toggle button {
+    min-height: 44px;
+  }
+
+  .ats-ui .rec-hub__toolbar--jobs .rec-hub__btn {
+    justify-self: end;
+    justify-content: center;
+    margin: 0;
+    min-width: 0;
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 .ats-ui .rec-hub__job-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -8694,6 +8727,71 @@
 
 .ats-ui .rec-hub__profile-btn:hover {
   background: #cae6fe;
+}
+
+.ats-ui .rec-hub__mobile-label {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .ats-ui .rec-hub__table-wrap {
+    width: auto;
+  }
+
+  .ats-ui .rec-hub__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ats-ui .rec-hub__table tbody {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.65rem;
+  }
+
+  .ats-ui .rec-hub__table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem 0.85rem;
+    padding: 0.8rem;
+    border: 1px solid rgba(14, 43, 61, 0.12);
+    border-radius: 0.75rem;
+  }
+
+  .ats-ui .rec-hub__table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    word-break: normal;
+    white-space: normal;
+  }
+
+  .ats-ui .rec-hub__table tbody td:first-child,
+  .ats-ui .rec-hub__table tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .ats-ui .rec-hub__cand-profile > :last-child {
+    min-width: 0;
+  }
+
+  .ats-ui .rec-hub__mobile-label {
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--rec-outline);
+  }
+
+  .ats-ui .rec-hub__table .rec-hub__profile-btn {
+    width: 100%;
+    min-height: 44px;
+  }
 }
 
 .ats-ui .rec-hub__offers .ats-offer-panel {

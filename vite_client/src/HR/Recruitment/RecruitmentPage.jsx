@@ -433,7 +433,7 @@ const RecruitmentPage = () => {
                         count={jobPostings.filter((j) => j.status === 'Draft').length}
                         entityLabel="job posting"
                     />
-                    <div className="rec-hub__toolbar">
+                    <div className="rec-hub__toolbar rec-hub__toolbar--jobs">
                         <div className="rec-hub__search">
                             <FaSearch className="rec-hub__search-icon" aria-hidden="true" />
                             <input
@@ -602,18 +602,18 @@ const RecruitmentPage = () => {
                     ) : (
                         <div className="ats-table-wrap rec-hub__table-wrap">
                             <div className="overflow-x-auto">
-                                <table className="ats-table rec-hub__table">
-                                    <thead>
-                                        <tr>
-                                            <th>Candidate Profile</th>
-                                            <th>Applied Role &amp; Req</th>
-                                            <th>Current Stage</th>
-                                            <th>Match Score</th>
-                                            <th>Applied Date</th>
-                                            <th>Actions</th>
+                                <table className="ats-table rec-hub__table" role="table" aria-label="Candidates">
+                                    <thead role="rowgroup">
+                                        <tr role="row">
+                                            <th role="columnheader" scope="col">Candidate Profile</th>
+                                            <th role="columnheader" scope="col">Applied Role &amp; Req</th>
+                                            <th role="columnheader" scope="col">Current Stage</th>
+                                            <th role="columnheader" scope="col">Match Score</th>
+                                            <th role="columnheader" scope="col">Applied Date</th>
+                                            <th role="columnheader" scope="col">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
+                                    <tbody role="rowgroup">
                                         {candidates.map((candidate) => {
                                             const screening = normalizeResumeScreening(candidate.resumeScreening);
                                             const roleTitle =
@@ -624,8 +624,8 @@ const RecruitmentPage = () => {
                                                     : (candidate.jobPostingId?.jobTitle || 'N/A');
                                             const req = candidate.jobPostingId ? jobReqId(candidate.jobPostingId) : null;
                                             return (
-                                            <tr key={candidate._id}>
-                                                <td>
+                                            <tr key={candidate._id} role="row">
+                                                <td role="cell">
                                                     <div className="rec-hub__cand-profile">
                                                         <AtsAvatar name={`${candidate.firstName || ''} ${candidate.lastName || ''}`} />
                                                         <div>
@@ -636,12 +636,14 @@ const RecruitmentPage = () => {
                                                         </div>
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td role="cell">
+                                                    <span className="rec-hub__mobile-label" aria-hidden="true">Applied role</span>
                                                     <p className="rec-hub__cand-role">{roleTitle}</p>
                                                     {req ? <p className="rec-hub__cand-req">{req}</p> : null}
                                                 </td>
-                                                <td><AtsBadge status={candidate.status}>{candidate.status}</AtsBadge></td>
-                                                <td>
+                                                <td role="cell"><span className="rec-hub__mobile-label" aria-hidden="true">Stage</span><AtsBadge status={candidate.status}>{candidate.status}</AtsBadge></td>
+                                                <td role="cell">
+                                                    <span className="rec-hub__mobile-label" aria-hidden="true">Match score</span>
                                                     <span className="rec-hub__match">
                                                         {screening.matchScore != null ? `${screening.matchScore}%` : '—'}
                                                     </span>
@@ -649,8 +651,8 @@ const RecruitmentPage = () => {
                                                         <span className="rec-hub__match-label">{screening.label}</span>
                                                     ) : null}
                                                 </td>
-                                                <td>{candidate.applicationDate ? new Date(candidate.applicationDate).toLocaleDateString() : '—'}</td>
-                                                <td>
+                                                <td role="cell"><span className="rec-hub__mobile-label" aria-hidden="true">Applied date</span>{candidate.applicationDate ? new Date(candidate.applicationDate).toLocaleDateString() : '—'}</td>
+                                                <td role="cell">
                                                     <button type="button" onClick={() => navigate(`/recruitment/candidates/${candidate._id}`)} className="rec-hub__profile-btn">
                                                         Profile
                                                     </button>
