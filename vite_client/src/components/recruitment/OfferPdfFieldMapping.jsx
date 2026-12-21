@@ -533,99 +533,101 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                         ))}
                                     </ul>
                                     <p className="mt-2 text-xs">
-                                        Use Advanced mapping below only if automatic detection missed a required field.
+                                        Use Manual mapping below only if automatic detection missed a required field.
                                     </p>
                                 </div>
                             )}
 
-                            <details
-                                className="rounded-lg border p-4"
-                            >
-                                <summary className="cursor-pointer text-sm font-semibold text-gray-800">
-                                    Manual mapping
-                                </summary>
-                                <p className="mt-2 text-xs text-gray-500">
-                                    Use manual mapping if a field was missed during detection.
-                                </p>
-                                <div className="mt-3 space-y-3">
-                                    {allFieldOptions.map((field) => {
-                                        const suggested = verificationFields.find((f) => f.placeholderToken === field.token);
-                                        const overrideKey = Object.keys(manualOverrides).find(
-                                            (k) => manualOverrides[k]?.placeholderToken === field.token,
-                                        );
-                                        const override = overrideKey ? manualOverrides[overrideKey] : null;
-                                        const currentKey = override?.itemKey
-                                            || (suggested && decisions[fieldDecisionKey(suggested)] === 'accepted' && suggested?.itemKey)
-                                            || '';
-                                        const selectedItem = textOptions.find(({ value }) => value === currentKey)?.item;
-                                        const isEditing = editingField === field.token;
-                                        const chooseText = (value) => {
-                                            if (currentKey && value !== currentKey) {
-                                                ignoreField({ itemKey: overrideKey || fieldDecisionKey(suggested) });
-                                            }
-                                            if (value) setManualMapping(field.token, field.label, value);
-                                            setEditingField(null);
-                                        };
+                            {missingRequired.length > 0 && (
+                                <details
+                                    className="rounded-lg border p-4"
+                                >
+                                    <summary className="cursor-pointer text-sm font-semibold text-gray-800">
+                                        Manual mapping
+                                    </summary>
+                                    <p className="mt-2 text-xs text-gray-500">
+                                        Use manual mapping if a field was missed during detection.
+                                    </p>
+                                    <div className="mt-3 space-y-3">
+                                        {allFieldOptions.filter(({ token }) => missingRequired.includes(token)).map((field) => {
+                                            const suggested = verificationFields.find((f) => f.placeholderToken === field.token);
+                                            const overrideKey = Object.keys(manualOverrides).find(
+                                                (k) => manualOverrides[k]?.placeholderToken === field.token,
+                                            );
+                                            const override = overrideKey ? manualOverrides[overrideKey] : null;
+                                            const currentKey = override?.itemKey
+                                                || (suggested && decisions[fieldDecisionKey(suggested)] === 'accepted' && suggested?.itemKey)
+                                                || '';
+                                            const selectedItem = textOptions.find(({ value }) => value === currentKey)?.item;
+                                            const isEditing = editingField === field.token;
+                                            const chooseText = (value) => {
+                                                if (currentKey && value !== currentKey) {
+                                                    ignoreField({ itemKey: overrideKey || fieldDecisionKey(suggested) });
+                                                }
+                                                if (value) setManualMapping(field.token, field.label, value);
+                                                setEditingField(null);
+                                            };
 
-                                        return (
-                                            <div key={field.token} className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 text-sm">
-                                                <div className="flex items-start justify-between gap-2">
-                                                    <div className="min-w-0">
-                                                        <p className="font-medium text-slate-800">{field.label}</p>
-                                                        <p className="mt-1 truncate text-xs text-slate-600" title={selectedItem?.text}>
-                                                            {selectedItem ? `${selectedItem.text} · Page ${selectedItem.page + 1}` : 'Not mapped'}
-                                                        </p>
-                                                    </div>
-                                                    <button
-                                                        type="button"
-                                                        aria-expanded={isEditing}
-                                                        aria-label={`${selectedItem ? 'Change' : 'Choose text for'} ${field.label}`}
-                                                        onClick={() => {
-                                                            setTextSearch('');
-                                                            setEditingField(isEditing ? null : field.token);
-                                                        }}
-                                                        className="shrink-0 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                                                    >
-                                                        {isEditing ? 'Close' : selectedItem ? 'Change' : 'Choose text'}
-                                                    </button>
-                                                </div>
-                                                {isEditing && (
-                                                    <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
-                                                        <input
-                                                            type="search"
-                                                            aria-label={`Search PDF text for ${field.label}`}
-                                                            placeholder="Search text in the PDF…"
-                                                            value={textSearch}
-                                                            onChange={(event) => setTextSearch(event.target.value)}
-                                                            className="w-full rounded-lg border border-slate-300 px-3 py-2"
-                                                        />
-                                                        <div className="max-h-52 space-y-1 overflow-y-auto overscroll-contain">
-                                                            {matchingText.map(({ value, item }) => (
-                                                                <button
-                                                                    key={value}
-                                                                    type="button"
-                                                                    aria-pressed={value === currentKey}
-                                                                    onClick={() => chooseText(value)}
-                                                                    className="flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-800 hover:bg-slate-100 aria-pressed:bg-emerald-100"
-                                                                >
-                                                                    <span className="min-w-0 [overflow-wrap:anywhere]">{item.text}</span>
-                                                                    <span className="shrink-0 text-slate-500">Page {item.page + 1}</span>
-                                                                </button>
-                                                            ))}
-                                                            {!matchingText.length && <p className="px-3 py-2 text-xs text-slate-600">No matching PDF text.</p>}
+                                            return (
+                                                <div key={field.token} className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+                                                    <div className="flex items-start justify-between gap-2">
+                                                        <div className="min-w-0">
+                                                            <p className="font-medium text-slate-800">{field.label}</p>
+                                                            <p className="mt-1 truncate text-xs text-slate-600" title={selectedItem?.text}>
+                                                                {selectedItem ? `${selectedItem.text} · Page ${selectedItem.page + 1}` : 'Not mapped'}
+                                                            </p>
                                                         </div>
-                                                        {currentKey && (
-                                                            <button type="button" onClick={() => chooseText('')} className="text-xs font-semibold text-slate-700 underline">
-                                                                Clear mapping
-                                                            </button>
-                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            aria-expanded={isEditing}
+                                                            aria-label={`${selectedItem ? 'Change' : 'Choose text for'} ${field.label}`}
+                                                            onClick={() => {
+                                                                setTextSearch('');
+                                                                setEditingField(isEditing ? null : field.token);
+                                                            }}
+                                                            className="shrink-0 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                                                        >
+                                                            {isEditing ? 'Close' : selectedItem ? 'Change' : 'Choose text'}
+                                                        </button>
                                                     </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </details>
+                                                    {isEditing && (
+                                                        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
+                                                            <input
+                                                                type="search"
+                                                                aria-label={`Search PDF text for ${field.label}`}
+                                                                placeholder="Search text in the PDF…"
+                                                                value={textSearch}
+                                                                onChange={(event) => setTextSearch(event.target.value)}
+                                                                className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                                                            />
+                                                            <div className="max-h-52 space-y-1 overflow-y-auto overscroll-contain">
+                                                                {matchingText.map(({ value, item }) => (
+                                                                    <button
+                                                                        key={value}
+                                                                        type="button"
+                                                                        aria-pressed={value === currentKey}
+                                                                        onClick={() => chooseText(value)}
+                                                                        className="flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-800 hover:bg-slate-100 aria-pressed:bg-emerald-100"
+                                                                    >
+                                                                        <span className="min-w-0 [overflow-wrap:anywhere]">{item.text}</span>
+                                                                        <span className="shrink-0 text-slate-500">Page {item.page + 1}</span>
+                                                                    </button>
+                                                                ))}
+                                                                {!matchingText.length && <p className="px-3 py-2 text-xs text-slate-600">No matching PDF text.</p>}
+                                                            </div>
+                                                            {currentKey && (
+                                                                <button type="button" onClick={() => chooseText('')} className="text-xs font-semibold text-slate-700 underline">
+                                                                    Clear mapping
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </details>
+                            )}
 
                             {validationErrors.length > 0 && (
                                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">

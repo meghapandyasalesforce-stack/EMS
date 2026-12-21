@@ -402,16 +402,22 @@ export async function getPdfTemplateTextItems(organizationId, templateId) {
         templateType: 'pdf',
     }).lean();
     if (!template) throw new Error('PDF template not found');
-    const detectedFields = template.pdfTemplate?.detectedFields || [];
+    const pdf = template.pdfTemplate;
+    const extractedTextItems = pdf?.extractedTextItems || [];
+    // Re-evaluate drafts on read so older uploads pick up current detection rules.
+    const detection = !pdf?.isVerified && extractedTextItems.length
+        ? runFieldDetection(extractedTextItems)
+        : null;
+    const detectedFields = detection?.detectedFields || pdf?.detectedFields || [];
     return {
         templateId: template._id,
         templateName: template.name,
         hasSelectableText: template.pdfTemplate?.hasSelectableText,
         mappingsConfigured: template.pdfTemplate?.mappingsConfigured === true,
         isVerified: template.pdfTemplate?.isVerified === true,
-        detectionStatus: template.pdfTemplate?.detectionStatus || 'pending',
+        detectionStatus: detection?.detectionStatus || pdf?.detectionStatus || 'pending',
         detectionSummary: summarizeDetections(detectedFields),
-        extractedTextItems: template.pdfTemplate?.extractedTextItems || [],
+        extractedTextItems,
         detectedFields,
         verificationFields: buildVerificationFieldList(detectedFields),
         fieldMappings: template.pdfTemplate?.fieldMappings || [],
@@ -449,6 +455,12 @@ export async function savePdfTemplateMappings(organizationId, templateId, mappin
         throw err;
     }
 
+    if (!template.pdfTemplate.isVerified) {
+        const detection = runFieldDetection(extractedItems);
+        template.pdfTemplate.detectedFields = detection.detectedFields;
+        template.pdfTemplate.detectionStatus = detection.detectionStatus;
+        template.pdfTemplate.lastDetectionAt = new Date();
+    }
     template.pdfTemplate.fieldMappings = normalized;
     template.pdfTemplate.mappingsConfigured = true;
     template.pdfTemplate.isVerified = true;
