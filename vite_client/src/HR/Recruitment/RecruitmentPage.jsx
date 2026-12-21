@@ -293,13 +293,13 @@ const RecruitmentPage = () => {
 
     return (
         <AtsPage fullWidth className="rec-hub">
-            <div className="rec-hub__crumb">
-                <span>Dashboard</span>
-                <span className="rec-hub__crumb-sep">/</span>
-                <span>Hire &amp; Lifecycle</span>
-                <span className="rec-hub__crumb-sep">/</span>
-                <span className="rec-hub__crumb-current">Recruitment Hub</span>
-            </div>
+            <nav className="rec-hub__crumb" aria-label="Breadcrumb">
+                <Link className="rec-hub__crumb-link" to="/dashboard">Dashboard</Link>
+                <span className="rec-hub__crumb-sep" aria-hidden="true">/</span>
+                <Link className="rec-hub__crumb-link" to="/onboarding">Hire &amp; Lifecycle</Link>
+                <span className="rec-hub__crumb-sep" aria-hidden="true">/</span>
+                <span className="rec-hub__crumb-current" aria-current="page">Recruitment Hub</span>
+            </nav>
 
             <div className="rec-hub__header">
                 <div className="rec-hub__header-main">
