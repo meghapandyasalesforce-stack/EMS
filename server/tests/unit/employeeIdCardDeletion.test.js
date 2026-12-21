@@ -38,16 +38,14 @@ describe('ID cards after employee deletion', () => {
         expect(update).toHaveBeenCalledTimes(2);
     });
 
-    it.each([
-        ['active', ['live']],
-        ['cancelled', ['deleted']],
-    ])('applies the %s filter using the linked employee record', async (status, expected) => {
-        jest.spyOn(IdCard, 'find').mockReturnValue({
+    it.each([undefined, 'active', 'cancelled'])('hides cards with no employee for status %s', async (status) => {
+        const cardStatus = status || 'cancelled';
+        const find = jest.spyOn(IdCard, 'find').mockReturnValue({
             populate: () => ({
                 sort: () => ({
                     lean: async () => [
-                        { _id: 'live', employeeId: { _id: 'employee' }, status: 'active' },
-                        { _id: 'deleted', employeeId: null, status: 'active' },
+                        { _id: 'live', employeeId: { _id: 'employee' }, status: cardStatus },
+                        { _id: 'deleted', employeeId: null, status: cardStatus },
                     ],
                 }),
             }),
@@ -55,10 +53,9 @@ describe('ID cards after employee deletion', () => {
         const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
         await getAllIdCards({ organizationId: 'org', query: { status } }, res);
 
+        expect(find).toHaveBeenCalledWith(status ? { organizationId: 'org', status } : { organizationId: 'org' });
         expect(res.status).toHaveBeenCalledWith(200);
-        const cards = res.json.mock.calls[0][0].data;
-        expect(cards.map(card => card._id)).toEqual(expected);
-        expect(cards.every(card => card.status === status)).toBe(true);
+        expect(res.json.mock.calls[0][0].data.map(card => card._id)).toEqual(['live']);
     });
 
     it('rejects reactivation after employee deletion', async () => {

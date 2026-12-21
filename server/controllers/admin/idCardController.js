@@ -417,9 +417,7 @@ export const getAllIdCards = async (req, res) => {
 
         const allowedStatuses = ['active', 'expired', 'suspended', 'cancelled'];
         if (status && allowedStatuses.includes(String(status))) {
-            query.status = status === 'cancelled'
-                ? { $in: ['cancelled', 'active', 'suspended'] }
-                : status;
+            query.status = status;
         }
 
         const allowedTypes = ['employee', 'visitor', 'contractor', 'temporary'];
@@ -435,8 +433,8 @@ export const getAllIdCards = async (req, res) => {
             .sort({ updatedAt: -1 })
             .lean();
 
-        const visibleCards = idCards.map(applyMissingEmployeeStatus)
-            .filter(card => !allowedStatuses.includes(String(status)) || card.status === status);
+        // Retain orphaned records for audit without exposing blank cards in the directory.
+        const visibleCards = idCards.filter(card => card.employeeId);
         await attachSignedProfilePhotosToCards(visibleCards);
 
         res.status(200).json({ success: true, data: visibleCards });
