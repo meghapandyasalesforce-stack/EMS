@@ -1401,6 +1401,16 @@ export const logCandidateCommunication = asyncHandler(async (req, res) => {
         return res.status(404).json({ success: false, message: 'Candidate not found' });
     }
     const channel = req.body.channel || 'note';
+    const activityDate = ['call', 'meeting'].includes(channel) ? req.body.activityDate : undefined;
+    if (activityDate) {
+        const date = new Date(activityDate);
+        if (typeof activityDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(activityDate)
+            || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== activityDate) {
+            return res.status(400).json({ success: false, message: 'Enter a valid activity date' });
+        }
+    }
+    const actor = req.employee || req.user;
+    const authorName = [actor?.name || actor?.firstName, actor?.lastName].filter(Boolean).join(' ').trim();
     candidate.communications.push({
         channel,
         // Manual logs are HR records; direction stays inbound/outbound for timeline filters.
@@ -1410,12 +1420,14 @@ export const logCandidateCommunication = asyncHandler(async (req, res) => {
         participants: req.body.participants || (candidate.email ? [candidate.email] : []),
         createdBy: req.employee?._id || req.user?._id,
         createdAt: new Date(),
+        activityDate: activityDate || undefined,
+        authorName: authorName || undefined,
         autoLogged: false,
     });
     await candidate.save();
     res.json({
         success: true,
-        message: 'Communication logged (HR-only — nothing was sent to the candidate)',
+        message: 'Activity saved',
         data: candidate,
     });
 });

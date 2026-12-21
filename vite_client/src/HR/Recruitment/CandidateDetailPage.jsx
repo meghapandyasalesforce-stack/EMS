@@ -62,6 +62,10 @@ function toDateInputValue(value) {
     return `${y}-${m}-${day}`;
 }
 
+const ACTIVITY_LABELS = {
+    note: 'Note', call: 'Call', meeting: 'Meeting', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp',
+};
+
 const EMAIL_TYPE_LABELS = {
     interview_invite: 'Interview Invite',
     interview_reminder: 'Interview Reminder',
@@ -120,7 +124,7 @@ const CandidateDetailPage = () => {
         interviewer: '',
     });
     const [interviewers, setInterviewers] = useState([]);
-    const [commForm, setCommForm] = useState({ channel: 'note', subject: '', body: '' });
+    const [commForm, setCommForm] = useState({ channel: 'note', subject: '', body: '', activityDate: '' });
     const [scoreForm, setScoreForm] = useState({ resumeScore: '', technicalScore: '', culturalFitScore: '' });
     const [hireOpen, setHireOpen] = useState(false);
     const [jobOptions, setJobOptions] = useState([]);
@@ -272,8 +276,8 @@ const CandidateDetailPage = () => {
         try {
             setBusy(true);
             const { data } = await axios.post(`/v1/admin/recruitment/candidates/${id}/communication`, commForm, { withCredentials: true });
-            toast.success(data.message || 'Logged (HR-only — nothing sent)');
-            setCommForm({ channel: 'note', subject: '', body: '' });
+            toast.success(data.message || 'Activity saved');
+            setCommForm({ channel: 'note', subject: '', body: '', activityDate: '' });
             fetchCandidate();
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to log');
@@ -1087,41 +1091,66 @@ const CandidateDetailPage = () => {
                                 Click a button to open a short form — assign a job/role and complete any missing interview details, then send.
                             </p>
 
-                            <h3 className="mb-1 mt-6 text-base font-semibold" style={{ color: 'var(--ats-secondary)' }}>Log internal record</h3>
-                            <form onSubmit={logComm} className="space-y-3 text-sm">
-                                <select
-                                    className="cm-select w-full"
-                                    value={commForm.channel}
-                                    onChange={(e) => setCommForm((p) => ({ ...p, channel: e.target.value }))}
-                                >
-                                    {[
-                                        { value: 'note', label: 'note (internal)' },
-                                        { value: 'call', label: 'call (log only)' },
-                                        { value: 'meeting', label: 'meeting (log only)' },
-                                        { value: 'email', label: 'email (log only — does not send)' },
-                                        { value: 'sms', label: 'sms (log only — does not send)' },
-                                        { value: 'whatsapp', label: 'whatsapp (log only — does not send)' },
-                                    ].map((c) => (
-                                        <option key={c.value} value={c.value}>{c.label}</option>
-                                    ))}
-                                </select>
-                                <input
-                                    className="cm-input w-full"
-                                    placeholder="Subject (optional)"
-                                    value={commForm.subject}
-                                    onChange={(e) => setCommForm((p) => ({ ...p, subject: e.target.value }))}
-                                />
-                                <textarea
-                                    required
-                                    rows={4}
-                                    className="cm-input w-full"
-                                    placeholder="Body / internal notes"
-                                    value={commForm.body}
-                                    onChange={(e) => setCommForm((p) => ({ ...p, body: e.target.value }))}
-                                />
-                                <CmButton type="submit" disabled={busy}>
-                                    Log (HR only)
-                                </CmButton>
+                            <h3 className="mb-1 mt-5 text-base font-semibold" style={{ color: 'var(--ats-secondary)' }}>Log candidate activity</h3>
+                            <p className="mb-3 text-xs text-slate-600">Visible to HR only. Saving won’t notify the candidate.</p>
+                            <form onSubmit={logComm} className="grid gap-2.5 text-sm">
+                                <div className="grid gap-2.5 sm:grid-cols-2">
+                                    <label className="grid gap-1">
+                                        <span className="font-medium">Activity type</span>
+                                        <select
+                                            className="cm-select w-full"
+                                            value={commForm.channel}
+                                            onChange={(e) => setCommForm((previous) => ({
+                                                ...previous, channel: e.target.value, subject: '', activityDate: '',
+                                            }))}
+                                        >
+                                            {Object.entries(ACTIVITY_LABELS).map(([value, label]) => (
+                                                <option key={value} value={value}>{label}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    {['call', 'meeting'].includes(commForm.channel) && (
+                                        <label className="grid gap-1">
+                                            <span className="font-medium">Activity date</span>
+                                            <input
+                                                type="date"
+                                                className="cm-input w-full"
+                                                value={commForm.activityDate}
+                                                onChange={(e) => setCommForm((previous) => ({ ...previous, activityDate: e.target.value }))}
+                                            />
+                                        </label>
+                                    )}
+                                </div>
+                                {commForm.channel !== 'note' && (
+                                    <label className="grid gap-1">
+                                        <span className="font-medium">
+                                            {['call', 'meeting'].includes(commForm.channel) ? 'Outcome (optional)' : 'Subject (optional)'}
+                                        </span>
+                                        <input
+                                            className="cm-input w-full"
+                                            value={commForm.subject}
+                                            onChange={(e) => setCommForm((previous) => ({ ...previous, subject: e.target.value }))}
+                                        />
+                                    </label>
+                                )}
+                                <label className="grid gap-1">
+                                    <span className="font-medium">Notes</span>
+                                    <textarea
+                                        required
+                                        rows={3}
+                                        className="cm-input w-full"
+                                        placeholder={['email', 'sms', 'whatsapp'].includes(commForm.channel)
+                                            ? 'Summarize the message you already sent'
+                                            : 'Add details for the hiring team'}
+                                        value={commForm.body}
+                                        onChange={(e) => setCommForm((previous) => ({ ...previous, body: e.target.value }))}
+                                    />
+                                </label>
+                                <div>
+                                    <CmButton type="submit" disabled={busy || !commForm.body.trim()}>
+                                        Save activity
+                                    </CmButton>
+                                </div>
                             </form>
                         </section>
 
@@ -1153,11 +1182,14 @@ const CandidateDetailPage = () => {
                                                         </span>
                                                     )}
                                                     <span className="text-xs" style={{ color: 'rgba(15,45,38,0.4)' }}>
-                                                        {c.createdAt ? format(new Date(c.createdAt), 'dd MMM yyyy HH:mm') : ''}
+                                                        {c.activityDate
+                                                            ? format(new Date(`${c.activityDate}T00:00:00`), 'dd MMM yyyy')
+                                                            : c.createdAt ? format(new Date(c.createdAt), 'dd MMM yyyy HH:mm') : ''}
+                                                        {c.authorName ? ` · ${c.authorName}` : ''}
                                                     </span>
                                                 </div>
                                                 <p className="text-sm font-medium capitalize" style={{ color: 'var(--ats-secondary)' }}>
-                                                    {c.channel}
+                                                    {ACTIVITY_LABELS[c.channel] || c.channel}
                                                     {typeLabel ? ` · ${typeLabel}` : ''}
                                                 </p>
                                                 <p className="text-[11px]" style={{ color: 'rgba(15,45,38,0.4)' }}>{cls.hint}</p>

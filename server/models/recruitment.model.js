@@ -387,6 +387,8 @@ const candidateSchema = new mongoose.Schema({
         }],
         autoLogged: { type: Boolean, default: false },
         emailType: String,
+        activityDate: String,
+        authorName: String,
         createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
         createdAt: { type: Date, default: Date.now }
     }],
