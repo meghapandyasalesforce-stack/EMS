@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../ui/FormDialogOverlay.jsx';
 import React, { useState } from 'react';
 import { toast } from 'react-toastify';
 import { FaUpload } from 'react-icons/fa';
@@ -45,7 +46,7 @@ const OfferPdfTemplateUpload = ({ onUploaded, onClose }) => {
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <FormDialogOverlay recruitment className="bg-black/50">
             <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
                 <h3 className="mb-4 text-lg font-semibold">Upload PDF Template</h3>
                 <p className="mb-4 text-sm text-gray-600">
@@ -78,7 +79,7 @@ const OfferPdfTemplateUpload = ({ onUploaded, onClose }) => {
                     </div>
                 </form>
             </div>
-        </div>
+        </FormDialogOverlay>
     );
 };
 

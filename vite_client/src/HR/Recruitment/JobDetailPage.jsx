@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../../components/ui/FormDialogOverlay.jsx';
 import useCareerPortalIdentifier from '../../Hooks/useCareerPortalIdentifier';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -1352,7 +1353,7 @@ const JobDetailPage = () => {
             ) : null}
 
             {showShare ? (
-                <div className="rec-job__modal-backdrop" onClick={() => setShowShare(false)} role="presentation">
+                <FormDialogOverlay recruitment className="rec-job__modal-backdrop" onClick={() => setShowShare(false)} role="presentation">
                     <div className="rec-job__modal" role="dialog" aria-modal="true" aria-label="Share requisition" onClick={(e) => e.stopPropagation()}>
                         <div className="rec-job__modal-head">
                             <div>
@@ -1374,11 +1375,11 @@ const JobDetailPage = () => {
                             <button type="button" className="rec-hub__btn" onClick={() => setShowShare(false)}>Done</button>
                         </div>
                     </div>
-                </div>
+                </FormDialogOverlay>
             ) : null}
 
             {showClose ? (
-                <div className="rec-job__modal-backdrop" onClick={() => setShowClose(false)} role="presentation">
+                <FormDialogOverlay recruitment className="rec-job__modal-backdrop" onClick={() => setShowClose(false)} role="presentation">
                     <div className="rec-job__modal" role="dialog" aria-modal="true" aria-label="Close requisition" onClick={(e) => e.stopPropagation()}>
                         <div className="rec-job__modal-head">
                             <div>
@@ -1411,7 +1412,7 @@ const JobDetailPage = () => {
                             </button>
                         </div>
                     </div>
-                </div>
+                </FormDialogOverlay>
             ) : null}
         </AtsPage>
     );

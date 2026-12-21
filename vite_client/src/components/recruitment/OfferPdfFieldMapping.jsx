@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../ui/FormDialogOverlay.jsx';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
 import { FaCheckCircle, FaExclamationTriangle, FaRedo, FaTimesCircle } from 'react-icons/fa';
@@ -375,7 +376,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
     });
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <FormDialogOverlay recruitment className="bg-black/50">
             <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <div>
@@ -622,7 +623,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                     )}
                 </div>
             </div>
-        </div>
+        </FormDialogOverlay>
     );
 };
 

@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../../components/ui/FormDialogOverlay.jsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -534,7 +535,7 @@ const ResumeInboxPage = () => {
             </div>
 
             {assignFor && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                <FormDialogOverlay recruitment className="bg-black/40">
                     <div className="ats-inbox-modal">
                         <h3 className="text-lg font-semibold" style={{ color: 'var(--ats-secondary)' }}>Assign to Job</h3>
                         <p className="mt-1 text-sm" style={{ color: 'rgba(15,45,38,0.5)' }}>Select an open job posting for this candidate.</p>
@@ -559,7 +560,7 @@ const ResumeInboxPage = () => {
                             </CmButton>
                         </div>
                     </div>
-                </div>
+                </FormDialogOverlay>
             )}
         </AtsPage>
     );

@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../../components/ui/FormDialogOverlay.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { format, isValid } from 'date-fns';
 import { useSelector } from 'react-redux';
@@ -531,7 +532,7 @@ export default function OnboardingAccessControl({
             )}
 
             {reviewTarget && (
-                <div className="cm-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="access-review-title">
+                <FormDialogOverlay className="cm-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="access-review-title">
                     <div className="cm-modal">
                         <div className="mb-4 flex items-start justify-between gap-3">
                             <div>
@@ -580,7 +581,7 @@ export default function OnboardingAccessControl({
                             </CmButton>
                         </div>
                     </div>
-                </div>
+                </FormDialogOverlay>
             )}
         </div>
     );

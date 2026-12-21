@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../ui/FormDialogOverlay.jsx';
 import React, { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
@@ -104,7 +105,7 @@ const HireEmployeeModal = ({ candidateId, open, onClose, onSuccess }) => {
     if (!open) return null;
 
     return (
-        <div className="cm-hrms ats-ui fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: 'rgba(15,45,38,0.45)' }}>
+        <FormDialogOverlay recruitment style={{ background: 'rgba(15,45,38,0.45)' }}>
             <div className="cm-card max-h-[90vh] w-full max-w-2xl overflow-y-auto !p-6" style={{ boxShadow: 'var(--ats-shadow-md)' }}>
                 <div className="mb-4 flex items-center justify-between gap-3">
                     <h2 className="m-0 text-lg font-semibold text-gray-800">Hire → Create Employee</h2>
@@ -229,7 +230,7 @@ const HireEmployeeModal = ({ candidateId, open, onClose, onSuccess }) => {
                     </form>
                 )}
             </div>
-        </div>
+        </FormDialogOverlay>
     );
 };
 

@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../../components/ui/FormDialogOverlay.jsx';
 import React, { useCallback, useEffect, useState } from 'react';
 import { format, differenceInCalendarDays, getWeek } from 'date-fns';
 import { toast } from 'react-toastify';
@@ -271,7 +272,7 @@ const ProbationCenter = () => {
                 </div>
 
                 {selected && (
-                    <div className="cm-modal-overlay" onClick={() => setSelected(null)}>
+                    <FormDialogOverlay className="cm-modal-overlay" onClick={() => setSelected(null)}>
                         <div className="cm-modal" onClick={(e) => e.stopPropagation()}>
                             <p className="cm-title-sm mb-4">Probation — {selected.employeeId?.name}</p>
 
@@ -340,7 +341,7 @@ const ProbationCenter = () => {
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </FormDialogOverlay>
                 )}
             </div>
         </div>

@@ -1,3 +1,4 @@
+import FormDialogOverlay from '../ui/FormDialogOverlay.jsx';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { toast } from 'react-toastify';
@@ -350,7 +351,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
             )}
 
             {editorOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <FormDialogOverlay recruitment className="bg-black/50">
                     <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                         <h3 className="mb-1 text-lg font-semibold">{form.id ? 'Edit HTML Template' : 'Create HTML Template'}</h3>
                         <p className="mb-4 text-sm text-gray-500">
@@ -382,7 +383,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
                             </div>
                         </form>
                     </div>
-                </div>
+                </FormDialogOverlay>
             )}
 
             {previewOpen && selected && (
@@ -454,7 +455,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
 
 function Modal({ title, onClose, children }) {
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <FormDialogOverlay recruitment className="bg-black/50">
             <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                 <div className="mb-4 flex items-center justify-between">
                     <h3 className="text-lg font-semibold">{title}</h3>
@@ -462,7 +463,7 @@ function Modal({ title, onClose, children }) {
                 </div>
                 {children}
             </div>
-        </div>
+        </FormDialogOverlay>
     );
 }
 

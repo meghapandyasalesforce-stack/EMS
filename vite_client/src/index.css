@@ -1991,3 +1991,52 @@ canvas {
   width: 1.25rem;
   margin-inline-end: 0.65rem;
 }
+
+/* Give form dialogs clearance from the fixed app header and viewport edges. */
+.cm-hrms.hrms-form-dialog-root > .hrms-form-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(4.75rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+}
+
+.cm-hrms.hrms-form-dialog-root > .hrms-form-dialog-overlay > div {
+  max-height: 100%;
+  min-height: 0;
+}
+
+.cm-hrms.hrms-form-dialog-root > .hrms-form-dialog-overlay > div:not(.overflow-hidden) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-modal {
+  padding-top: max(4.75rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.ui-modal__panel {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Older form dialogs also need clearance when they use their own fixed overlay. */
+.fixed.inset-0.flex.items-center.justify-center:has(> form, > :is(div, section, article) form) {
+  padding-top: max(4.75rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.fixed.inset-0.flex.items-center.justify-center:has(> form, > :is(div, section, article) form)
+  > :where(div, section, article, form):not(.fixed) {
+  max-height: 100%;
+}
+
+.fixed.inset-0.flex.items-center.justify-center:has(> form, > :is(div, section, article) form)
+  > :where(div, section, article, form):not(.fixed, .overflow-hidden) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
