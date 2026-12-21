@@ -1,59 +1,48 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import axios from '../../utils/axios';
 import OfferPdfFieldMapping from './OfferPdfFieldMapping';
 
-vi.mock('../../utils/axios', () => ({ default: { get: vi.fn() } }));
+vi.mock('../../utils/axios', () => ({ default: { get: vi.fn(), put: vi.fn() } }));
 vi.mock('./OfferPdfTemplatePreview', () => ({ default: () => null }));
 
-it('searches, changes and removes a mapping in one compact picker', async () => {
-    const prototype = window.HTMLDialogElement.prototype;
-    const original = Object.getOwnPropertyDescriptors(prototype);
-    Object.defineProperties(prototype, {
-        showModal: { configurable: true, value() { this.setAttribute('open', ''); } },
-        close: { configurable: true, value() { this.removeAttribute('open'); } },
+it('saves detected salary positions and a typed custom definition without opening text selection', async () => {
+    const detection = (placeholderToken, label, y, confidenceLevel = 'high') => ({
+        placeholderToken, label, hasSuggestion: true, confidenceLevel, page: 0, x: 80, y,
+        width: 60, height: 11, sourceText: `{{${placeholderToken}}}`, itemKey: `0|80|${y}|{{${placeholderToken}}}`,
     });
-
     axios.get.mockImplementation(async url => ({
         data: {
             success: true,
             data: url.endsWith('/fields')
                 ? [{ fields: [{ token: 'annualCTC', label: 'Annual CTC', kind: 'financial' }] }]
-                : { extractedTextItems: [
-                    { text: '800000', page: 0, x: 80, y: 620 },
-                    { text: '900000', page: 1, x: 80, y: 600 },
+                : { verificationFields: [
+                    detection('candidateName', 'Candidate Name', 700),
+                    detection('position', 'Position', 675),
+                    detection('annualCTC', 'Annual CTC', 650),
+                    detection('custom_bond_duration', 'custom_bond_duration', 625),
+                    { ...detection('department', 'Department', 600, 'medium'), sourceText: 'Possible department' },
                 ] },
         },
     }));
+    axios.put.mockResolvedValue({ data: { success: true } });
+    render(<OfferPdfFieldMapping template={{ _id: 'example', name: 'Example' }} />);
 
-    const { unmount } = render(<OfferPdfFieldMapping template={{ _id: 'example', name: 'Example' }} />);
-    try {
-        const summary = await screen.findByText('Manual field mapping');
-        summary.parentElement.open = true;
-        const map = () => fireEvent.click(screen.getByRole('button', { name: 'Map Field: Annual CTC' }));
+    const summary = await screen.findByText(/Offer inputs and custom fields/);
+    summary.parentElement.open = true;
+    expect(screen.getByText('Needs confirmation')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save Template' }).disabled).toBe(true);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Custom field name' }), { target: { value: 'Bond duration' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Custom field type' }), { target: { value: 'number' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Template' }));
 
-        map();
-        const picker = within(screen.getByRole('dialog', { name: /Map Field · Annual CTC/ }));
-        fireEvent.change(picker.getByRole('searchbox'), { target: { value: '900' } });
-        expect(picker.queryByRole('button', { name: /800000/ })).toBeNull();
-        fireEvent.click(picker.getByRole('button', { name: /900000.*Page 2/ }));
-        expect(screen.queryByRole('dialog')).toBeNull();
-        expect(screen.getByText('900000')).toBeTruthy();
-
-        map();
-        fireEvent.click(screen.getByRole('button', { name: /800000.*Page 1/ }));
-        expect(screen.queryByText('900000')).toBeNull();
-        expect(screen.getByText('800000')).toBeTruthy();
-
-        map();
-        fireEvent.click(screen.getByRole('button', { name: 'Remove mapping' }));
-        expect(screen.getByText('Not mapped')).toBeTruthy();
-    } finally {
-        unmount();
-        for (const method of ['showModal', 'close']) {
-            if (original[method]) Object.defineProperty(prototype, method, original[method]);
-            else delete prototype[method];
-        }
-    }
+    await waitFor(() => expect(axios.put).toHaveBeenCalled());
+    const [, payload] = axios.put.mock.calls[0];
+    expect(payload.mappings.map(field => field.placeholderToken)).toEqual([
+        'candidateName', 'position', 'annualCTC', 'custom_bond_duration',
+    ]);
+    expect(payload.customFields).toEqual([{ token: 'custom_bond_duration', label: 'Bond duration', type: 'number' }]);
 });

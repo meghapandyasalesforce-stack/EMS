@@ -321,13 +321,16 @@ function makeDetection({
     labelScore = 60,
     formatScore = 0,
     contextBonus = 0,
+    sourceIndex,
 }) {
     let cleaned = String(sourceText || '').trim();
     // Strip decorative quotes for names; keep them for quoted position titles
     if (token !== 'position') {
         cleaned = cleaned.replace(/^["'“”]+|["'“”]+$/g, '').trim();
     }
-    const bbox = bboxForValueOnLine(line, cleaned, valueItems);
+    const bbox = sourceIndex == null
+        ? bboxForValueOnLine(line, cleaned, valueItems)
+        : estimateSubstringBBox(line, cleaned, sourceIndex);
     if (!bbox || !cleaned) return null;
     if (isInflatedSourceBbox({ ...bbox, sourceText: cleaned }, cleaned)) return null;
 
@@ -371,17 +374,20 @@ const EXPLICIT_PLACEHOLDER_TOKENS = new Map([
     ['offered position', 'position'],
 ]);
 
-function detectExplicitPlaceholders(line) {
+function detectExplicitPlaceholders(line, explicitTokens) {
     const detections = [];
-    for (const [sourceText, bracket, braces] of line.text.matchAll(/\[([^\[\]{}]+)\]|\{\{([^{}\[\]]+)\}\}/g)) {
+    for (const match of line.text.matchAll(/\[([^\[\]{}]+)\]|\{\{([^{}\[\]]+)\}\}/g)) {
+        const [sourceText, bracket, braces] = match;
         const label = bracket ?? braces;
         const normalized = label.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
-        const token = EXPLICIT_PLACEHOLDER_TOKENS.get(normalized);
+        const key = label.trim().toLowerCase();
+        const token = (braces && (explicitTokens.get(key) || (/^custom_[a-z0-9_]{1,60}$/.test(key) && key)))
+            || EXPLICIT_PLACEHOLDER_TOKENS.get(normalized);
         if (!token) continue;
         const detection = makeDetection({
             token,
             sourceText,
-            valueItems: findValueItems(line, sourceText),
+            sourceIndex: match.index,
             line,
             detectedLabel: label,
             baseScore: 40,
@@ -883,7 +889,7 @@ function uniqueDetections(detections) {
  * Returns detections with confidence scores; LOW confidence fields are marked not_detected.
  * Multiple occurrences of the same token (e.g. Gross Salary in two annexure sections) are kept.
  */
-export function detectPdfFields(extractedItems = []) {
+export function detectPdfFields(extractedItems = [], { placeholderTokens = [] } = {}) {
     if (!extractedItems?.length) {
         return {
             detections: [],
@@ -894,10 +900,11 @@ export function detectPdfFields(extractedItems = []) {
 
     const lines = groupTextItemsIntoLines(extractedItems);
     const candidates = [];
+    const explicitTokens = new Map(placeholderTokens.map(token => [token.toLowerCase(), token]));
 
     for (let i = 0; i < lines.length; i += 1) {
         const line = lines[i];
-        const explicit = detectExplicitPlaceholders(line);
+        const explicit = detectExplicitPlaceholders(line, explicitTokens);
         const detectors = explicit.length ? explicit : [
             detectInlineLabelValue(line),
             detectLabelAboveValue(lines, i),

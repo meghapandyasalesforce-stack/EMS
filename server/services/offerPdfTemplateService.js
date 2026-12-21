@@ -245,8 +245,13 @@ function runFieldDetection(extractedTextItems) {
         };
     }
 
-    const result = detectPdfFields(extractedTextItems);
-    const detectedFields = result.detections.filter(field => !isFinancialToken(field.placeholderToken));
+    const placeholderTokens = listPdfTemplateFieldOptions().flatMap(group => group.fields.map(field => field.token));
+    const result = detectPdfFields(extractedTextItems, { placeholderTokens });
+    const detectedFields = result.detections.filter(field => {
+        if (!isFinancialToken(field.placeholderToken)) return true;
+        const marker = /^\{\{\s*(\w+)\s*\}\}$/.exec(field.sourceText);
+        return marker?.[1].toLowerCase() === field.placeholderToken.toLowerCase();
+    });
     return {
         detectedFields,
         detectionStatus: result.detectionStatus,
@@ -269,8 +274,6 @@ export async function detectPdfTemplateFields(organizationId, templateId, actor,
     template.pdfTemplate.detectedFields = detection.detectedFields;
     template.pdfTemplate.detectionStatus = detection.detectionStatus;
     template.pdfTemplate.lastDetectionAt = new Date();
-    template.pdfTemplate.isVerified = false;
-    template.pdfTemplate.mappingsConfigured = false;
     template.updatedBy = actor?._id;
     await template.save();
 
@@ -460,8 +463,8 @@ export async function getPdfTemplateTextItems(organizationId, templateId) {
     if (!template) throw new Error('PDF template not found');
     const pdf = template.pdfTemplate;
     const extractedTextItems = pdf?.extractedTextItems || [];
-    // Re-evaluate drafts on read so older uploads pick up current detection rules.
-    const detection = !pdf?.isVerified && extractedTextItems.length
+    // Re-evaluate on read so older uploads recognize explicit placeholders without changing saved mappings.
+    const detection = extractedTextItems.length
         ? runFieldDetection(extractedTextItems)
         : null;
     const detectedFields = detection?.detectedFields || (pdf?.detectedFields || []).filter(field => !isFinancialToken(field.placeholderToken));
@@ -517,7 +520,7 @@ export async function savePdfTemplateMappings(organizationId, templateId, mappin
         .filter(Boolean);
     if (normalized.some(field => !supported.has(field.placeholderToken))
         || normalizedFields.some(field => !normalized.some(mapping => mapping.placeholderToken === field.token))) {
-        throw new Error('Map each custom field to text in the PDF before saving');
+        throw new Error('Each custom field needs a matching PDF placeholder or an existing saved mapping');
     }
 
     const configCheck = validatePdfMappingConfig(normalized, extractedItems);
@@ -528,8 +531,15 @@ export async function savePdfTemplateMappings(organizationId, templateId, mappin
         throw err;
     }
 
+    const detection = runFieldDetection(extractedItems);
+    const unmappedCustom = detection.detectedFields.find(field => field.placeholderToken.startsWith('custom_')
+        && !normalized.some(mapping => mapping.placeholderToken === field.placeholderToken && mapping.page === field.page
+            && Math.abs(mapping.x - field.x) < 2 && Math.abs(mapping.y - field.y) < 2));
+    if (unmappedCustom) {
+        throw new Error(`Configure the name and type for ${unmappedCustom.sourceText}, or remove that placeholder from the source PDF`);
+    }
+
     if (!template.pdfTemplate.isVerified) {
-        const detection = runFieldDetection(extractedItems);
         template.pdfTemplate.detectedFields = detection.detectedFields;
         template.pdfTemplate.detectionStatus = detection.detectionStatus;
         template.pdfTemplate.lastDetectionAt = new Date();

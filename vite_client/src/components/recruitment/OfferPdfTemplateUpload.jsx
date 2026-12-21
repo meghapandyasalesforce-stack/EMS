@@ -50,7 +50,7 @@ const OfferPdfTemplateUpload = ({ onUploaded, onClose }) => {
             <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl">
                 <h3 className="mb-4 text-lg font-semibold">Upload PDF Template</h3>
                 <p className="mb-4 text-sm text-gray-600">
-                    Upload your company offer letter PDF (from Word/Google Docs). Fields will be detected automatically — you only verify once.
+                    Export a text-based PDF from Word or Google Docs. Put placeholders where EMS should insert values, such as <code>{'{{candidateName}}'}</code>, <code>{'{{annualCTC}}'}</code>, or <code>{'{{custom_bond_duration}}'}</code>. Salary and custom values are entered when preparing each offer.
                 </p>
                 <form onSubmit={submit} className="space-y-4">
                     <label className="block text-sm">

@@ -28,12 +28,12 @@ export function lineFromExtractedItems(extractedItems = [], mapping = {}) {
  * Estimate tight PDF bbox for a substring within a grouped line.
  * Uses proportional character slicing inside each underlying text item.
  */
-export function estimateSubstringBBox(line, substring) {
+export function estimateSubstringBBox(line, substring, startIndex) {
     const trimmed = String(substring || '').trim();
     if (!trimmed || !line?.items?.length) return null;
 
     const fullText = String(line.text || '');
-    const idx = fullText.toLowerCase().indexOf(trimmed.toLowerCase());
+    const idx = startIndex ?? fullText.toLowerCase().indexOf(trimmed.toLowerCase());
     if (idx < 0) {
         const exact = line.items.find(
             (i) => i.text.trim().toLowerCase() === trimmed.toLowerCase(),
@@ -51,7 +51,7 @@ export function estimateSubstringBBox(line, substring) {
     let fontSize = null;
 
     for (const item of line.items) {
-        const itemText = String(item.text || '');
+        const itemText = String(item.text || '').replace(/\s+/g, ' ').trim();
         const itemStart = charPos;
         const itemEnd = charPos + itemText.length;
         charPos = itemEnd + 1;
@@ -143,7 +143,13 @@ export function correctMappingBboxFromExtracted(mapping, extractedItems = []) {
     const line = lineFromExtractedItems(extractedItems, mapping);
     if (!line) return mapping;
 
-    const tight = estimateSubstringBBox(line, src);
+    const offset = src.startsWith('{{')
+        ? [...line.text.matchAll(new RegExp(escapeRegex(src), 'gi'))]
+            .map(match => ({ index: match.index, box: estimateSubstringBBox(line, src, match.index) }))
+            .filter(occurrence => occurrence.box)
+            .sort((a, b) => Math.abs(a.box.x - mapping.x) - Math.abs(b.box.x - mapping.x))[0]?.index
+        : undefined;
+    const tight = estimateSubstringBBox(line, src, offset);
     if (!tight) return mapping;
 
     if (!isInflatedSourceBbox({ ...mapping, width: mapping.width }, src)
@@ -184,7 +190,7 @@ export function expandProseFieldBbox(mapping, extractedItems = []) {
     if (!line) return mapping;
 
     const src = String(mapping.sourceText || '').trim();
-    if (!src) return mapping;
+    if (!src || /^\{\{[^{}]+\}\}$/.test(src)) return mapping;
 
     if (token === 'position') {
         const quoted = findQuotedSpanInLine(line.text, src)

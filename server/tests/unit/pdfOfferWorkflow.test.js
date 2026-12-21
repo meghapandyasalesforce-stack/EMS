@@ -6,7 +6,7 @@ import { Candidate } from '../../models/recruitment.model.js';
 import Organization from '../../models/organization.model.js';
 import { OfferLetter, OfferLetterTemplate } from '../../models/lifecycleGap.model.js';
 import s3Client from '../../config/s3.js';
-import { detectPdfFields, detectionsToFieldMappings } from '../../helpers/pdfFieldDetector.js';
+import { detectionsToFieldMappings } from '../../helpers/pdfFieldDetector.js';
 import { extractPdfTextItems } from '../../helpers/pdfTextExtractor.js';
 
 jest.unstable_mockModule('../../services/lifecycleConfigService.js', () => ({
@@ -34,15 +34,11 @@ beforeEach(async () => {
     const doc = await PDFDocument.create();
     const page = doc.addPage();
     const font = await doc.embedFont(StandardFonts.Helvetica);
-    ['[YOUR FULL NAME]', '[Target Job Title]', '[Candidate Email]', '[Company Name]', '[Phone Number]', '[Department]', '[Joining Date]', '500000', 'Sample duration'].forEach((text, index) => {
+    ['[YOUR FULL NAME]', '[Target Job Title]', '[Candidate Email]', '[Company Name]', '[Phone Number]', '[Department]', '[Joining Date]', '{{annualCTC}}', '{{custom_bond_duration}} and {{custom_bond_duration}}', 'Net Salary: 500000'].forEach((text, index) => {
         page.drawText(text, { x: 60, y: 700 - 30 * index, size: 12, font });
     });
     const bytes = Buffer.from(await doc.save());
     const items = await extractPdfTextItems(bytes);
-    const auto = detectionsToFieldMappings(detectPdfFields(items).detections);
-    const map = (token, sourceText) => ({
-        ...items.find(item => item.text === sourceText), placeholderToken: token, sourceText, required: false,
-    });
     template = {
         _id: templateId,
         version: 1,
@@ -76,11 +72,15 @@ beforeEach(async () => {
     expect(detected.detectedFields.map(field => field.placeholderToken)).toEqual(
         expect.arrayContaining(['candidateName', 'candidateEmail', 'position', 'companyName', 'phone', 'department', 'startDate']),
     );
-    await savePdfTemplateMappings(organizationId, templateId, [
-        ...auto,
-        map('annualCTC', '500000'),
-        map('custom_bond_duration', 'Sample duration'),
-    ], {}, {}, [{ token: 'custom_bond_duration', label: 'Bond duration', type: 'text' }]);
+    const salaryFields = detected.detectedFields.filter(field => ['annualCTC', 'netSalary'].includes(field.placeholderToken));
+    expect(salaryFields.map(field => field.sourceText)).toEqual(['{{annualCTC}}']);
+    const custom = detected.detectedFields.filter(field => field.placeholderToken === 'custom_bond_duration');
+    expect(custom).toHaveLength(2);
+    expect(custom[1].x).toBeGreaterThan(custom[0].x);
+    await savePdfTemplateMappings(organizationId, templateId, detectionsToFieldMappings(detected.detectedFields),
+        {}, {}, [{ token: 'custom_bond_duration', label: 'Bond duration', type: 'text' }]);
+    const savedCustom = template.pdfTemplate.fieldMappings.filter(field => field.placeholderToken === 'custom_bond_duration');
+    expect(savedCustom.map(field => field.x)).toEqual(custom.map(field => field.x));
 });
 
 afterEach(() => jest.restoreAllMocks());

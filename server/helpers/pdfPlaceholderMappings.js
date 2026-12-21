@@ -78,11 +78,11 @@ export function normalizeSavedMapping(raw, extractedItems = [], labelByToken = L
             && i.text === sourceText
         )) || null;
     }
-    if (!item) {
+    const hasExplicitCoords = raw.page != null && raw.x != null && raw.y != null && (raw.width > 0);
+    if (!item && !(hasExplicitCoords && /^\{\{[^{}]+\}\}$/.test(sourceText))) {
         item = extractedItems.find((i) => i.text === sourceText && (raw.page == null || i.page === raw.page)) || null;
     }
 
-    const hasExplicitCoords = raw.page != null && raw.x != null && raw.y != null && (raw.width > 0);
     const preferRawGeometry = hasExplicitCoords && (
         !item
         || (explicitSource && item.text !== explicitSource)

@@ -77,17 +77,23 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
     const [customName, setCustomName] = useState('');
     const [customType, setCustomType] = useState('text');
 
+    const customSuffix = customName.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
+    const customToken = `custom_${customSuffix}`;
+
     const addCustomField = () => {
         const label = customName.trim();
-        const suffix = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60);
-        const token = `custom_${suffix}`;
-        if (!suffix || customFields.some(field => field.token === token)) {
+        const token = customToken;
+        if (!customSuffix || customFields.some(field => field.token === token)) {
             toast.error('Enter a unique custom field name');
             return;
         }
         setCustomFields(previous => [...previous, { token, label, type: customType }]);
         setCustomName('');
-        setEditingField({ token, label });
+        for (const field of verificationFields) {
+            if (field.placeholderToken === token && field.hasSuggestion) {
+                setDecisions(previous => ({ ...previous, [fieldDecisionKey(field)]: 'accepted' }));
+            }
+        }
     };
 
     const load = useCallback(async () => {
@@ -108,7 +114,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                 setVerificationFields(fields);
                 setDetectionSummary(data.detectionSummary || null);
 
-                if (data.fieldMappings?.length && data.isVerified) {
+                if (data.fieldMappings?.length) {
                     const fromSaved = {};
                     const overrides = {};
                     for (const m of data.fieldMappings) {
@@ -119,7 +125,10 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                     for (const field of fields) {
                         const key = fieldDecisionKey(field);
                         if (field.hasSuggestion && !fromSaved[key]) {
-                            fromSaved[key] = 'ignored';
+                            const hasSavedPosition = data.fieldMappings.some(mapping =>
+                                mapping.page === field.page && Math.abs(mapping.x - field.x) < 2 && Math.abs(mapping.y - field.y) < 2);
+                            fromSaved[key] = /^\{\{[^{}]+\}\}$/.test(field.sourceText || '')
+                                && !hasSavedPosition ? 'accepted' : 'ignored';
                         }
                     }
                     setDecisions(fromSaved);
@@ -164,8 +173,9 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
 
     /** Fields that actually exist / were suggested from the PDF (no invented empty rows). */
     const suggestedFields = useMemo(
-        () => verificationFields.filter((f) => f.hasSuggestion || f.detected),
-        [verificationFields],
+        () => verificationFields.filter((f) => (f.hasSuggestion || f.detected)
+            && (!f.placeholderToken.startsWith('custom_') || customFields.some(field => field.token === f.placeholderToken))),
+        [verificationFields, customFields],
     );
 
     const highFields = useMemo(
@@ -185,11 +195,6 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
             && decisions[fieldDecisionKey(f)] !== 'accepted'
         )),
         [suggestedFields, decisions],
-    );
-
-    const pendingMediumCount = useMemo(
-        () => mediumFields.filter((f) => decisions[fieldDecisionKey(f)] === 'pending').length,
-        [mediumFields, decisions],
     );
 
     const buildMappingsFromDecisions = useCallback((decisionMap) => {
@@ -212,25 +217,14 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
 
             const field = fieldByOccurrence.get(occKey);
             if (field?.itemKey && field?.sourceText) {
-                mappings.push(fieldToMapping(field));
+                const custom = customFields.find(definition => definition.token === field.placeholderToken);
+                if (field.placeholderToken.startsWith('custom_') && !custom) continue;
+                mappings.push(fieldToMapping(custom ? { ...field, label: custom.label } : field));
             }
         }
 
         return mappings;
-    }, [manualOverrides, fieldByOccurrence]);
-
-    const acceptAllDetectedDecisions = useCallback(() => {
-        const next = { ...decisions };
-        for (const field of suggestedFields) {
-            if (field.confidenceLevel === 'high' || field.confidenceLevel === 'medium') {
-                const key = fieldDecisionKey(field);
-                if (next[key] !== 'ignored') {
-                    next[key] = 'accepted';
-                }
-            }
-        }
-        return next;
-    }, [decisions, suggestedFields]);
+    }, [manualOverrides, fieldByOccurrence, customFields]);
 
     const buildMappingsPayload = useCallback(
         () => buildMappingsFromDecisions(decisions),
@@ -318,33 +312,19 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                 errors.push(`${mapping.label || mapping.placeholderToken} has no PDF region selected`);
             }
         }
-        if (pendingMediumCount > 0) {
-            errors.push(`${pendingMediumCount} field(s) still need confirmation`);
+        for (const field of customFields) {
+            if (!mapped.has(field.token)) errors.push(`${field.label} needs {{${field.token}}} in the PDF`);
+        }
+        const unconfigured = new Set(verificationFields
+            .filter(field => field.placeholderToken.startsWith('custom_') && !mapped.has(field.placeholderToken))
+            .map(field => field.placeholderToken));
+        for (const token of unconfigured) {
+            if (!customFields.some(field => field.token === token)) errors.push(`Configure a name and type for {{${token}}}`);
         }
         return errors;
-    }, [buildMappingsPayload, allFieldOptions, pendingMediumCount]);
+    }, [buildMappingsPayload, allFieldOptions, customFields, verificationFields]);
 
-    const saveMappings = async (decisionMap) => {
-        const mappings = buildMappingsFromDecisions(decisionMap);
-        const mapped = new Set(mappings.map((m) => m.placeholderToken));
-        const errors = [];
-        for (const token of REQUIRED_TOKENS) {
-            if (!mapped.has(token)) {
-                const label = allFieldOptions.find((f) => f.token === token)?.label || token;
-                errors.push(`${label} must be mapped`);
-            }
-        }
-        for (const mapping of mappings) {
-            if (!mapping.itemKey || !mapping.sourceText) {
-                errors.push(`${mapping.label || mapping.placeholderToken} has no PDF region selected`);
-            }
-        }
-        if (errors.length) {
-            setValidationErrors(errors);
-            toast.error('Fix field confirmation before saving');
-            return false;
-        }
-
+    const saveMappings = async (mappings) => {
         try {
             setSaving(true);
             const { data } = await axios.put(
@@ -369,23 +349,24 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
         }
     };
 
-    const confirmAllDetected = async () => {
-        const next = acceptAllDetectedDecisions();
-        setDecisions(next);
-        setValidationErrors([]);
-        await saveMappings(next);
-    };
-
     const confirmTemplate = async () => {
         if (clientValidation.length) {
             setValidationErrors(clientValidation);
             toast.error('Fix field confirmation before saving');
             return;
         }
-        await saveMappings(decisions);
+        await saveMappings(buildMappingsPayload());
     };
 
     const currentMappings = buildMappingsPayload();
+    const unconfiguredCustomTokens = [...new Set(verificationFields
+        .filter(field => field.placeholderToken.startsWith('custom_') && !customFields.some(custom => custom.token === field.placeholderToken))
+        .map(field => field.placeholderToken))];
+    const isOfferInput = token => token.startsWith('custom_') || allFieldOptions.some(field => field.token === token && field.kind === 'financial');
+    const removeCustomField = (token) => {
+        currentMappings.filter(mapping => mapping.placeholderToken === token).forEach(ignoreField);
+        setCustomFields(previous => previous.filter(field => field.token !== token));
+    };
 
     const applySelectedText = (value) => {
         const { token, label, mapping } = editingField;
@@ -424,7 +405,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                         <p className="mt-1 text-sm text-gray-600">
                             {isVerified
                                 ? 'This template is verified. Future candidates use these mappings automatically.'
-                                : 'Fields were detected and mapped automatically. Confirm once — values will be replaced for every new candidate.'}
+                                : 'Reliable fields are mapped automatically. Review uncertain matches before saving. Only confirmed mappings are used in offers.'}
                         </p>
                         {detectionSummary && (
                             <p className="mt-2 text-xs text-gray-500">
@@ -469,9 +450,11 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                                         </p>
                                                     )}
                                                 </div>
-                                                <CmButton size="sm" variant="outline" type="button" onClick={() => openDetectedMapping(field)}>
-                                                    Map Field
-                                                </CmButton>
+                                                {!/^\{\{[^{}]+\}\}$/.test(field.sourceText || '') && (
+                                                    <CmButton size="sm" variant="outline" type="button" onClick={() => ignoreField(field)}>
+                                                        Ignore
+                                                    </CmButton>
+                                                )}
                                             </li>
                                         ))}
 
@@ -575,64 +558,74 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                         ))}
                                     </ul>
                                     <p className="mt-2 text-xs">
-                                        Use Manual mapping below only if automatic detection missed a required field.
+                                        Add the matching placeholder to your source document and upload the PDF again, or use the advanced fallback for required fields.
                                     </p>
                                 </div>
                             )}
 
-                            <details
-                                    className="rounded-lg border p-4"
-                                >
-                                    <summary className="cursor-pointer text-sm font-semibold text-gray-800">
-                                        Manual field mapping
-                                    </summary>
-                                    <p className="mt-2 text-xs text-gray-500">
-                                        Select the PDF text to replace. HR enters values when preparing each offer.
-                                    </p>
-                                    <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
-                                        <input aria-label="Custom field name" placeholder="Custom field name" maxLength={80} value={customName} onChange={event => setCustomName(event.target.value)} className="min-w-0 rounded-lg border px-3 py-2 text-sm" />
-                                        <select aria-label="Custom field type" value={customType} onChange={event => setCustomType(event.target.value)} className="rounded-lg border px-3 py-2 text-sm">
-                                            <option value="text">Text</option>
-                                            <option value="number">Number</option>
-                                            <option value="date">Date</option>
-                                            <option value="currency">Currency</option>
-                                        </select>
-                                        <CmButton variant="outline" size="sm" type="button" onClick={addCustomField}>Add field</CmButton>
-                                    </div>
-                                    <div className="mt-3 space-y-3">
-                                        {allFieldOptions.map((field) => {
-                                            const mappings = currentMappings.filter(mapping => mapping.placeholderToken === field.token);
-                                            return (
-                                                <div key={field.token} className="rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
-                                                    <p className="font-medium text-slate-800">{field.label}</p>
-                                                    {(mappings.length ? mappings : [null]).map(mapping => (
-                                                        <div key={mapping?.itemKey || 'unmapped'} className="mt-1 flex items-center justify-between gap-2">
-                                                            <p className="min-w-0 break-words text-xs text-slate-600">
-                                                                {mapping ? <>{mapping.sourceText} <span className="text-slate-500">· Page {mapping.page + 1}</span></> : 'Not mapped'}
-                                                            </p>
-                                                            <CmButton
-                                                                type="button"
-                                                                variant="outline"
-                                                                size="sm"
-                                                                className="shrink-0"
-                                                                aria-label={`Map Field: ${field.label}`}
-                                                                onClick={() => setEditingField({ token: field.token, label: field.label, mapping })}
-                                                            >
-                                                                Map Field
-                                                            </CmButton>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            );
+                            <details className="rounded-lg border p-4">
+                                <summary className="cursor-pointer text-sm font-semibold text-gray-800">
+                                    Offer inputs and custom fields
+                                    {unconfiguredCustomTokens.length > 0 && (
+                                        <span className="ml-2 font-normal text-amber-800">· {unconfiguredCustomTokens.length} to configure</span>
+                                    )}
+                                </summary>
+                                <p className="mt-2 text-sm text-gray-600">
+                                    In Word or Google Docs, put a placeholder such as <code>{'{{annualCTC}}'}</code> where the value belongs, then export and upload the PDF. EMS maps those positions automatically. Enter values when preparing each offer.
+                                </p>
+                                <p className="mt-2 text-sm text-gray-600">
+                                    For a custom field, choose a name and type that match the placeholder you put in the source document.
+                                </p>
+                                {unconfiguredCustomTokens.map(token => (
+                                    <p key={token} className="mt-1 text-xs text-amber-800">Needs a name and type: <code>{`{{${token}}}`}</code></p>
+                                ))}
+                                <div className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+                                    <input aria-label="Custom field name" placeholder="Custom field name" maxLength={80} value={customName} onChange={event => setCustomName(event.target.value)} className="min-w-0 rounded-lg border px-3 py-2 text-sm" />
+                                    <select aria-label="Custom field type" value={customType} onChange={event => setCustomType(event.target.value)} className="rounded-lg border px-3 py-2 text-sm">
+                                        <option value="text">Text</option>
+                                        <option value="number">Number</option>
+                                        <option value="date">Date</option>
+                                        <option value="currency">Currency</option>
+                                    </select>
+                                    <CmButton variant="outline" size="sm" type="button" onClick={addCustomField}>Add field</CmButton>
+                                </div>
+                                {customSuffix && (
+                                    <p className="mt-2 text-xs text-gray-600">Custom placeholder: <code>{`{{${customToken}}}`}</code></p>
+                                )}
+                                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                    {allFieldOptions.filter(field => isOfferInput(field.token)).map(field => {
+                                        const count = currentMappings.filter(mapping => mapping.placeholderToken === field.token).length;
+                                        return (
+                                            <div key={field.token} className="rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
+                                                <p className="font-medium text-slate-800">{field.label}</p>
+                                                <code className="break-all text-xs text-slate-600">{`{{${field.token}}}`}</code>
+                                                <p className="text-xs text-slate-600">{count ? `Mapped in ${count} place${count === 1 ? '' : 's'}` : 'Placeholder missing from this PDF'}</p>
+                                                {field.token.startsWith('custom_') && (
+                                                    <button type="button" className="mt-1 text-xs text-red-700" onClick={() => removeCustomField(field.token)}>Remove custom field</button>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </details>
+
+                            {missingRequired.length > 0 && (
+                                <details className="rounded-lg border p-4">
+                                    <summary className="cursor-pointer text-sm font-semibold text-gray-800">Advanced fallback for required fields</summary>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                        {missingRequired.map(token => {
+                                            const label = allFieldOptions.find(field => field.token === token)?.label || token;
+                                            return <CmButton key={token} type="button" variant="outline" size="sm" onClick={() => setEditingField({ token, label })}>Map {label}</CmButton>;
                                         })}
                                     </div>
                                 </details>
+                            )}
 
-                            {validationErrors.length > 0 && (
+                            {(validationErrors.length > 0 || clientValidation.length > 0) && (
                                 <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
                                     <p className="font-medium">Cannot save until these are fixed:</p>
                                     <ul className="mt-1 list-disc pl-5">
-                                        {validationErrors.map((err) => <li key={err}>{err}</li>)}
+                                        {(validationErrors.length ? validationErrors : clientValidation).map((err) => <li key={err}>{err}</li>)}
                                     </ul>
                                 </div>
                             )}
@@ -651,11 +644,6 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                             <CmButton variant="outline" onClick={rerunDetection} disabled={detecting}>
                                 <FaRedo className="text-xs" /> {detecting ? 'Detecting...' : 'Re-run Detection'}
                             </CmButton>
-                            {!isVerified && (
-                                <CmButton onClick={confirmAllDetected} disabled={saving}>
-                                    {saving ? 'Saving...' : 'Confirm All Detected Fields'}
-                                </CmButton>
-                            )}
                             <CmButton
                                 variant={isVerified ? undefined : 'outline'}
                                 onClick={confirmTemplate}
@@ -674,18 +662,13 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                     mappings={currentMappings}
                     onSelect={applySelectedText}
                     onClose={() => setEditingField(null)}
-                    onRemoveField={editingField.token.startsWith('custom_') ? () => {
-                        currentMappings.filter(mapping => mapping.placeholderToken === editingField.token).forEach(ignoreField);
-                        setCustomFields(previous => previous.filter(field => field.token !== editingField.token));
-                        setEditingField(null);
-                    } : undefined}
                 />
             )}
         </FormDialogOverlay>
     );
 };
 
-function MappingPicker({ field, options, mappings, onSelect, onClose, onRemoveField }) {
+function MappingPicker({ field, options, mappings, onSelect, onClose }) {
     const dialogRef = useRef(null);
     const searchRef = useRef(null);
     const [search, setSearch] = useState('');
@@ -750,7 +733,6 @@ function MappingPicker({ field, options, mappings, onSelect, onClose, onRemoveFi
                     {!matches.length && <p role="status" className="p-3 text-sm text-slate-600">No matching PDF text.</p>}
                 </div>
                 <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 p-3">
-                    {onRemoveField && <CmButton type="button" variant="outline" size="sm" onClick={onRemoveField}>Remove custom field</CmButton>}
                     {field.mapping && <CmButton type="button" variant="outline" size="sm" onClick={() => onSelect('')}>Remove mapping</CmButton>}
                     <CmButton type="button" variant="outline" size="sm" onClick={onClose}>Cancel</CmButton>
                 </div>

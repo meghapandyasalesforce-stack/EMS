@@ -447,7 +447,7 @@ export async function fillPdfTemplateMappings({
         const baseFontSize = Math.max(MIN_FONT_SIZE, Number(mapping.fontSize) || 11);
         const renderFont = pickReplacementFont(token, fonts);
 
-        const plan = NEIGHBOR_PROSE_TOKENS.has(token)
+        const plan = NEIGHBOR_PROSE_TOKENS.has(token) && !/^\{\{[^{}]+\}\}$/.test(sourceText)
             ? resolveProseDrawPlan(mapping, value, renderFont, baseFontSize, extractedTextItems, fonts)
             : boundingBoxForMapping(mapping, value, renderFont, baseFontSize);
 
