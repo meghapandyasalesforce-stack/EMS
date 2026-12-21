@@ -1,3 +1,6 @@
+import { sendDocumentFile } from '../../helpers/documentFileStorageHelper.js';
+import { extractS3Key } from '../../helpers/storageHelper.js';
+import { findLocalResume, localResumeFilename } from '../../helpers/localResumeStorage.js';
 import { Recruitment, Candidate } from '../../models/recruitment.model.js';
 import { getOrganizationId, addOrganizationFilter } from '../../helpers/organizationHelper.js';
 import { parsePagination, parseSort, sendPaginatedResponse } from '../../helpers/paginationHelper.js';
@@ -507,6 +510,42 @@ export const getCandidates = asyncHandler(async (req, res) => {
 /**
  * Get candidate by ID
  */
+export const downloadCandidateResume = asyncHandler(async (req, res) => {
+    const organizationId = getOrganizationId(req);
+    if (!organizationId || !mongoose.isValidObjectId(req.params.id)) {
+        return res.status(404).json({ success: false, message: 'Resume not found' });
+    }
+
+    const candidate = await Candidate.findOne({ _id: req.params.id, organizationId }).select('resume').lean();
+    const resume = candidate?.resume;
+    if (!resume?.url) {
+        return res.status(404).json({ success: false, message: 'Resume not found' });
+    }
+
+    const key = extractS3Key(resume.url);
+    const originalName = resume.fileName || (key || resume.url).split('/').pop() || 'resume';
+    const downloadName = originalName.replace(/[^\w.() -]/g, '_');
+    const isPdf = /\.pdf$/i.test(key || resume.url);
+    const inline = req.query.inline === '1' && isPdf;
+    const mimeType = isPdf ? 'application/pdf' : 'application/octet-stream';
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+
+    if (key?.startsWith(`${organizationId}/resumes/`)) {
+        return sendDocumentFile(res, { s3Key: key, downloadName, mimeType, inline });
+    }
+
+    const localName = localResumeFilename(resume.url);
+    const file = localName && findLocalResume(localName);
+    if (file) {
+        res.setHeader('Content-Type', mimeType);
+        res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${downloadName}"`);
+        return res.sendFile(file, { cacheControl: false });
+    }
+
+    return res.status(404).json({ success: false, message: 'The resume file is unavailable' });
+});
+
 export const getCandidateById = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const organizationId = getOrganizationId(req);

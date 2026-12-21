@@ -10,6 +10,7 @@ import {
     deleteJobPosting,
     getCandidates,
     getCandidateById,
+    downloadCandidateResume,
     updateCandidateStatus,
     scheduleInterview,
     getRecruitmentAnalytics,
@@ -177,6 +178,9 @@ router.route('/candidates')
 router.route('/candidates/:id')
     .get(isAdminOrHROrExecutiveAuthenticated, readLimiter, getCandidateById)
     .put(isAdminOrHROrExecutiveAuthenticated, writeLimiter, blockFailedScreeningActions, updateCandidateStatus);
+
+router.route('/candidates/:id/resume')
+    .get(isAdminOrHROrExecutiveAuthenticated, readLimiter, downloadCandidateResume);
 
 router.route('/candidates/:id/interview')
     .post(isAdminOrHROrExecutiveAuthenticated, writeLimiter, blockFailedScreeningActions, scheduleInterview);

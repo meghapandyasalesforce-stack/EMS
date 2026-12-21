@@ -254,6 +254,52 @@ const CandidateDetailPage = () => {
         }
     };
 
+    const openResume = async (preview) => {
+        const previewTab = preview ? window.open('about:blank', '_blank') : null;
+        if (preview && !previewTab) {
+            toast.error('Allow popups to view the resume.');
+            return;
+        }
+        if (previewTab) previewTab.opener = null;
+
+        try {
+            const { data: blob } = await axios.get(`/v1/admin/recruitment/candidates/${id}/resume`, {
+                params: { inline: preview ? '1' : '0' },
+                responseType: 'blob',
+                withCredentials: true,
+            });
+            if (blob.type.includes('text/html') || blob.type.includes('application/json')) {
+                throw new Error('The server did not return a resume file.');
+            }
+
+            const url = URL.createObjectURL(blob);
+            if (previewTab && blob.type === 'application/pdf') {
+                previewTab.location.replace(url);
+            } else {
+                previewTab?.close();
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = candidate.resume.fileName || 'resume';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            }
+            window.setTimeout(() => URL.revokeObjectURL(url), 120_000);
+        } catch (error) {
+            previewTab?.close();
+            let message = error.message || 'Could not open the resume';
+            if (error.response?.data instanceof Blob) {
+                const response = await error.response.data.text();
+                try {
+                    message = JSON.parse(response).message || message;
+                } catch {
+                    // Keep the original error when the response is not JSON.
+                }
+            }
+            toast.error(message);
+        }
+    };
+
     const saveScores = async () => {
         try {
             setBusy(true);
@@ -748,21 +794,20 @@ const CandidateDetailPage = () => {
                                                 </p>
                                             )}
                                             <div className="flex flex-wrap gap-2">
-                                                <a
-                                                    href={candidate.resume.url}
-                                                    target="_blank"
-                                                    rel="noreferrer"
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openResume(true)}
                                                     className="cm-btn cm-btn--primary cm-btn--sm"
                                                 >
                                                     <FaExternalLinkAlt className="h-2.5 w-2.5" /> View
-                                                </a>
-                                                <a
-                                                    href={candidate.resume.url}
-                                                    download={candidate.resume.fileName || 'resume'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openResume(false)}
                                                     className="cm-btn cm-btn--outline cm-btn--sm"
                                                 >
                                                     <FaDownload className="h-2.5 w-2.5" /> Download
-                                                </a>
+                                                </button>
                                             </div>
                                         </div>
                                     ) : (
