@@ -1,6 +1,6 @@
 import OfferPdfTemplatePreview from './OfferPdfTemplatePreview';
 import FormDialogOverlay from '../ui/FormDialogOverlay.jsx';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-toastify';
 import { FaCheckCircle, FaExclamationTriangle, FaRedo, FaTimesCircle } from 'react-icons/fa';
 import axios from '../../utils/axios';
@@ -25,6 +25,7 @@ function fieldToMapping(field) {
         label: field.label,
         sourceText: field.sourceText,
         itemKey: field.itemKey,
+        occurrenceKey: field.occurrenceKey,
         page: field.page,
         x: field.x,
         y: field.y,
@@ -72,7 +73,6 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
     const [validationErrors, setValidationErrors] = useState([]);
     const [detectionSummary, setDetectionSummary] = useState(null);
     const [editingField, setEditingField] = useState(null);
-    const [textSearch, setTextSearch] = useState('');
     const [customFields, setCustomFields] = useState([]);
     const [customName, setCustomName] = useState('');
     const [customType, setCustomType] = useState('text');
@@ -87,8 +87,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
         }
         setCustomFields(previous => [...previous, { token, label, type: customType }]);
         setCustomName('');
-        setTextSearch('');
-        setEditingField(token);
+        setEditingField({ token, label });
     };
 
     const load = useCallback(async () => {
@@ -146,9 +145,6 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
         })),
         [extractedItems],
     );
-
-    const searchTerm = textSearch.trim().toLowerCase();
-    const matchingText = textOptions.filter(({ item }) => item.text.toLowerCase().includes(searchTerm));
 
     const allFieldOptions = useMemo(() => {
         const fromGroups = [...fieldGroups.flatMap((g) => g.fields), ...customFields];
@@ -389,12 +385,31 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
         await saveMappings(decisions);
     };
 
+    const currentMappings = buildMappingsPayload();
+
+    const applySelectedText = (value) => {
+        const { token, label, mapping } = editingField;
+        if (value && value === mapping?.itemKey) {
+            if (editingField.pending) confirmField(mapping);
+        } else {
+            if (mapping) ignoreField(mapping);
+            if (value) setManualMapping(token, label, value);
+        }
+        setEditingField(null);
+    };
+
+    const openDetectedMapping = (field) => setEditingField({
+        token: field.placeholderToken,
+        label: field.label,
+        mapping: manualOverrides[fieldDecisionKey(field)] || field,
+        pending: decisions[fieldDecisionKey(field)] !== 'accepted',
+    });
+
     if (loading) return <LoadingSpinner message="Analyzing PDF template..." />;
 
-    const missingRequired = REQUIRED_TOKENS.filter((token) => {
-        const mappings = buildMappingsPayload();
-        return !mappings.some((m) => m.placeholderToken === token);
-    });
+    const missingRequired = REQUIRED_TOKENS.filter(token => (
+        !currentMappings.some(mapping => mapping.placeholderToken === token)
+    ));
 
     return (
         <FormDialogOverlay recruitment className="bg-black/50">
@@ -454,6 +469,9 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                                         </p>
                                                     )}
                                                 </div>
+                                                <CmButton size="sm" variant="outline" type="button" onClick={() => openDetectedMapping(field)}>
+                                                    Map Field
+                                                </CmButton>
                                             </li>
                                         ))}
 
@@ -504,6 +522,9 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                                             </div>
                                                         )}
                                                     </div>
+                                                    <CmButton size="sm" variant="outline" type="button" onClick={() => openDetectedMapping(field)}>
+                                                        Map Field
+                                                    </CmButton>
                                                 </li>
                                             );
                                         })}
@@ -534,6 +555,9 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                                         </button>
                                                     </div>
                                                 </div>
+                                                <CmButton size="sm" variant="outline" type="button" onClick={() => openDetectedMapping(field)}>
+                                                    Map Field
+                                                </CmButton>
                                             </li>
                                         ))}
                                     </ul>
@@ -560,7 +584,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                     className="rounded-lg border p-4"
                                 >
                                     <summary className="cursor-pointer text-sm font-semibold text-gray-800">
-                                        Financial fields and custom mapping
+                                        Manual field mapping
                                     </summary>
                                     <p className="mt-2 text-xs text-gray-500">
                                         Select the PDF text to replace. HR enters values when preparing each offer.
@@ -576,88 +600,28 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                         <CmButton variant="outline" size="sm" type="button" onClick={addCustomField}>Add field</CmButton>
                                     </div>
                                     <div className="mt-3 space-y-3">
-                                        {allFieldOptions.filter(({ token, kind }) => kind === 'financial' || token.startsWith('custom_')
-                                            || ['noticePeriod', 'probationPeriod'].includes(token) || missingRequired.includes(token)).map((field) => {
-                                            const suggested = verificationFields.find((f) => f.placeholderToken === field.token);
-                                            const overrideKey = Object.keys(manualOverrides).find(
-                                                (k) => manualOverrides[k]?.placeholderToken === field.token,
-                                            );
-                                            const override = overrideKey ? manualOverrides[overrideKey] : null;
-                                            const currentKey = override?.itemKey
-                                                || (suggested && decisions[fieldDecisionKey(suggested)] === 'accepted' && suggested?.itemKey)
-                                                || '';
-                                            const selectedItem = textOptions.find(({ value }) => value === currentKey)?.item;
-                                            const isEditing = editingField === field.token;
-                                            const chooseText = (value) => {
-                                                if (currentKey && value !== currentKey) {
-                                                    ignoreField({ itemKey: overrideKey || fieldDecisionKey(suggested) });
-                                                }
-                                                if (value) setManualMapping(field.token, field.label, value);
-                                                setEditingField(null);
-                                            };
-
+                                        {allFieldOptions.map((field) => {
+                                            const mappings = currentMappings.filter(mapping => mapping.placeholderToken === field.token);
                                             return (
-                                                <div key={field.token} className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 text-sm">
-                                                    <div className="flex items-start justify-between gap-2">
-                                                        <div className="min-w-0">
-                                                            <p className="font-medium text-slate-800">{field.label}</p>
-                                                            <p className="mt-1 truncate text-xs text-slate-600" title={selectedItem?.text}>
-                                                                {selectedItem ? `${selectedItem.text} · Page ${selectedItem.page + 1}` : 'Not mapped'}
+                                                <div key={field.token} className="rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
+                                                    <p className="font-medium text-slate-800">{field.label}</p>
+                                                    {(mappings.length ? mappings : [null]).map(mapping => (
+                                                        <div key={mapping?.itemKey || 'unmapped'} className="mt-1 flex items-center justify-between gap-2">
+                                                            <p className="min-w-0 break-words text-xs text-slate-600">
+                                                                {mapping ? <>{mapping.sourceText} <span className="text-slate-500">· Page {mapping.page + 1}</span></> : 'Not mapped'}
                                                             </p>
+                                                            <CmButton
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                className="shrink-0"
+                                                                aria-label={`Map Field: ${field.label}`}
+                                                                onClick={() => setEditingField({ token: field.token, label: field.label, mapping })}
+                                                            >
+                                                                Map Field
+                                                            </CmButton>
                                                         </div>
-                                                        <button
-                                                            type="button"
-                                                            aria-expanded={isEditing}
-                                                            aria-label={`${selectedItem ? 'Change' : 'Choose text for'} ${field.label}`}
-                                                            onClick={() => {
-                                                                setTextSearch('');
-                                                                setEditingField(isEditing ? null : field.token);
-                                                            }}
-                                                            className="shrink-0 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
-                                                        >
-                                                            {isEditing ? 'Close' : selectedItem ? 'Change' : 'Choose text'}
-                                                        </button>
-                                                    </div>
-                                                    {isEditing && (
-                                                        <div className="mt-3 space-y-2 border-t border-slate-100 pt-3">
-                                                            <input
-                                                                type="search"
-                                                                aria-label={`Search PDF text for ${field.label}`}
-                                                                placeholder="Search text in the PDF…"
-                                                                value={textSearch}
-                                                                onChange={(event) => setTextSearch(event.target.value)}
-                                                                className="w-full rounded-lg border border-slate-300 px-3 py-2"
-                                                            />
-                                                            <div className="max-h-52 space-y-1 overflow-y-auto overscroll-contain">
-                                                                {matchingText.map(({ value, item }) => (
-                                                                    <button
-                                                                        key={value}
-                                                                        type="button"
-                                                                        aria-pressed={value === currentKey}
-                                                                        onClick={() => chooseText(value)}
-                                                                        className="flex w-full items-start justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs text-slate-800 hover:bg-slate-100 aria-pressed:bg-emerald-100"
-                                                                    >
-                                                                        <span className="min-w-0 [overflow-wrap:anywhere]">{item.text}</span>
-                                                                        <span className="shrink-0 text-slate-500">Page {item.page + 1}</span>
-                                                                    </button>
-                                                                ))}
-                                                                {!matchingText.length && <p className="px-3 py-2 text-xs text-slate-600">No matching PDF text.</p>}
-                                                            </div>
-                                                            {field.token.startsWith('custom_') && (
-                                                            <button type="button" onClick={() => {
-                                                                chooseText('');
-                                                                setCustomFields(previous => previous.filter(item => item.token !== field.token));
-                                                            }} className="mr-3 text-xs font-semibold text-red-700 underline">
-                                                                Remove field
-                                                            </button>
-                                                        )}
-                                                        {currentKey && (
-                                                                <button type="button" onClick={() => chooseText('')} className="text-xs font-semibold text-slate-700 underline">
-                                                                    Clear mapping
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    )}
+                                                    ))}
                                                 </div>
                                             );
                                         })}
@@ -703,8 +667,96 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                     )}
                 </div>
             </div>
+            {editingField && (
+                <MappingPicker
+                    field={editingField}
+                    options={textOptions}
+                    mappings={currentMappings}
+                    onSelect={applySelectedText}
+                    onClose={() => setEditingField(null)}
+                    onRemoveField={editingField.token.startsWith('custom_') ? () => {
+                        currentMappings.filter(mapping => mapping.placeholderToken === editingField.token).forEach(ignoreField);
+                        setCustomFields(previous => previous.filter(field => field.token !== editingField.token));
+                        setEditingField(null);
+                    } : undefined}
+                />
+            )}
         </FormDialogOverlay>
     );
 };
+
+function MappingPicker({ field, options, mappings, onSelect, onClose, onRemoveField }) {
+    const dialogRef = useRef(null);
+    const searchRef = useRef(null);
+    const [search, setSearch] = useState('');
+    const query = search.trim().toLowerCase();
+    const matches = options.filter(({ item }) => item.text.toLowerCase().includes(query));
+    const mappedLabels = new Map(mappings
+        .filter(mapping => mapping.itemKey !== field.mapping?.itemKey)
+        .map(mapping => [mapping.itemKey, mapping.label || mapping.placeholderToken]));
+    const locations = new Map();
+    for (const { item } of matches) {
+        const key = `${item.page}|${item.text}`;
+        locations.set(key, (locations.get(key) || 0) + 1);
+    }
+
+    useEffect(() => {
+        const dialog = dialogRef.current;
+        dialog.showModal();
+        searchRef.current.focus();
+        return () => dialog.close();
+    }, []);
+
+    return (
+        <dialog
+            ref={dialogRef}
+            aria-labelledby="pdf-map-field-title"
+            onCancel={(event) => { event.preventDefault(); onClose(); }}
+            className="m-auto w-[calc(100%_-_2rem)] max-w-lg rounded-2xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/45"
+        >
+            <div className="grid max-h-[min(75dvh,34rem)] grid-rows-[auto_minmax(0,1fr)_auto]">
+                <div className="space-y-3 border-b border-slate-200 p-4">
+                    <h2 id="pdf-map-field-title" className="text-base font-semibold text-slate-900">Map Field · {field.label}</h2>
+                    <input
+                        ref={searchRef}
+                        type="search"
+                        aria-label="Search PDF text"
+                        placeholder="Search PDF text…"
+                        value={search}
+                        onChange={event => setSearch(event.target.value)}
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    />
+                </div>
+                <div className="space-y-1 overflow-y-auto overscroll-contain p-2">
+                    {matches.map(({ value, item }) => (
+                        <button
+                            key={value}
+                            type="button"
+                            aria-pressed={value === field.mapping?.itemKey}
+                            disabled={mappedLabels.has(value)}
+                            onClick={() => onSelect(value)}
+                            className="flex w-full items-start justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-800 hover:bg-slate-100 aria-pressed:bg-emerald-100 disabled:opacity-50"
+                        >
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{item.text}</span>
+                            <span className="shrink-0 text-xs text-slate-500" title={`Position: ${Math.round(item.x)}, ${Math.round(item.y)}`}>
+                                Page {item.page + 1}
+                                {mappedLabels.has(value) && <span className="block text-right">Mapped to {mappedLabels.get(value)}</span>}
+                                {locations.get(`${item.page}|${item.text}`) > 1 && (
+                                    <span className="block text-right">{Math.round(item.x)}, {Math.round(item.y)}</span>
+                                )}
+                            </span>
+                        </button>
+                    ))}
+                    {!matches.length && <p role="status" className="p-3 text-sm text-slate-600">No matching PDF text.</p>}
+                </div>
+                <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 p-3">
+                    {onRemoveField && <CmButton type="button" variant="outline" size="sm" onClick={onRemoveField}>Remove custom field</CmButton>}
+                    {field.mapping && <CmButton type="button" variant="outline" size="sm" onClick={() => onSelect('')}>Remove mapping</CmButton>}
+                    <CmButton type="button" variant="outline" size="sm" onClick={onClose}>Cancel</CmButton>
+                </div>
+            </div>
+        </dialog>
+    );
+}
 
 export default OfferPdfFieldMapping;

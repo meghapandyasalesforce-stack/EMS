@@ -832,6 +832,52 @@ function detectProbationPeriodProse(line) {
     });
 }
 
+function normalizeDetectionToken(value) {
+    return String(value || '').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+const DETECTION_TOKEN_ALIASES = new Map(OFFER_PLACEHOLDER_DEFINITIONS.flatMap(
+    ({ token, aliases = [] }) => [token, ...aliases].map(alias => [normalizeDetectionToken(alias), token]),
+));
+
+function normalizeDetectionText(text) {
+    return String(text || '').normalize('NFKC').toLowerCase()
+        .replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
+        .trim().replace(/^["']|["']$/g, '').trim().replace(/\s+/g, ' ');
+}
+
+function sameDetectedRegion(a, b) {
+    if ((a.page ?? 0) !== (b.page ?? 0)) return false;
+    if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) return false;
+    if (Math.abs(a.x - b.x) <= 1.5 && Math.abs(a.y - b.y) <= 1.5) return true;
+    const overlap = (startA, sizeA, startB, sizeB) => {
+        const smaller = Math.min(sizeA || 0, sizeB || 0);
+        return smaller > 0 && Math.min(startA + sizeA, startB + sizeB) - Math.max(startA, startB) >= smaller * 0.85;
+    };
+    return overlap(a.x, a.width, b.x, b.width) && overlap(a.y, a.height, b.y, b.height);
+}
+
+function uniqueDetections(detections) {
+    const retained = [];
+    const byFieldAndText = new Map();
+    const exactRegions = new Set();
+
+    for (const detection of [...detections].sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0))) {
+        const token = normalizeDetectionToken(detection.placeholderToken || detection.label);
+        const text = normalizeDetectionText(detection.sourceText);
+        const groupKey = `${DETECTION_TOKEN_ALIASES.get(token) || token}|${text}`;
+        const matches = byFieldAndText.get(groupKey) || [];
+        if (detection.itemKey && exactRegions.has(detection.itemKey)) continue;
+        if (token && text && matches.some(other => sameDetectedRegion(detection, other))) continue;
+
+        if (detection.itemKey) exactRegions.add(detection.itemKey);
+        matches.push(detection);
+        byFieldAndText.set(groupKey, matches);
+        retained.push(detection);
+    }
+    return retained;
+}
+
 /**
  * Detect dynamic fields from extracted PDF text items.
  * Returns detections with confidence scores; LOW confidence fields are marked not_detected.
@@ -877,18 +923,7 @@ export function detectPdfFields(extractedItems = []) {
         }
     }
 
-    // Keep unique occurrences by itemKey (same token may appear multiple times in annexure)
-    const byKey = new Map();
-    for (const detection of candidates) {
-        const key = detection.itemKey
-            || `${detection.placeholderToken}|${detection.page}|${detection.x}|${detection.y}`;
-        const existing = byKey.get(key);
-        if (!existing || detection.confidence > existing.confidence) {
-            byKey.set(key, detection);
-        }
-    }
-
-    const detections = [...byKey.values()].sort((a, b) => b.confidence - a.confidence);
+    const detections = uniqueDetections(candidates);
 
     const summary = { high: 0, medium: 0, low: 0, notDetected: 0 };
     for (const d of detections) {
@@ -941,13 +976,12 @@ export function buildVerificationFieldList(detections = []) {
     const detectedTokens = new Set();
 
     // Prefer showing real detections first (including multi-occurrence salary cells)
-    const sorted = [...detections].sort((a, b) => {
+    const sorted = uniqueDetections(detections.filter(field => field.placeholderToken !== 'email')).sort((a, b) => {
         if (a.page !== b.page) return (a.page || 0) - (b.page || 0);
         return (b.y || 0) - (a.y || 0);
     });
 
     for (const detection of sorted) {
-        if (detection.placeholderToken === 'email') continue;
         const key = detection.itemKey
             || `${detection.placeholderToken}|${detection.page}|${detection.x}|${detection.y}|${detection.sourceText}`;
         if (seenKeys.has(key)) continue;

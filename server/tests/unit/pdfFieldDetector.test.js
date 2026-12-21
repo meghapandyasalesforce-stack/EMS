@@ -735,3 +735,31 @@ describe('PDF date formatting', () => {
         expect(result['{{startDate}}']).toBe('5th August 2026');
     });
 });
+
+describe('PDF suggestion deduplication', () => {
+    it('keeps the strongest normalized suggestion at a region and preserves distinct values and locations', () => {
+        const base = {
+            placeholderToken: 'candidateName',
+            sourceText: 'Alex Morgan',
+            confidence: 95,
+            confidenceLevel: 'high',
+            page: 0,
+            x: 80,
+            y: 660,
+            width: 70,
+            height: 12,
+            itemKey: 'original',
+        };
+        const fields = buildVerificationFieldList([
+            { ...base, placeholderToken: 'Candidate Name', sourceText: ' “ALEX   MORGAN” ', x: 81, confidence: 70, itemKey: 'duplicate' },
+            base,
+            { ...base, x: 210, itemKey: 'second-column' },
+            { ...base, page: 1, itemKey: 'second-page' },
+            { ...base, sourceText: 'Alex Jordan', itemKey: 'different-text' },
+        ]);
+
+        expect(fields.filter(field => field.hasSuggestion).map(field => field.itemKey)).toEqual([
+            'original', 'second-column', 'different-text', 'second-page',
+        ]);
+    });
+});
