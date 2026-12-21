@@ -19,7 +19,6 @@ import InterviewFeedbackForm, {
 const TABS = [
     { id: 'overview', label: 'Overview', icon: FaUser },
     { id: 'interview', label: 'Interviews', icon: FaCalendarAlt },
-    { id: 'assessments', label: 'Assessments', icon: FaBriefcase },
     { id: 'comms', label: 'Communication', icon: FaComments },
     { id: 'offer', label: 'Offer Letter', icon: FaFileContract },
 ];
@@ -1050,87 +1049,6 @@ const CandidateDetailPage = () => {
                                 </div>
                             ) : (
                                 <p className="text-sm" style={{ color: 'rgba(15,45,38,0.5)' }}>No interviews scheduled yet.</p>
-                            )}
-                        </section>
-                    </div>
-                )}
-
-                {activeTab === 'assessments' && (
-                    <div className="grid gap-6 lg:grid-cols-2">
-                        {screeningLocked && (
-                            <p className="lg:col-span-2 rounded-lg px-4 py-3 text-sm" style={{ background: 'rgba(229,62,62,0.08)', color: 'var(--ats-error)' }}>
-                                Assessment actions are disabled — this candidate failed resume screening.
-                            </p>
-                        )}
-                        <section className={`cm-card ${screeningLocked ? 'pointer-events-none opacity-50' : ''}`}>
-                            <h2 className="mb-4 text-lg font-semibold" style={{ color: 'var(--ats-secondary)' }}>Assign Assessment</h2>
-                            <form
-                                onSubmit={async (e) => {
-                                    e.preventDefault();
-                                    const fd = new FormData(e.target);
-                                    try {
-                                        setBusy(true);
-                                        await axios.post(`/v1/admin/recruitment/candidates/${id}/assessments`, {
-                                            type: fd.get('type'),
-                                            title: fd.get('title'),
-                                            dueAt: fd.get('dueAt') || undefined,
-                                            notes: fd.get('notes') || undefined,
-                                        }, { withCredentials: true });
-                                        toast.success('Assessment assigned');
-                                        e.target.reset();
-                                        fetchCandidate();
-                                    } catch (err) {
-                                        toast.error(err.response?.data?.message || 'Failed');
-                                    } finally {
-                                        setBusy(false);
-                                    }
-                                }}
-                                className="space-y-3 text-sm"
-                            >
-                                <select name="type" className="cm-select w-full" defaultValue="MCQ">
-                                    {['Coding', 'MCQ', 'Excel', 'Behaviour', 'Typing', 'Other'].map((t) => <option key={t} value={t}>{t}</option>)}
-                                </select>
-                                <input name="title" required placeholder="Title" className="cm-input w-full" />
-                                <input name="dueAt" type="date" className="cm-input w-full" />
-                                <textarea name="notes" rows={2} placeholder="Notes / link instructions" className="cm-input w-full" />
-                                <CmButton type="submit" disabled={busy}>Assign</CmButton>
-                            </form>
-                        </section>
-                        <section className="cm-card">
-                            <h2 className="mb-4 text-lg font-semibold" style={{ color: 'var(--ats-secondary)' }}>Assigned</h2>
-                            {(candidate.assessments || []).length === 0 ? (
-                                <p className="text-sm" style={{ color: 'rgba(15,45,38,0.5)' }}>No assessments yet.</p>
-                            ) : (
-                                <div className="space-y-3">
-                                    {candidate.assessments.map((a) => (
-                                        <div key={a._id} className="rounded-lg p-3 text-sm" style={{ border: '1px solid rgba(15,45,38,0.08)' }}>
-                                            <p className="font-medium" style={{ color: 'var(--ats-secondary)' }}>{a.type} — {a.title}</p>
-                                            <p style={{ color: 'rgba(15,45,38,0.5)' }}>{a.status}{a.score != null ? ` · Score ${a.score}/${a.maxScore || 100}` : ''}</p>
-                                            {a.status !== 'Completed' && (
-                                                <button
-                                                    type="button"
-                                                    className="ats-link mt-2"
-                                                    onClick={async () => {
-                                                        const score = window.prompt('Score');
-                                                        if (score == null) return;
-                                                        try {
-                                                            await axios.put(`/v1/admin/recruitment/candidates/${id}/assessments/${a._id}`, {
-                                                                status: 'Completed',
-                                                                score: Number(score),
-                                                            }, { withCredentials: true });
-                                                            toast.success('Updated');
-                                                            fetchCandidate();
-                                                        } catch (err) {
-                                                            toast.error(err.response?.data?.message || 'Failed');
-                                                        }
-                                                    }}
-                                                >
-                                                    Mark completed + score
-                                                </button>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
                             )}
                         </section>
                     </div>
