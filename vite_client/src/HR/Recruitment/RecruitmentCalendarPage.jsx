@@ -18,6 +18,7 @@ import {
 import { toast } from 'react-toastify';
 import {
     FaBriefcase,
+    FaCalendarAlt,
     FaChevronLeft,
     FaChevronRight,
     FaMapMarkerAlt,
@@ -313,26 +314,26 @@ const RecruitmentCalendarPage = () => {
         );
     };
 
-    const renderDayPill = (day, wide = false) => {
+    const renderDayPill = (day) => {
         const selected = isSameDay(day, anchor);
         return (
             <button
                 type="button"
-                className={`ric-day-pill ${selected ? 'is-selected' : ''} ${wide ? 'is-wide' : ''}`}
+                className={`ric-day-pill ${selected ? 'is-selected' : ''}`}
                 onClick={() => setAnchor(day)}
             >
-                {format(day, wide ? 'EEEE, d MMM' : 'EEE, d MMM')}
+                {format(day, 'EEE, d MMM')}
             </button>
         );
     };
 
-    const renderDayColumn = (day, wide = false) => {
+    const renderDayColumn = (day) => {
         const key = format(day, 'yyyy-MM-dd');
         const dayEvents = eventsByDay[key] || [];
         return (
-            <div key={key} className={`ric-week__col ${wide ? 'is-wide' : ''} ${isSameDay(day, anchor) ? 'is-selected' : ''}`}>
-                {renderDayPill(day, wide)}
-                <div className={`ric-week__body ${wide ? 'ric-week__body--day' : ''}`}>
+            <div key={key} className={`ric-week__col ${isSameDay(day, anchor) ? 'is-selected' : ''}`}>
+                {renderDayPill(day)}
+                <div className="ric-week__body">
                     {dayEvents.length > 0 ? (
                         dayEvents.map(renderInterviewCard)
                     ) : (
@@ -342,6 +343,8 @@ const RecruitmentCalendarPage = () => {
             </div>
         );
     };
+
+    const selectedDayEvents = eventsByDay[format(anchor, 'yyyy-MM-dd')] || [];
 
     if (loading) return <LoadingSpinner message="Loading interview calendar…" />;
 
@@ -587,9 +590,20 @@ const RecruitmentCalendarPage = () => {
                     )}
 
                     {view === 'day' && (
-                        <div className="ric-day">
-                            {renderDayColumn(anchor, true)}
-                        </div>
+                        <section className="ric-day" aria-label="Daily interview schedule">
+                            <div className="ric-day__heading">
+                                <h2>Daily schedule</h2>
+                                <span>{selectedDayEvents.length} {selectedDayEvents.length === 1 ? 'interview' : 'interviews'}</span>
+                            </div>
+                            {selectedDayEvents.length ? (
+                                <div className="ric-day__events">{selectedDayEvents.map(renderInterviewCard)}</div>
+                            ) : (
+                                <div className="ric-day__empty">
+                                    <FaCalendarAlt aria-hidden="true" />
+                                    <p>No interviews scheduled</p>
+                                </div>
+                            )}
+                        </section>
                     )}
 
                     {view === 'month' && (

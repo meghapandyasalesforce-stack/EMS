@@ -61,13 +61,13 @@ const OfferPdfTemplateUpload = ({ onUploaded, onClose }) => {
                         Description (optional)
                         <input value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />
                     </label>
-                    <label className="block text-sm">
-                        PDF file (max 10 MB)
+                    <label className="block rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm">
+                        <span className="font-semibold text-emerald-950">PDF file (max 10 MB)</span>
                         <input
                             type="file"
                             accept="application/pdf,.pdf"
                             onChange={(e) => setFile(e.target.files?.[0] || null)}
-                            className="mt-1 w-full text-sm"
+                            className="mt-2 block w-full min-w-0 cursor-pointer rounded-lg text-sm text-emerald-950 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-[#08785e] file:px-3 file:py-2 file:font-semibold file:text-white hover:file:bg-[#066750] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                             required
                         />
                     </label>
