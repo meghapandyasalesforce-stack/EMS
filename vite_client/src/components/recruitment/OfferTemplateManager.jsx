@@ -1,3 +1,4 @@
+import OfferPdfTemplatePreview from './OfferPdfTemplatePreview';
 import FormDialogOverlay from '../ui/FormDialogOverlay.jsx';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { format } from 'date-fns';
@@ -391,9 +392,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
                     {selected.templateType === 'pdf' ? (
                         <>
                             <p className="mb-3 text-xs text-gray-500">PDF template — sample preview uses mapped fields when generating offers.</p>
-                            {(selected.pdfTemplate?.pdfUrl) && (
-                                <iframe title="PDF template" src={selected.pdfTemplate.pdfUrl} className="h-[560px] w-full rounded-lg border bg-gray-50" />
-                            )}
+                            <OfferPdfTemplatePreview templateId={selected._id} />
                         </>
                     ) : (
                         <>

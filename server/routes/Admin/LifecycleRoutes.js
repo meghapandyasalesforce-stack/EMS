@@ -144,6 +144,7 @@ import {
 } from '../../controllers/lifecycle/lifecycleGapController.js';
 import {
     getPdfTemplateFields,
+    getPdfTemplateFile,
     postPdfTemplateUpload,
     getPdfTemplateExtract,
     postPdfTemplateDetect,
@@ -674,6 +675,9 @@ router.route('/offers/templates/pdf/upload')
         offerPdfTemplateUpload.single('pdf'),
         postPdfTemplateUpload,
     );
+
+router.route('/offers/templates/:id/pdf/file')
+    .get(isAdminOrHROrExecutiveAuthenticated, readLimiter, getPdfTemplateFile);
 
 router.route('/offers/templates/:id/pdf/extract')
     .get(isAdminOrHROrExecutiveAuthenticated, readLimiter, getPdfTemplateExtract);

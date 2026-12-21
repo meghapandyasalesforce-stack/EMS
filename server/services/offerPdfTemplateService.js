@@ -533,8 +533,7 @@ export async function previewPdfOfferLetter({
         fileName: `preview-offer-${candidateId}-${Date.now()}.pdf`,
     });
 
-    // Cache-bust so the browser iframe always loads this fresh preview (not a stale PDF).
-    const previewPdfUrl = `${pdf.pdfUrl}?t=${Date.now()}`;
+    const previewPdfUrl = await getSignedUrl(pdf.pdfUrl);
 
     return {
         templateType: 'pdf',

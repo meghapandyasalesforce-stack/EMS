@@ -1,3 +1,4 @@
+import OfferPdfTemplatePreview from './OfferPdfTemplatePreview';
 import FormDialogOverlay from '../ui/FormDialogOverlay.jsx';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-toastify';
@@ -65,7 +66,6 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
     const [extractedItems, setExtractedItems] = useState([]);
     const [hasSelectableText, setHasSelectableText] = useState(true);
     const [isVerified, setIsVerified] = useState(false);
-    const [pdfUrl, setPdfUrl] = useState('');
     const [verificationFields, setVerificationFields] = useState([]);
     const [decisions, setDecisions] = useState({});
     const [manualOverrides, setManualOverrides] = useState({});
@@ -85,7 +85,6 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                 setExtractedItems(data.extractedTextItems || []);
                 setHasSelectableText(data.hasSelectableText !== false);
                 setIsVerified(data.isVerified === true);
-                setPdfUrl(data.pdfUrl || template.pdfTemplate?.pdfUrl || '');
                 const fields = data.verificationFields || [];
                 setVerificationFields(fields);
                 setDetectionSummary(data.detectionSummary || null);
@@ -116,7 +115,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
         } finally {
             setLoading(false);
         }
-    }, [template._id, template.pdfTemplate?.pdfUrl]);
+    }, [template._id]);
 
     useEffect(() => { load(); }, [load]);
 
@@ -587,15 +586,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                         </div>
                         <div>
                             <p className="mb-2 text-sm font-medium text-gray-700">Template PDF</p>
-                            {pdfUrl ? (
-                                <iframe
-                                    title="PDF template preview"
-                                    src={pdfUrl}
-                                    className="h-[520px] w-full rounded-lg border bg-gray-50"
-                                />
-                            ) : (
-                                <p className="text-sm text-gray-500">PDF preview unavailable</p>
-                            )}
+                            <OfferPdfTemplatePreview templateId={template._id} />
                         </div>
                     </div>
                 )}

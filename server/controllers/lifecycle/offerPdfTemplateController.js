@@ -1,3 +1,8 @@
+import mongoose from 'mongoose';
+import { OfferLetterTemplate } from '../../models/lifecycleGap.model.js';
+import { sendDocumentFile } from '../../helpers/documentFileStorageHelper.js';
+import { extractS3Key } from '../../helpers/storageHelper.js';
+import asyncHandler from '../../middlewares/asyncHandler.js';
 import { getOrganizationId } from '../../helpers/organizationHelper.js';
 import {
     listPdfTemplateFieldOptions,
@@ -10,6 +15,33 @@ import {
 
 const orgId = (req) => getOrganizationId(req);
 const actor = (req) => req.employee || req.user;
+
+export const getPdfTemplateFile = asyncHandler(async (req, res) => {
+    const organizationId = orgId(req);
+    if (!organizationId || !mongoose.isValidObjectId(req.params.id)) {
+        return res.status(404).json({ success: false, message: 'PDF template not found' });
+    }
+
+    const template = await OfferLetterTemplate.findOne({
+        _id: req.params.id,
+        organizationId,
+        templateType: 'pdf',
+    }).select('pdfTemplate.pdfS3Key pdfTemplate.pdfUrl pdfTemplate.pdfFileName').lean();
+    const pdf = template?.pdfTemplate;
+    const key = extractS3Key(pdf?.pdfS3Key || pdf?.pdfUrl);
+    if (!key?.startsWith(`${organizationId}/pdf-templates/`)) {
+        return res.status(404).json({ success: false, message: 'The template PDF is unavailable' });
+    }
+
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return sendDocumentFile(res, {
+        s3Key: key,
+        downloadName: pdf.pdfFileName || 'offer-template.pdf',
+        mimeType: 'application/pdf',
+        inline: true,
+    });
+});
 
 export const getPdfTemplateFields = async (_req, res) => {
     return res.json({ success: true, data: listPdfTemplateFieldOptions() });
