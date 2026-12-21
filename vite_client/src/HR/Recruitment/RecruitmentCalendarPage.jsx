@@ -404,95 +404,6 @@ const RecruitmentCalendarPage = () => {
             </div>
 
             <div className="ric-layout">
-                <section className="ric-main">
-                    <div className="ric-toolbar">
-                        <div className="ric-toolbar__left">
-                            <button type="button" className="ric-icon-btn" aria-label="Previous" onClick={() => shift(-1)}>
-                                <FaChevronLeft />
-                            </button>
-                            <button type="button" className="ric-today-btn" onClick={() => setAnchor(new Date())}>
-                                Today
-                            </button>
-                            <button type="button" className="ric-icon-btn" aria-label="Next" onClick={() => shift(1)}>
-                                <FaChevronRight />
-                            </button>
-                            <div className="ric-toolbar__range">
-                                <span>{rangeLabel}</span>
-                                {view === 'week' ? <span className="ric-sprint">Sprint</span> : null}
-                            </div>
-                        </div>
-                        <div className="ric-view-toggle" role="tablist" aria-label="Calendar view">
-                            {['month', 'week', 'day'].map((mode) => (
-                                <button
-                                    key={mode}
-                                    type="button"
-                                    role="tab"
-                                    aria-selected={view === mode}
-                                    className={`ric-view-toggle__btn ${view === mode ? 'is-active' : ''}`}
-                                    onClick={() => setView(mode)}
-                                >
-                                    {mode.charAt(0).toUpperCase() + mode.slice(1)}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="ric-board">
-                    {view === 'week' && (
-                        <div className="ric-week">
-                            {weekDays.map((day) => renderDayColumn(day))}
-                        </div>
-                    )}
-
-                    {view === 'day' && (
-                        <div className="ric-day">
-                            {renderDayColumn(anchor, true)}
-                        </div>
-                    )}
-
-                    {view === 'month' && (
-                        <div className="ric-month">
-                            <div className="ric-month__grid">
-                                {monthDays.map((day) => {
-                                    const key = format(day, 'yyyy-MM-dd');
-                                    const dayEvents = eventsByDay[key] || [];
-                                    return (
-                                        <div
-                                            key={key}
-                                            className={[
-                                                'ric-month__cell',
-                                                isSameDay(day, anchor) ? 'is-selected' : '',
-                                                !isSameMonth(day, anchor) ? 'is-muted' : '',
-                                            ].filter(Boolean).join(' ')}
-                                        >
-                                            {renderDayPill(day)}
-                                            <div className="ric-month__events">
-                                                {dayEvents.length === 0 ? (
-                                                    <p className="ric-week__empty">No interviews</p>
-                                                ) : (
-                                                    <>
-                                                        {dayEvents.slice(0, 3).map(renderInterviewCard)}
-                                                        {dayEvents.length > 3 ? (
-                                                            <button
-                                                                type="button"
-                                                                className="ric-month__more"
-                                                                onClick={() => { setAnchor(day); setView('day'); }}
-                                                            >
-                                                                +{dayEvents.length - 3} more
-                                                            </button>
-                                                        ) : null}
-                                                    </>
-                                                )}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-                    </div>
-                </section>
-
                 <aside className="ric-sidebar">
                     <section className="ric-panel">
                         <div className="ric-mini-cal__nav">
@@ -634,6 +545,95 @@ const RecruitmentCalendarPage = () => {
                         </div>
                     </section>
                 </aside>
+
+                <section className="ric-main">
+                    <div className="ric-toolbar">
+                        <div className="ric-toolbar__left">
+                            <button type="button" className="ric-icon-btn" aria-label="Previous" onClick={() => shift(-1)}>
+                                <FaChevronLeft />
+                            </button>
+                            <button type="button" className="ric-today-btn" onClick={() => setAnchor(new Date())}>
+                                Today
+                            </button>
+                            <button type="button" className="ric-icon-btn" aria-label="Next" onClick={() => shift(1)}>
+                                <FaChevronRight />
+                            </button>
+                            <div className="ric-toolbar__range">
+                                <span>{rangeLabel}</span>
+                                {view === 'week' ? <span className="ric-sprint">Sprint</span> : null}
+                            </div>
+                        </div>
+                        <div className="ric-view-toggle" role="tablist" aria-label="Calendar view">
+                            {['month', 'week', 'day'].map((mode) => (
+                                <button
+                                    key={mode}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={view === mode}
+                                    className={`ric-view-toggle__btn ${view === mode ? 'is-active' : ''}`}
+                                    onClick={() => setView(mode)}
+                                >
+                                    {mode.charAt(0).toUpperCase() + mode.slice(1)}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="ric-board">
+                    {view === 'week' && (
+                        <div className="ric-week">
+                            {weekDays.map((day) => renderDayColumn(day))}
+                        </div>
+                    )}
+
+                    {view === 'day' && (
+                        <div className="ric-day">
+                            {renderDayColumn(anchor, true)}
+                        </div>
+                    )}
+
+                    {view === 'month' && (
+                        <div className="ric-month">
+                            <div className="ric-month__grid">
+                                {monthDays.map((day) => {
+                                    const key = format(day, 'yyyy-MM-dd');
+                                    const dayEvents = eventsByDay[key] || [];
+                                    return (
+                                        <div
+                                            key={key}
+                                            className={[
+                                                'ric-month__cell',
+                                                isSameDay(day, anchor) ? 'is-selected' : '',
+                                                !isSameMonth(day, anchor) ? 'is-muted' : '',
+                                            ].filter(Boolean).join(' ')}
+                                        >
+                                            {renderDayPill(day)}
+                                            <div className="ric-month__events">
+                                                {dayEvents.length === 0 ? (
+                                                    <p className="ric-week__empty">No interviews</p>
+                                                ) : (
+                                                    <>
+                                                        {dayEvents.slice(0, 3).map(renderInterviewCard)}
+                                                        {dayEvents.length > 3 ? (
+                                                            <button
+                                                                type="button"
+                                                                className="ric-month__more"
+                                                                onClick={() => { setAnchor(day); setView('day'); }}
+                                                            >
+                                                                +{dayEvents.length - 3} more
+                                                            </button>
+                                                        ) : null}
+                                                    </>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
+                    </div>
+                </section>
             </div>
         </AtsPage>
     );
