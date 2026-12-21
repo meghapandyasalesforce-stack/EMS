@@ -481,15 +481,17 @@ const IdCardGenerator = () => {
                           >
                             <FiEye size={16} />
                           </button>
-                          <button
-                            type="button"
-                            className="idc-studio__icon-btn"
-                            onClick={() => handleDownloadCard(card._id)}
-                            title="Download"
-                            aria-label="Download ID card PDF"
-                          >
-                            <FiDownload size={16} />
-                          </button>
+                          {cardStatus === 'active' && (
+                            <button
+                              type="button"
+                              className="idc-studio__icon-btn"
+                              onClick={() => handleDownloadCard(card._id)}
+                              title="Download"
+                              aria-label="Download ID card PDF"
+                            >
+                              <FiDownload size={16} />
+                            </button>
+                          )}
                           {cardStatus === 'active' ? (
                             <button
                               type="button"
@@ -499,7 +501,9 @@ const IdCardGenerator = () => {
                             >
                               <FiTrash2 size={16} />
                             </button>
-                          ) : cardStatus === 'cancelled' ? (
+                          ) : (cardStatus === 'cancelled' || cardStatus === 'suspended')
+                            && emp.active !== false && !['inactive', 'terminated'].includes(emp.status)
+                            && (!card.terminationRevocationAt || new Date(card.terminationRevocationAt) > new Date()) ? (
                             <button
                               type="button"
                               className="idc-studio__icon-btn"
@@ -698,15 +702,17 @@ const PreviewModal = ({ card, onClose, onDownload }) => {
             >
               Close
             </button>
-            <button
-              type="button"
-              onClick={onDownload}
-              className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white"
-              style={{ background: PRIMARY_GRADIENT }}
-            >
-              <FiDownload className="h-4 w-4" />
-              Download PDF
-            </button>
+            {cardStatus === 'active' && (
+              <button
+                type="button"
+                onClick={onDownload}
+                className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold text-white"
+                style={{ background: PRIMARY_GRADIENT }}
+              >
+                <FiDownload className="h-4 w-4" />
+                Download PDF
+              </button>
+            )}
           </div>
         </div>
       </div>

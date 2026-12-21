@@ -6,7 +6,7 @@
 
 import Employee from '../../models/employee.model.js';
 import Payroll from '../../models/payroll.model.js';
-import { deleteEmployeeWithIdCards } from '../../services/employeeService.js';
+import { deleteEmployeeWithIdCards, suspendEmployeeIdCards, revokeEmployeeIdCardsOnTermination } from '../../services/employeeService.js';
 import mongoose from 'mongoose';
 import logger from '../../helpers/logger.js';
 import { sendSuccess, sendError, sendNotFound, sendForbidden, sendValidationError, sendInternalError } from '../../helpers/responseHelper.js';
@@ -244,6 +244,8 @@ export const updateEmployeeStatus = async (req, res) => {
         if (!updatedEmployee) {
             return sendNotFound(res, 'Employee');
         }
+        if (!active) await suspendEmployeeIdCards(employeeId, organizationId);
+
         const orgIdForCache = organizationId || updatedEmployee?.organizationId || employeeBefore?.organizationId;
         if (orgIdForCache) {
             try {
@@ -321,6 +323,9 @@ export const terminateEmployee = async (req, res) => {
         }
 
         if (employeeBefore.status === 'terminated') {
+            if (employeeBefore.terminationDate) {
+                await revokeEmployeeIdCardsOnTermination(employeeId, organizationId, employeeBefore.terminationDate);
+            }
             return sendValidationError(res, { status: 'Employee is already terminated.' });
         }
 
@@ -349,6 +354,8 @@ export const terminateEmployee = async (req, res) => {
         if (!updatedEmployee) {
             return sendNotFound(res, 'Employee');
         }
+
+        await revokeEmployeeIdCardsOnTermination(employeeId, organizationId, parsedTerminationDate);
 
         const orgIdForCache = organizationId || updatedEmployee?.organizationId || employeeBefore?.organizationId;
         if (orgIdForCache) {

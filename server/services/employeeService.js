@@ -206,6 +206,26 @@ export const updateEmployeeService = async (employeeId, updateData, organization
     }
 };
 
+export const suspendEmployeeIdCards = (employeeId, organizationId) => IdCard.updateMany(
+    { employeeId, organizationId, status: 'active' },
+    { $set: { status: 'suspended' } },
+);
+
+export const revokeEmployeeIdCardsOnTermination = (employeeId, organizationId, terminationDate, now = new Date()) => (
+    IdCard.updateMany(
+        { employeeId, organizationId },
+        { $set: {
+            terminationRevocationAt: terminationDate,
+            ...(terminationDate <= now ? { status: 'cancelled' } : {}),
+        } },
+    )
+);
+
+export const processScheduledIdCardRevocations = (now = new Date()) => IdCard.updateMany(
+    { terminationRevocationAt: { $lte: now }, status: { $ne: 'cancelled' } },
+    { $set: { status: 'cancelled' } },
+);
+
 // Cancel cards even if an earlier deletion succeeded but the card update failed.
 export const deleteEmployeeWithIdCards = async (employeeId, organizationId) => {
     if (!organizationId) throw new Error('Organization context required');

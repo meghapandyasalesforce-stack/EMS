@@ -16,22 +16,47 @@ import { extractS3Key, getSignedUrl } from '../../helpers/storageHelper.js';
 /** Actor running admin/HR ID-card actions (JWT sets req.user for admin, req.employee for employee). */
 const getActorId = (req) => req.user?._id || req.employee?._id;
 
-// A card can outlive its employee record for audit purposes.
-function applyMissingEmployeeStatus(card) {
-    if (!card.employeeId && ['active', 'suspended'].includes(card.status)) {
-        card.status = 'cancelled';
+function isTerminationEffective(employee, now = new Date()) {
+    return employee?.status === 'terminated'
+        && (!employee.terminationDate || new Date(employee.terminationDate) <= now);
+}
+
+function resolveCardStatus(card, now = new Date()) {
+    if ((card.terminationRevocationAt && new Date(card.terminationRevocationAt) <= now)
+        || isTerminationEffective(card.employeeId, now)) {
+        return 'cancelled';
     }
+    if (!card.employeeId && ['active', 'suspended'].includes(card.status)) return 'cancelled';
+    if (card.status === 'active' && card.employeeId?.status !== 'terminated'
+        && (card.employeeId?.active === false || card.employeeId?.status === 'inactive')) {
+        return 'suspended';
+    }
+    return card.status;
+}
+
+function applyEmployeeCardStatus(card) {
+    card.status = resolveCardStatus(card);
     return card;
 }
 
 async function verifyCardEmployee(card) {
-    const employee = await Employee.exists({
+    const employee = await Employee.findOne({
         _id: card.employeeId,
         organizationId: card.organizationId,
+    }).select('active status terminationDate').lean();
+    const status = resolveCardStatus({
+        employeeId: employee,
+        terminationRevocationAt: card.terminationRevocationAt,
+        status: 'active',
     });
-    if (employee) return true;
+    if (status === 'active') return true;
 
-    await IdCard.updateOne({ _id: card._id, organizationId: card.organizationId }, { $set: { status: 'cancelled' } });
+    await IdCard.updateOne({ _id: card._id, organizationId: card.organizationId, status: card.status }, {
+        $set: {
+            status,
+            ...(isTerminationEffective(employee) ? { terminationRevocationAt: employee.terminationDate || new Date() } : {}),
+        },
+    });
     return false;
 }
 
@@ -144,11 +169,15 @@ export const autoGenerateIdCard = async (employeeId, organizationId, generatedBy
         const employee = await Employee.findOne({
             _id: employeeId,
             organizationId
-        }).select('name lastName employeeId jobTitle department email joiningDate profilePhoto position jobCategory phone1 phone2 address bloodGroup');
+        }).select('name lastName employeeId jobTitle department email joiningDate profilePhoto position jobCategory phone1 phone2 address bloodGroup active status terminationDate');
 
         if (!employee) {
             logger.warn('Employee not found for ID card generation', { employeeId, organizationId });
             return { success: false, reason: 'employee_not_found' };
+        }
+
+        if (employee.active === false || ['inactive', 'terminated'].includes(employee.status)) {
+            return { success: false, reason: 'employee_inactive' };
         }
 
         // Check if ID card already exists
@@ -281,7 +310,7 @@ export const generateIdCard = async (req, res) => {
         const employee = await Employee.findOne({ 
             _id: employeeId,
             organizationId // Ensure employee belongs to same organization
-        }).select('name lastName employeeId jobTitle department email joiningDate profilePhoto position jobCategory phone1 phone2 address bloodGroup organizationId');
+        }).select('name lastName employeeId jobTitle department email joiningDate profilePhoto position jobCategory phone1 phone2 address bloodGroup organizationId active status terminationDate');
         
         if (!employee) {
             logger.warn('Employee not found or does not belong to organization', { 
@@ -289,6 +318,10 @@ export const generateIdCard = async (req, res) => {
                 organizationId 
             });
             return res.status(404).json({ message: 'Employee not found' });
+        }
+
+        if (employee.active === false || ['inactive', 'terminated'].includes(employee.status)) {
+            return res.status(409).json({ message: 'ID cards can only be issued to active employees' });
         }
 
         logger.info('Found employee', { employeeId: employee._id, name: employee.name });
@@ -416,9 +449,6 @@ export const getAllIdCards = async (req, res) => {
         const { status, cardType } = req.query;
 
         const allowedStatuses = ['active', 'expired', 'suspended', 'cancelled'];
-        if (status && allowedStatuses.includes(String(status))) {
-            query.status = status;
-        }
 
         const allowedTypes = ['employee', 'visitor', 'contractor', 'temporary'];
         if (cardType && allowedTypes.includes(String(cardType))) {
@@ -428,13 +458,15 @@ export const getAllIdCards = async (req, res) => {
         const idCards = await IdCard.find(query)
             .populate(
                 'employeeId',
-                'name lastName email employeeId department position jobTitle profilePhoto phone1 phone2 address bloodGroup joiningDate'
+                'name lastName email employeeId department position jobTitle profilePhoto phone1 phone2 address bloodGroup joiningDate active status terminationDate'
             )
             .sort({ updatedAt: -1 })
             .lean();
 
         // Retain orphaned records for audit without exposing blank cards in the directory.
-        const visibleCards = idCards.filter(card => card.employeeId);
+        const visibleCards = idCards.filter(card => card.employeeId)
+            .map(applyEmployeeCardStatus)
+            .filter(card => !allowedStatuses.includes(String(status)) || card.status === status);
         await attachSignedProfilePhotosToCards(visibleCards);
 
         res.status(200).json({ success: true, data: visibleCards });
@@ -451,7 +483,7 @@ export const getIdCardByEmployeeId = async (req, res) => {
         const idCard = await IdCard.findOne(query)
             .populate(
                 'employeeId',
-                'name lastName email employeeId department position jobTitle profilePhoto phone1 phone2 address bloodGroup joiningDate'
+                'name lastName email employeeId department position jobTitle profilePhoto phone1 phone2 address bloodGroup joiningDate active status terminationDate'
             )
             .lean();
         if (!idCard) {
@@ -460,7 +492,7 @@ export const getIdCardByEmployeeId = async (req, res) => {
         if (idCard.employeeId && typeof idCard.employeeId === 'object') {
             idCard.employeeId = await attachSignedProfilePhoto(idCard.employeeId);
         }
-        res.status(200).json({ idCard: applyMissingEmployeeStatus(idCard) });
+        res.status(200).json({ idCard: applyEmployeeCardStatus(idCard) });
     } catch (error) {
         res.status(500).json({ message: 'Failed to retrieve ID card', error: error.message });
     }
@@ -494,9 +526,14 @@ export const updateIdCard = async (req, res) => {
 
         if (['active', 'suspended'].includes(allowedUpdates.status)) {
             const card = await IdCard.findOne(orgQuery);
-            if (!card || !await verifyCardEmployee(card)) {
-                return res.status(404).json({ message: 'Employee or ID card not found' });
+            if (!card) return res.status(404).json({ message: 'ID card not found' });
+            if (!await verifyCardEmployee(card)) {
+                return res.status(409).json({ message: 'This ID card cannot be reactivated for an inactive, terminated, or deleted employee' });
             }
+            orgQuery.$or = [
+                { terminationRevocationAt: null },
+                { terminationRevocationAt: { $gt: new Date() } },
+            ];
         }
 
         const updatedIdCard = await IdCard.findOneAndUpdate(
@@ -547,14 +584,14 @@ export const getEmployeeIdCard = async (req, res) => {
             return res.status(401).json({ message: 'Unauthorized. Please log in.' });
         }
         
-        const idCard = await IdCard.findOne({ employeeId })
+        const idCard = await IdCard.findOne({ employeeId, status: 'active' })
             .populate(
                 'employeeId',
-                'name lastName email employeeId profilePhoto phone1 phone2 address bloodGroup jobTitle department joiningDate'
+                'name lastName email employeeId profilePhoto phone1 phone2 address bloodGroup jobTitle department joiningDate active status terminationDate'
             )
             .lean();
         
-        if (!idCard) {
+        if (!idCard || resolveCardStatus(idCard) !== 'active') {
             return res.status(404).json({ message: 'ID card not found for this employee. Please contact your administrator.' });
         }
 
@@ -562,7 +599,7 @@ export const getEmployeeIdCard = async (req, res) => {
             idCard.employeeId = await attachSignedProfilePhoto(idCard.employeeId);
         }
         
-        res.status(200).json({ success: true, idCard: applyMissingEmployeeStatus(idCard) });
+        res.status(200).json({ success: true, idCard: applyEmployeeCardStatus(idCard) });
     } catch (error) {
         logger.error('Get Employee ID Card Error', {
             error: error.message,
@@ -582,7 +619,7 @@ export const downloadIdCard = async (req, res) => {
         // Find the ID card within organization context
         const idCard = await IdCard.findOne(orgQuery).populate(
             'employeeId',
-            'name lastName employeeId email department jobTitle profilePhoto phone1 phone2 address bloodGroup joiningDate'
+            'name lastName employeeId email department jobTitle profilePhoto phone1 phone2 address bloodGroup joiningDate active status terminationDate'
         );
         
         if (!idCard) {
@@ -610,6 +647,10 @@ export const downloadIdCard = async (req, res) => {
             return res.status(422).json({
                 message: 'Cannot generate ID card PDF: employee record is missing for this card'
             });
+        }
+
+        if (resolveCardStatus(idCard) !== 'active') {
+            return res.status(409).json({ message: 'Only active ID cards can be downloaded' });
         }
 
         // Generate PDF

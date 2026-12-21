@@ -5,6 +5,7 @@ import { synchronizeOffboardingWorkflows } from '../services/offboardingService.
 import { processAllDocumentExpiry } from '../services/lifecycleDocumentHubService.js';
 import { processExitInterviewReminders } from '../services/lifecycleExitInterviewService.js';
 import { processScheduledLifecycleReports } from '../services/lifecycleReportsService.js';
+import { processScheduledIdCardRevocations } from '../services/employeeService.js';
 import Organization from '../models/organization.model.js';
 
 export async function processScheduledOnboarding() {
@@ -81,6 +82,9 @@ export function scheduleOnboardingJobs() {
         await Promise.all([
             processScheduledOnboarding(),
             processScheduledOffboarding(),
+            processScheduledIdCardRevocations().catch((err) => {
+                logger.error('Scheduled ID card revocation failed', { error: err.message });
+            }),
             processScheduledDocumentExpiry(),
             processScheduledExitInterviewReminders(),
             processScheduledLifecycleReportDelivery(),

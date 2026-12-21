@@ -31,6 +31,7 @@ const idCardSchema = new mongoose.Schema({
         enum: ['active', 'expired', 'suspended', 'cancelled'],
         default: 'active'
     },
+    terminationRevocationAt: { type: Date, index: true },
     cardDesign: {
         type: {
             template: {
