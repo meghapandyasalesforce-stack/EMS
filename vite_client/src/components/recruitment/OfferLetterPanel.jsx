@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { format } from 'date-fns';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -459,132 +460,143 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                     </div>
                 )}
 
-                {showCreate && (
-                    <div className="cm-modal-overlay" onClick={() => setShowCreate(false)}>
-                        <div className="cm-modal" style={{ maxWidth: '32rem' }} onClick={(e) => e.stopPropagation()}>
-                            <p className="mb-4 text-lg font-semibold text-gray-800">Generate Offer Letter</p>
-                            <form onSubmit={createOffer} className="space-y-3.5">
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Template type</span>
-                                    <select
-                                        value={form.templateType}
-                                        onChange={(e) => {
-                                            const templateType = e.target.value;
-                                            const pool = templateType === 'pdf' ? pdfTemplates : htmlTemplates;
-                                            setForm((p) => ({
-                                                ...p,
-                                                templateType,
-                                                templateId: pool.find((t) => t.isDefault)?._id || pool[0]?._id || '',
-                                            }));
-                                            setCreatePreview(null);
-                                        }}
-                                        className="cm-select w-full"
-                                    >
-                                        <option value="html">HTML Template</option>
-                                        <option value="pdf">PDF Template</option>
-                                    </select>
-                                </label>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Template</span>
-                                    <select value={form.templateId} onChange={(e) => { setForm((p) => ({ ...p, templateId: e.target.value })); setCreatePreview(null); }} className="cm-select w-full">
-                                        {filteredTemplates.length === 0 ? (
-                                            <option value="">No {form.templateType === 'pdf' ? 'PDF' : 'HTML'} templates available</option>
-                                        ) : filteredTemplates.map((t) => (
-                                            <option key={t._id} value={t._id}>{t.name}{t.isDefault ? ' (Default)' : ''}</option>
-                                        ))}
-                                    </select>
-                                </label>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Position</span>
-                                    <input value={form.position} onChange={(e) => setForm((p) => ({ ...p, position: e.target.value }))} className="cm-input w-full" required />
-                                </label>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Department</span>
-                                    <input value={form.department} onChange={(e) => setForm((p) => ({ ...p, department: e.target.value }))} className="cm-input w-full" />
-                                </label>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Annual CTC (INR)</span>
-                                    <input type="number" min="0" value={form.salary} onChange={(e) => setForm((p) => ({ ...p, salary: e.target.value }))} className="cm-input w-full" />
-                                </label>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Annual CTC in words</span>
-                                    <input
-                                        value={form.annualCTCInWords}
-                                        onChange={(e) => setForm((p) => ({ ...p, annualCTCInWords: e.target.value }))}
-                                        className="cm-input w-full"
-                                        placeholder="Auto from CTC if blank (e.g. Five Lakh Rupees Only)"
-                                    />
-                                </label>
-                                <div className="grid grid-cols-2 gap-3">
+                {showCreate && createPortal(
+                    <div className="cm-hrms">
+                        <div className="cm-modal-overlay z-[1200]! pt-[max(4rem,env(safe-area-inset-top))]! pb-[max(1rem,env(safe-area-inset-bottom))]!" onClick={() => setShowCreate(false)}>
+                            <div
+                                className="cm-modal flex max-h-full! max-w-lg! flex-col overflow-hidden! p-0!"
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="generate-offer-title"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <h2 id="generate-offer-title" className="shrink-0 border-b border-slate-100 px-5 py-3 text-lg font-semibold text-gray-800 sm:px-6">
+                                    Generate Offer Letter
+                                </h2>
+                                <form onSubmit={createOffer} className="min-h-0 space-y-3.5 overflow-y-auto overscroll-contain p-5 sm:p-6">
                                     <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Employee ESI</span>
+                                        <span className="cm-label mb-1 block">Template type</span>
+                                        <select
+                                            value={form.templateType}
+                                            onChange={(e) => {
+                                                const templateType = e.target.value;
+                                                const pool = templateType === 'pdf' ? pdfTemplates : htmlTemplates;
+                                                setForm((p) => ({
+                                                    ...p,
+                                                    templateType,
+                                                    templateId: pool.find((t) => t.isDefault)?._id || pool[0]?._id || '',
+                                                }));
+                                                setCreatePreview(null);
+                                            }}
+                                            className="cm-select w-full"
+                                        >
+                                            <option value="html">HTML Template</option>
+                                            <option value="pdf">PDF Template</option>
+                                        </select>
+                                    </label>
+                                    <label className="block text-sm">
+                                        <span className="cm-label mb-1 block">Template</span>
+                                        <select value={form.templateId} onChange={(e) => { setForm((p) => ({ ...p, templateId: e.target.value })); setCreatePreview(null); }} className="cm-select w-full">
+                                            {filteredTemplates.length === 0 ? (
+                                                <option value="">No {form.templateType === 'pdf' ? 'PDF' : 'HTML'} templates available</option>
+                                            ) : filteredTemplates.map((t) => (
+                                                <option key={t._id} value={t._id}>{t.name}{t.isDefault ? ' (Default)' : ''}</option>
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <label className="block text-sm">
+                                        <span className="cm-label mb-1 block">Position</span>
+                                        <input value={form.position} onChange={(e) => setForm((p) => ({ ...p, position: e.target.value }))} className="cm-input w-full" required />
+                                    </label>
+                                    <label className="block text-sm">
+                                        <span className="cm-label mb-1 block">Department</span>
+                                        <input value={form.department} onChange={(e) => setForm((p) => ({ ...p, department: e.target.value }))} className="cm-input w-full" />
+                                    </label>
+                                    <label className="block text-sm">
+                                        <span className="cm-label mb-1 block">Annual CTC (INR)</span>
+                                        <input type="number" min="0" value={form.salary} onChange={(e) => setForm((p) => ({ ...p, salary: e.target.value }))} className="cm-input w-full" />
+                                    </label>
+                                    <label className="block text-sm">
+                                        <span className="cm-label mb-1 block">Annual CTC in words</span>
                                         <input
-                                            value={form.employeeESI}
-                                            onChange={(e) => setForm((p) => ({ ...p, employeeESI: e.target.value }))}
+                                            value={form.annualCTCInWords}
+                                            onChange={(e) => setForm((p) => ({ ...p, annualCTCInWords: e.target.value }))}
                                             className="cm-input w-full"
-                                            placeholder="Auto from CTC if blank"
+                                            placeholder="Auto from CTC if blank (e.g. Five Lakh Rupees Only)"
                                         />
                                     </label>
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Gratuity</span>
-                                        <input
-                                            value={form.gratuity}
-                                            onChange={(e) => setForm((p) => ({ ...p, gratuity: e.target.value }))}
-                                            className="cm-input w-full"
-                                            placeholder="Auto from CTC if blank"
-                                        />
-                                    </label>
-                                </div>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Start date</span>
-                                        <input type="date" value={form.startDate} onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))} className="cm-input w-full" />
-                                    </label>
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Expiry date</span>
-                                        <input type="date" value={form.expiryDate} onChange={(e) => setForm((p) => ({ ...p, expiryDate: e.target.value }))} className="cm-input w-full" required />
-                                    </label>
-                                </div>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Benefits (comma-separated)</span>
-                                    <input value={form.benefits} onChange={(e) => setForm((p) => ({ ...p, benefits: e.target.value }))} className="cm-input w-full" />
-                                </label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Probation period</span>
-                                        <input value={form.probationPeriod} onChange={(e) => setForm((p) => ({ ...p, probationPeriod: e.target.value }))} className="cm-input w-full" placeholder="e.g. 6 months" />
-                                    </label>
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Notice period</span>
-                                        <input value={form.noticePeriod} onChange={(e) => setForm((p) => ({ ...p, noticePeriod: e.target.value }))} className="cm-input w-full" placeholder="From policy if blank" />
-                                    </label>
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Working hours</span>
-                                        <input value={form.workingHours} onChange={(e) => setForm((p) => ({ ...p, workingHours: e.target.value }))} className="cm-input w-full" placeholder="From org if blank" />
-                                    </label>
-                                </div>
-                                {createPreview && (
-                                    <div className="space-y-3 rounded-xl p-4" style={{ background: 'var(--cm-surface-low)', border: '1px solid rgba(113,121,116,0.12)' }}>
-                                        <OfferMissingFieldsAlert missingFields={createPreview.missingFields} />
-                                        {(createPreview.templateType === 'pdf' || form.templateType === 'pdf') && createPreview.previewPdfUrl ? (
-                                            <iframe title="Offer PDF preview" src={createPreview.previewPdfUrl} className="h-[480px] w-full rounded-lg border bg-white" />
-                                        ) : createPreview.renderedHtml ? (
-                                            <OfferLetterHtmlPreview html={createPreview.renderedHtml} />
-                                        ) : null}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Employee ESI</span>
+                                            <input
+                                                value={form.employeeESI}
+                                                onChange={(e) => setForm((p) => ({ ...p, employeeESI: e.target.value }))}
+                                                className="cm-input w-full"
+                                                placeholder="Auto from CTC if blank"
+                                            />
+                                        </label>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Gratuity</span>
+                                            <input
+                                                value={form.gratuity}
+                                                onChange={(e) => setForm((p) => ({ ...p, gratuity: e.target.value }))}
+                                                className="cm-input w-full"
+                                                placeholder="Auto from CTC if blank"
+                                            />
+                                        </label>
                                     </div>
-                                )}
-                                <div className="flex justify-end gap-2 pt-2" style={{ borderTop: '1px solid rgba(113,121,116,0.12)' }}>
-                                    <CmButton variant="secondary" type="button" onClick={() => setShowCreate(false)}>Cancel</CmButton>
-                                    <CmButton variant="outline" type="button" disabled={previewLoading || submitting} onClick={previewCreateOffer}>
-                                        {previewLoading ? 'Previewing...' : 'Preview'}
-                                    </CmButton>
-                                    <CmButton type="submit" disabled={submitting || (createPreview && !createPreview.isValid)}>
-                                        {submitting ? 'Generating...' : 'Generate'}
-                                    </CmButton>
-                                </div>
-                            </form>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Start date</span>
+                                            <input type="date" value={form.startDate} onChange={(e) => setForm((p) => ({ ...p, startDate: e.target.value }))} className="cm-input w-full" />
+                                        </label>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Expiry date</span>
+                                            <input type="date" value={form.expiryDate} onChange={(e) => setForm((p) => ({ ...p, expiryDate: e.target.value }))} className="cm-input w-full" required />
+                                        </label>
+                                    </div>
+                                    <label className="block text-sm">
+                                        <span className="cm-label mb-1 block">Benefits (comma-separated)</span>
+                                        <input value={form.benefits} onChange={(e) => setForm((p) => ({ ...p, benefits: e.target.value }))} className="cm-input w-full" />
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Probation period</span>
+                                            <input value={form.probationPeriod} onChange={(e) => setForm((p) => ({ ...p, probationPeriod: e.target.value }))} className="cm-input w-full" placeholder="e.g. 6 months" />
+                                        </label>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Notice period</span>
+                                            <input value={form.noticePeriod} onChange={(e) => setForm((p) => ({ ...p, noticePeriod: e.target.value }))} className="cm-input w-full" placeholder="From policy if blank" />
+                                        </label>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Working hours</span>
+                                            <input value={form.workingHours} onChange={(e) => setForm((p) => ({ ...p, workingHours: e.target.value }))} className="cm-input w-full" placeholder="From org if blank" />
+                                        </label>
+                                    </div>
+                                    {createPreview && (
+                                        <div className="space-y-3 rounded-xl p-4" style={{ background: 'var(--cm-surface-low)', border: '1px solid rgba(113,121,116,0.12)' }}>
+                                            <OfferMissingFieldsAlert missingFields={createPreview.missingFields} />
+                                            {(createPreview.templateType === 'pdf' || form.templateType === 'pdf') && createPreview.previewPdfUrl ? (
+                                                <iframe title="Offer PDF preview" src={createPreview.previewPdfUrl} className="h-[480px] w-full rounded-lg border bg-white" />
+                                            ) : createPreview.renderedHtml ? (
+                                                <OfferLetterHtmlPreview html={createPreview.renderedHtml} />
+                                            ) : null}
+                                        </div>
+                                    )}
+                                    <div className="flex justify-end gap-2 pt-2" style={{ borderTop: '1px solid rgba(113,121,116,0.12)' }}>
+                                        <CmButton variant="secondary" type="button" onClick={() => setShowCreate(false)}>Cancel</CmButton>
+                                        <CmButton variant="outline" type="button" disabled={previewLoading || submitting} onClick={previewCreateOffer}>
+                                            {previewLoading ? 'Previewing...' : 'Preview'}
+                                        </CmButton>
+                                        <CmButton type="submit" disabled={submitting || (createPreview && !createPreview.isValid)}>
+                                            {submitting ? 'Generating...' : 'Generate'}
+                                        </CmButton>
+                                    </div>
+                                </form>
+                            </div>
                         </div>
-                    </div>
+                    </div>,
+                    document.body,
                 )}
 
             </div>
