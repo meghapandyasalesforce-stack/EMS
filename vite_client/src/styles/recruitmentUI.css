@@ -11880,6 +11880,7 @@
     grid-template-columns: 280px minmax(0, 1fr);
     gap: 1.15rem;
     align-items: stretch;
+    flex: 1 0 auto;
   }
 }
 
@@ -12145,7 +12146,6 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 7.5rem);
   overflow: hidden;
 }
 
@@ -12233,6 +12233,8 @@
 
 .ats-ui .ric-board {
   flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-height: 0;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
@@ -12278,6 +12280,11 @@
 
 .ats-ui .ric-day {
   min-height: 22rem;
+  display: flex;
+}
+
+.ats-ui .ric-day > .ric-week__col {
+  flex: 1;
 }
 
 .ats-ui .ric-week__col {
@@ -12427,10 +12434,12 @@
 
 .ats-ui .ric-month {
   min-width: 980px;
+  display: flex;
 }
 
 .ats-ui .ric-month__grid {
   display: grid;
+  flex: 1;
   grid-template-columns: repeat(7, minmax(128px, 1fr));
 }
 
@@ -12485,16 +12494,9 @@
   }
 }
 
-@media (max-width: 1099px) {
-  .ats-ui .ric-main {
-    max-height: none;
-  }
-}
-
 @media (max-width: 767px) {
   .ats-ui .ric-main {
     padding: 0.75rem;
-    max-height: none;
   }
 
   .ats-ui .ric-week {
