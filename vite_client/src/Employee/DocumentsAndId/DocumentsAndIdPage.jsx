@@ -280,7 +280,7 @@ const DocumentsAndIdPage = () => {
 
   return (
     <div className="page-shell bg-[#F4F6FB] transition-all duration-300">
-      <div className="page-shell-inner grid gap-3 sm:gap-4">
+      <div className="page-shell-inner grid content-start gap-2">
         {returnToOnboarding && (
           <div className="cm-onboarding-return-banner">
             <span>
@@ -315,8 +315,8 @@ const DocumentsAndIdPage = () => {
           </div>
         </div>
 
-        <div className="hrms-main-rail gap-3! sm:gap-4!">
-          <div className="min-w-0 space-y-3 sm:space-y-4">
+        <div className="hrms-main-rail gap-2!">
+          <div className="grid min-w-0 content-start gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 shadow-sm">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#20C997]/15 text-[#0a8f6c]">
                 <FaUpload />
@@ -455,89 +455,87 @@ const DocumentsAndIdPage = () => {
                 </div>
               )}
             </div>
-          </div>
-
-          <aside className="min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
-            <h2 className="mb-2 text-xl font-semibold text-slate-900">Digital Employee ID</h2>
-            {idCard ? (
-              <>
-                <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-2">
-                  <PaarsivIdCard
-                    size="mini"
-                    name={idCard.employeeId?.name}
-                    lastName={idCard.employeeId?.lastName}
-                    jobTitle={idCard.employeeId?.jobTitle || idCard.employeeId?.position || 'Employee'}
-                    employeeId={idCard.employeeId?.employeeId}
-                    cardNumber={idCard.cardNumber}
-                    photoUrl={idCardProfilePhoto}
-                    profilePhoto={idCard.employeeId?.profilePhoto || idCard.employeeId?.profilePicture}
-                    userId={idCard.employeeId?._id || idCard.employeeId?.id}
-                  />
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm min-w-0">
+              <h3 className="mb-2 border-l-4 border-[#20C997] pl-3 text-2xl font-semibold text-slate-900">Data Privacy & Security</h3>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div>
+                  <FaShieldAlt className="mb-2 text-[#20C997]" />
+                  <p className="font-semibold text-slate-800">AES-256 Encryption</p>
+                  <p className="text-sm text-slate-500">All uploaded files are encrypted using enterprise-grade standards.</p>
                 </div>
-                <dl className="mt-2 space-y-1 text-sm">
-                  {idCard.employeeId?.department && (
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-slate-600">Department</dt>
-                      <dd className="text-right font-medium text-slate-900">{idCard.employeeId.department}</dd>
-                    </div>
-                  )}
-                  <div className="flex justify-between gap-3">
-                    <dt className="text-slate-600">Valid until</dt>
-                    <dd className="text-right font-medium text-slate-900">
-                      {idCard.expiresAt ? new Date(idCard.expiresAt).toLocaleDateString() : 'N/A'}
-                    </dd>
-                  </div>
-                </dl>
-                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2">
-                  <button type="button" onClick={handleDownloadIdCard} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#08785e] px-3 py-2 text-sm font-semibold text-white hover:bg-[#066750]">
-                    <FaDownload aria-hidden="true" /> Download ID PDF
-                  </button>
-                  <button type="button" onClick={handleShareCard} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-                    <FaShareAlt aria-hidden="true" /> Share Digital Card
-                  </button>
+                <div>
+                  <FaClock className="mb-2 text-[#20C997]" />
+                  <p className="font-semibold text-slate-800">Retention Policy</p>
+                  <p className="text-sm text-slate-500">Documents are retained based on compliance and policy timelines.</p>
                 </div>
-              </>
-            ) : (
-              <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No ID card found. Please contact HR.</p>
-            )}
-          </aside>
-        </div>
-
-        <div className="hrms-main-rail gap-3! sm:gap-4!">
-          <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm min-w-0">
-            <h3 className="mb-2 border-l-4 border-[#20C997] pl-3 text-2xl font-semibold text-slate-900">Data Privacy & Security</h3>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div>
-                <FaShieldAlt className="mb-2 text-[#20C997]" />
-                <p className="font-semibold text-slate-800">AES-256 Encryption</p>
-                <p className="text-sm text-slate-500">All uploaded files are encrypted using enterprise-grade standards.</p>
-              </div>
-              <div>
-                <FaClock className="mb-2 text-[#20C997]" />
-                <p className="font-semibold text-slate-800">Retention Policy</p>
-                <p className="text-sm text-slate-500">Documents are retained based on compliance and policy timelines.</p>
-              </div>
-              <div>
-                <FaClipboardList className="mb-2 text-[#20C997]" />
-                <p className="font-semibold text-slate-800">Access Logs</p>
-                <p className="text-sm text-slate-500">Every preview/download is logged in your security audit trail.</p>
+                <div>
+                  <FaClipboardList className="mb-2 text-[#20C997]" />
+                  <p className="font-semibold text-slate-800">Access Logs</p>
+                  <p className="text-sm text-slate-500">Every preview/download is logged in your security audit trail.</p>
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="rounded-2xl bg-gradient-to-br from-[#0a8f6c] to-[#006D4E] p-5 text-white shadow-sm">
-            <p className="text-lg font-semibold leading-tight">Need help with your documents?</p>
-            <p className="mt-2 text-sm text-white/85">
-              Connect with HR support for verification and document validity questions.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/helpdesk')}
-              className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#006D4E]"
-            >
-              <FaHeadset /> Chat with HR
-            </button>
-          </div>
+          <aside className="grid min-w-0 content-start gap-2">
+            <section className="min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
+              <h2 className="mb-2 text-xl font-semibold text-slate-900">Digital Employee ID</h2>
+              {idCard ? (
+                <>
+                  <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-2">
+                    <PaarsivIdCard
+                      size="mini"
+                      name={idCard.employeeId?.name}
+                      lastName={idCard.employeeId?.lastName}
+                      jobTitle={idCard.employeeId?.jobTitle || idCard.employeeId?.position || 'Employee'}
+                      employeeId={idCard.employeeId?.employeeId}
+                      cardNumber={idCard.cardNumber}
+                      photoUrl={idCardProfilePhoto}
+                      profilePhoto={idCard.employeeId?.profilePhoto || idCard.employeeId?.profilePicture}
+                      userId={idCard.employeeId?._id || idCard.employeeId?.id}
+                    />
+                  </div>
+                  <dl className="mt-2 space-y-1 text-sm">
+                    {idCard.employeeId?.department && (
+                      <div className="flex justify-between gap-3">
+                        <dt className="text-slate-600">Department</dt>
+                        <dd className="text-right font-medium text-slate-900">{idCard.employeeId.department}</dd>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-slate-600">Valid until</dt>
+                      <dd className="text-right font-medium text-slate-900">
+                        {idCard.expiresAt ? new Date(idCard.expiresAt).toLocaleDateString() : 'N/A'}
+                      </dd>
+                    </div>
+                  </dl>
+                  <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2">
+                    <button type="button" onClick={handleDownloadIdCard} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#08785e] px-3 py-2 text-sm font-semibold text-white hover:bg-[#066750]">
+                      <FaDownload aria-hidden="true" /> Download ID PDF
+                    </button>
+                    <button type="button" onClick={handleShareCard} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                      <FaShareAlt aria-hidden="true" /> Share Digital Card
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No ID card found. Please contact HR.</p>
+              )}
+            </section>
+            <div className="rounded-2xl bg-gradient-to-br from-[#0a8f6c] to-[#006D4E] p-3 text-white shadow-sm">
+              <p className="text-lg font-semibold leading-tight">Need help with your documents?</p>
+              <p className="mt-2 text-sm text-white/85">
+                Connect with HR support for verification and document validity questions.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/helpdesk')}
+                className="mt-2 inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#006D4E]"
+              >
+                <FaHeadset /> Chat with HR
+              </button>
+            </div>
+          </aside>
         </div>
       </div>
 
