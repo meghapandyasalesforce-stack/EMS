@@ -280,7 +280,7 @@ const DocumentsAndIdPage = () => {
 
   return (
     <div className="page-shell bg-[#F4F6FB] transition-all duration-300">
-      <div className="page-shell-inner hrms-stack">
+      <div className="page-shell-inner grid gap-3 sm:gap-4">
         {returnToOnboarding && (
           <div className="cm-onboarding-return-banner">
             <span>
@@ -295,10 +295,10 @@ const DocumentsAndIdPage = () => {
             </button>
           </div>
         )}
-        <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5">
+        <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl lg:text-4xl">Personal Documents</h1>
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Personal Documents</h1>
               <p className="mt-1 text-sm text-slate-600 sm:text-base">Manage your identity files and secure records in one place.</p>
             </div>
             <div className="relative w-full lg:max-w-sm lg:shrink-0">
@@ -315,8 +315,8 @@ const DocumentsAndIdPage = () => {
           </div>
         </div>
 
-        <div className="hrms-main-rail">
-          <div className="min-w-0 space-y-4 sm:space-y-6">
+        <div className="hrms-main-rail gap-3! sm:gap-4!">
+          <div className="min-w-0 space-y-3 sm:space-y-4">
             <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 shadow-sm">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#20C997]/15 text-[#0a8f6c]">
                 <FaUpload />
@@ -341,8 +341,8 @@ const DocumentsAndIdPage = () => {
                 {uploading ? 'Uploading...' : 'Upload Document'}
               </button>
             </div>
-            <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-xl font-semibold text-slate-900">Recently Updated</h2>
                 <button
                   type="button"
@@ -380,8 +380,51 @@ const DocumentsAndIdPage = () => {
                 </div>
               )}
             </div>
-            <div ref={companyDocsRef} className="min-w-0 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <div className="mb-4 flex items-center justify-between">
+            <div className="rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
+              <h2 className="mb-2 text-xl font-semibold text-slate-900">My Uploaded Documents</h2>
+              {myUploadedDocs.length === 0 ? (
+                <p className="text-sm text-slate-500">{searchTerm ? 'No matching documents.' : 'You have not uploaded any documents yet.'}</p>
+              ) : (
+                <div className="space-y-3">
+                  {myUploadedDocs.map((doc) => (
+                    <div key={doc._id} className="flex flex-col gap-2 rounded-xl border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-slate-800">{doc.name}</p>
+                        <p className="text-xs text-slate-500">
+                          {formatBytes(doc.fileSize)} • Uploaded {new Date(doc.createdAt).toLocaleDateString()}
+                          {doc.metadata?.isReupload ? ' • Replaced previous file' : ''}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${statusClass(doc)}`}>
+                            {statusLabel(doc)}
+                          </span>
+                          {doc.metadata?.isReupload ? (
+                            <span className="inline-block rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800">
+                              Re-uploaded
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 gap-1">
+                        <button type="button" onClick={() => handlePreviewDocument(doc)} title="Preview" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#0a8f6c] transition">
+                          <FaEye className="w-4 h-4" />
+                        </button>
+                        <button type="button" onClick={() => handleDownloadDocument(doc)} title="Download" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#0a8f6c] transition">
+                          <FaDownload className="w-4 h-4" />
+                        </button>
+                        {canEmployeeDeleteOwnDocument(doc) ? (
+                        <button type="button" onClick={() => setDeleteDoc(doc)} title="Delete" className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
+                          <FaTrash className="w-4 h-4" />
+                        </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div ref={companyDocsRef} className="min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
+              <div className="mb-2 flex items-center justify-between">
                 <h2 className="text-xl font-semibold text-slate-900">HR Policies & Company Docs</h2>
               </div>
               {policyDocs.length === 0 ? (
@@ -414,13 +457,13 @@ const DocumentsAndIdPage = () => {
             </div>
           </div>
 
-          <aside className="min-w-0 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5">
-            <h2 className="mb-4 text-xl font-semibold text-slate-900">Digital Employee ID</h2>
+          <aside className="min-w-0 rounded-2xl border border-slate-100 bg-white p-3 shadow-sm sm:p-4">
+            <h2 className="mb-2 text-xl font-semibold text-slate-900">Digital Employee ID</h2>
             {idCard ? (
               <>
-                <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-4">
+                <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-2">
                   <PaarsivIdCard
-                    size="preview"
+                    size="mini"
                     name={idCard.employeeId?.name}
                     lastName={idCard.employeeId?.lastName}
                     jobTitle={idCard.employeeId?.jobTitle || idCard.employeeId?.position || 'Employee'}
@@ -431,7 +474,7 @@ const DocumentsAndIdPage = () => {
                     userId={idCard.employeeId?._id || idCard.employeeId?.id}
                   />
                 </div>
-                <dl className="mt-4 space-y-2 text-sm">
+                <dl className="mt-2 space-y-1 text-sm">
                   {idCard.employeeId?.department && (
                     <div className="flex justify-between gap-3">
                       <dt className="text-slate-600">Department</dt>
@@ -445,7 +488,7 @@ const DocumentsAndIdPage = () => {
                     </dd>
                   </div>
                 </dl>
-                <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4">
+                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2">
                   <button type="button" onClick={handleDownloadIdCard} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#08785e] px-3 py-2 text-sm font-semibold text-white hover:bg-[#066750]">
                     <FaDownload aria-hidden="true" /> Download ID PDF
                   </button>
@@ -460,53 +503,9 @@ const DocumentsAndIdPage = () => {
           </aside>
         </div>
 
-        <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-          <h2 className="mb-4 text-xl font-semibold text-slate-900">My Uploaded Documents</h2>
-          {myUploadedDocs.length === 0 ? (
-            <p className="text-sm text-slate-500">{searchTerm ? 'No matching documents.' : 'You have not uploaded any documents yet.'}</p>
-          ) : (
-            <div className="space-y-3">
-              {myUploadedDocs.map((doc) => (
-                <div key={doc._id} className="flex flex-col gap-2 rounded-xl border border-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-800">{doc.name}</p>
-                    <p className="text-xs text-slate-500">
-                      {formatBytes(doc.fileSize)} • Uploaded {new Date(doc.createdAt).toLocaleDateString()}
-                      {doc.metadata?.isReupload ? ' • Replaced previous file' : ''}
-                    </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className={`inline-block rounded-full px-2 py-0.5 text-xs ${statusClass(doc)}`}>
-                        {statusLabel(doc)}
-                      </span>
-                      {doc.metadata?.isReupload ? (
-                        <span className="inline-block rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-800">
-                          Re-uploaded
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 gap-1">
-                    <button type="button" onClick={() => handlePreviewDocument(doc)} title="Preview" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#0a8f6c] transition">
-                      <FaEye className="w-4 h-4" />
-                    </button>
-                    <button type="button" onClick={() => handleDownloadDocument(doc)} title="Download" className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-[#0a8f6c] transition">
-                      <FaDownload className="w-4 h-4" />
-                    </button>
-                    {canEmployeeDeleteOwnDocument(doc) ? (
-                    <button type="button" onClick={() => setDeleteDoc(doc)} title="Delete" className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
-                      <FaTrash className="w-4 h-4" />
-                    </button>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="hrms-main-rail">
+        <div className="hrms-main-rail gap-3! sm:gap-4!">
           <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm min-w-0">
-            <h3 className="mb-4 border-l-4 border-[#20C997] pl-3 text-2xl font-semibold text-slate-900">Data Privacy & Security</h3>
+            <h3 className="mb-2 border-l-4 border-[#20C997] pl-3 text-2xl font-semibold text-slate-900">Data Privacy & Security</h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
                 <FaShieldAlt className="mb-2 text-[#20C997]" />
@@ -527,7 +526,7 @@ const DocumentsAndIdPage = () => {
           </div>
 
           <div className="rounded-2xl bg-gradient-to-br from-[#0a8f6c] to-[#006D4E] p-5 text-white shadow-sm">
-            <p className="text-3xl font-semibold leading-tight">Need help with your documents?</p>
+            <p className="text-lg font-semibold leading-tight">Need help with your documents?</p>
             <p className="mt-2 text-sm text-white/85">
               Connect with HR support for verification and document validity questions.
             </p>
