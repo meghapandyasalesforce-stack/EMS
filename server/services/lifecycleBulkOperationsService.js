@@ -8,7 +8,11 @@ import { bulkGenerateLetters } from './lifecycleLetterService.js';
 import { bulkVerifyDocuments, sendDocumentReminders } from './lifecycleDocumentHubService.js';
 import { notify } from '../helpers/notificationManager.js';
 import { logLifecycleAudit } from './lifecycleAuditService.js';
-import { applyProgressToWorkflow, synchronizeOnboardingWorkflows } from './onboardingService.js';
+import {
+    applyProgressToWorkflow,
+    hasOnboardingReminderWindowEnded,
+    synchronizeOnboardingWorkflows,
+} from './onboardingService.js';
 import { saveOffboardingWorkflow } from './offboardingService.js';
 import { assertFeatureEnabled, assertModuleEnabled } from './lifecycleConfigService.js';
 
@@ -87,6 +91,16 @@ export async function bulkAssignWorkflowTemplate(organizationId, { workflowIds, 
 
 export async function bulkSendReminders(organizationId, { workflowIds, workflowType = 'onboarding', reminderKey }) {
     return runBulk(workflowIds || [], async (id) => {
+        if (workflowType !== 'offboarding') {
+            const workflow = await OnboardingWorkflow.findOne({
+                _id: id, organizationId, isTemplate: { $ne: true },
+            }).select('expectedCompletionDate').lean();
+            if (!workflow) throw new Error('Workflow not found');
+            if (hasOnboardingReminderWindowEnded(workflow)) {
+                throw new Error('The onboarding task completion date has passed. Reminders are closed.');
+            }
+        }
+
         await notify({
             type: workflowType === 'offboarding' ? 'lifecycle_offboarding_reminder' : 'lifecycle_onboarding_reminder',
             organizationId,

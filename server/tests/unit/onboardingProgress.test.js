@@ -5,6 +5,7 @@ import {
     applyProgressToWorkflow,
     calculateProgressBreakdown,
     getOnboardingReminderStage,
+    hasOnboardingReminderWindowEnded,
     silenceCurrentOnboardingReminders,
     getTaskCompletionBlockers,
     hasWorkflowActivity,
@@ -372,6 +373,15 @@ describe('onboarding progress', () => {
         const before = workflow.notificationHistory.length;
         expect(silenceCurrentOnboardingReminders(workflow, now)).toBe(false);
         expect(workflow.notificationHistory).toHaveLength(before);
+    });
+
+    it('keeps reminders available through the completion day and stops them the next day', () => {
+        const workflow = { expectedCompletionDate: new Date('2026-07-23') };
+
+        expect(hasOnboardingReminderWindowEnded(workflow, new Date(2026, 6, 22, 23, 59))).toBe(false);
+        expect(hasOnboardingReminderWindowEnded(workflow, new Date(2026, 6, 23, 23, 59))).toBe(false);
+        expect(hasOnboardingReminderWindowEnded(workflow, new Date(2026, 6, 24))).toBe(true);
+        expect(hasOnboardingReminderWindowEnded({}, new Date(2026, 6, 24))).toBe(false);
     });
 
     it('schedules reminders three days, one day, on due date, and weekly overdue', () => {

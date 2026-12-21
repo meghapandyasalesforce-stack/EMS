@@ -9,6 +9,7 @@ import {
     provisionPublishedOnboardingGoals,
     provisionPublishedOnboardingBgv,
     silenceCurrentOnboardingReminders,
+    hasOnboardingReminderWindowEnded,
     applyProgressToWorkflow,
     addActivity,
     calculateProgressBreakdown,
@@ -1016,6 +1017,13 @@ export const sendOnboardingPing = asyncHandler(async (req, res) => {
 
     if (workflow.status === 'Draft') {
         return res.status(409).json({ success: false, message: 'Publish the workflow before notifying the employee.' });
+    }
+
+    if (hasOnboardingReminderWindowEnded(workflow)) {
+        return res.status(409).json({
+            success: false,
+            message: 'The onboarding task completion date has passed. Reminders are closed.',
+        });
     }
 
     const employeeId = workflow.employeeId?._id || workflow.employeeId;

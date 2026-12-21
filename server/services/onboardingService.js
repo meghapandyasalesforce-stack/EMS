@@ -903,6 +903,20 @@ export async function activateScheduledWorkflows(organizationId = null) {
     return activated;
 }
 
+export function hasOnboardingReminderWindowEnded(workflow, now = new Date()) {
+    if (!workflow.expectedCompletionDate) return false;
+
+    const completionDate = new Date(workflow.expectedCompletionDate);
+    const cutoffDay = startOfDay(completionDate);
+    // Date-picker values are stored at UTC midnight. Preserve their calendar date locally.
+    if (completionDate.getTime() % 86400000 === 0) {
+        cutoffDay.setFullYear(
+            completionDate.getUTCFullYear(), completionDate.getUTCMonth(), completionDate.getUTCDate(),
+        );
+    }
+    return cutoffDay < startOfDay(now);
+}
+
 export function getOnboardingReminderStage(dueDate, now = new Date()) {
     if (!dueDate) return null;
     const due = startOfDay(dueDate);
@@ -1158,7 +1172,8 @@ const ONBOARDING_REMINDER_STATUSES = ['Not Started', 'In Progress', 'Overdue', '
  * (due tomorrow, due today, overdue) use different keys and still send.
  */
 export function silenceCurrentOnboardingReminders(workflow, now = new Date()) {
-    if (!ONBOARDING_REMINDER_STATUSES.includes(workflow?.status)) return false;
+    if (!ONBOARDING_REMINDER_STATUSES.includes(workflow?.status)
+        || hasOnboardingReminderWindowEnded(workflow, now)) return false;
     if (!workflow.notificationHistory) workflow.notificationHistory = [];
     const sent = new Set(workflow.notificationHistory.map((entry) => entry.key));
     const addedEntries = [];
@@ -1290,7 +1305,8 @@ export async function synchronizeOnboardingWorkflows(organizationId = null) {
         }
 
         if (!workflow.notificationHistory) workflow.notificationHistory = [];
-        const remindersEnabled = isFeatureEnabled(lifecycleSettings, 'reminders');
+        const reminderWindowOpen = !hasOnboardingReminderWindowEnded(workflow, now);
+        const remindersEnabled = reminderWindowOpen && isFeatureEnabled(lifecycleSettings, 'reminders');
         const sentReminderKeys = new Set(workflow.notificationHistory.map((entry) => entry.key));
         const pendingNotifications = (automationActive && remindersEnabled)
             ? buildOnboardingReminderItems(workflow, now)
@@ -1314,15 +1330,17 @@ export async function synchronizeOnboardingWorkflows(organizationId = null) {
         }
         result.remindersSent += pendingNotifications.length;
 
-        const { processLifecycleEscalations, collectOverdueOnboardingItems } = await import('./lifecycleEscalationService.js');
-        const escalationResult = await processLifecycleEscalations({
-            organizationId: workflow.organizationId,
-            workflow,
-            module: 'onboarding',
-            overdueItems: collectOverdueOnboardingItems(workflow, now),
-            now,
-        });
-        result.escalationsSent = (result.escalationsSent || 0) + escalationResult.escalationsSent;
+        if (reminderWindowOpen) {
+            const { processLifecycleEscalations, collectOverdueOnboardingItems } = await import('./lifecycleEscalationService.js');
+            const escalationResult = await processLifecycleEscalations({
+                organizationId: workflow.organizationId,
+                workflow,
+                module: 'onboarding',
+                overdueItems: collectOverdueOnboardingItems(workflow, now),
+                now,
+            });
+            result.escalationsSent = (result.escalationsSent || 0) + escalationResult.escalationsSent;
+        }
 
         workflow.lastAutomationRunAt = now;
 
