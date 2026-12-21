@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * PDF-based Offer Letter templates — isolated from HTML template flow.
  */
@@ -12,6 +13,7 @@ import {
     buildOfferPlaceholderMap,
     applyPdfDateFormatting,
     amountToWordsINR,
+    formatOfferCurrency,
 } from '../helpers/offerPlaceholderResolver.js';
 import {
     extractPdfTextItems,
@@ -37,11 +39,57 @@ import logger from '../helpers/logger.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const FINANCIAL_TOKENS = new Set([
+    'salary', 'annualCTC', 'salaryWords', 'basicSalary', 'hra', 'specialAllowance',
+    'otherAllowance', 'grossSalary', 'employeePF', 'employeeESI', 'employerPF', 'employerESI',
+    'gratuity', 'totalDeductions', 'professionalTax', 'tds', 'totalCTC', 'totalCTCMonthly',
+    'bonus', 'netSalary',
+]);
+
+function isFinancialToken(token) {
+    return FINANCIAL_TOKENS.has(token.replace(/Annual$/, ''));
+}
+
+export function getPdfOfferInputFields(template) {
+    const pdf = template.pdfTemplate;
+    const customByToken = new Map((pdf?.customFields || []).map(field => [field.token, field]));
+    const inputs = new Map();
+    for (const { placeholderToken: token, label } of pdf?.fieldMappings || []) {
+        const custom = customByToken.get(token);
+        if (custom) inputs.set(token, { token, label: custom.label, type: custom.type, kind: 'custom' });
+        else if (isFinancialToken(token)) inputs.set(token, { token, label: label || token, type: token === 'salaryWords' ? 'text' : 'currency', kind: 'financial' });
+        else if (['noticePeriod', 'probationPeriod'].includes(token)) {
+            inputs.set(token, { token, label: label || token, type: 'text', kind: 'custom' });
+        }
+    }
+    return [...inputs.values()];
+}
+
+export function resolvePdfOfferInputs(template, payload, placeholderMap) {
+    const values = {};
+    const missing = [];
+    for (const field of getPdfOfferInputFields(template)) {
+        const raw = payload.pdfFieldValues?.[field.token];
+        const value = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+        const numeric = field.type === 'number' || field.type === 'currency';
+        const valid = value.length > 0 && value.length <= 250
+            && (!numeric || (/^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value))))
+            && (field.type !== 'date' || (/^\d{4}-\d{2}-\d{2}$/.test(value)
+                && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value));
+        if (valid) values[field.token] = value;
+        else missing.push({ token: field.token, label: field.label });
+        placeholderMap[`{{${field.token}}}`] = valid
+            ? (field.type === 'currency' ? formatOfferCurrency(Number(value)) : value)
+            : '';
+    }
+    return { values, missing };
+}
+
 export const PDF_TEMPLATE_FIELD_GROUPS = Object.freeze([
     {
         group: 'Candidate Information',
-        // Email intentionally excluded — company letterhead emails must stay static
-        fields: ['candidateName', 'phone'],
+        // Candidate email uses an explicit placeholder so letterhead text stays static.
+        fields: ['candidateName', 'candidateEmail', 'phone'],
     },
     {
         group: 'Job Information',
@@ -57,13 +105,16 @@ export const PDF_TEMPLATE_FIELD_GROUPS = Object.freeze([
             'employerPF', 'employerPFAnnual', 'employerESI', 'employerESIAnnual',
             'gratuity', 'gratuityAnnual', 'totalDeductions', 'totalDeductionsAnnual',
             'professionalTax', 'tds', 'totalCTC', 'totalCTCMonthly', 'probationPeriod', 'noticePeriod',
-            'workingHours', 'leaveEntitlement',
+            'workingHours', 'leaveEntitlement', 'bonus', 'netSalary', 'salary',
         ],
     },
 ]);
 
 export function listPdfTemplateFieldOptions() {
     const labelByToken = new Map(OFFER_PLACEHOLDER_DEFINITIONS.map((d) => [d.token, d.label]));
+    labelByToken.set('candidateEmail', 'Candidate Email');
+    labelByToken.set('bonus', 'Bonus');
+    labelByToken.set('netSalary', 'Net Salary');
     labelByToken.set('totalCTCMonthly', 'Total CTC (Monthly)');
     labelByToken.set('basicSalaryAnnual', 'Basic Salary (Annual)');
     labelByToken.set('hraAnnual', 'HRA (Annual)');
@@ -79,6 +130,7 @@ export function listPdfTemplateFieldOptions() {
         group: group.group,
         fields: group.fields.map((token) => ({
             token,
+            kind: isFinancialToken(token) ? 'financial' : 'automatic',
             label: labelByToken.get(token) || token,
             placeholderToken: `{{${token}}}`,
         })),
@@ -194,10 +246,11 @@ function runFieldDetection(extractedTextItems) {
     }
 
     const result = detectPdfFields(extractedTextItems);
+    const detectedFields = result.detections.filter(field => !isFinancialToken(field.placeholderToken));
     return {
-        detectedFields: result.detections,
+        detectedFields,
         detectionStatus: result.detectionStatus,
-        detectionSummary: result.summary,
+        detectionSummary: summarizeDetections(detectedFields),
     };
 }
 
@@ -271,9 +324,10 @@ async function generateFilledPdfFile({
     template,
     placeholderMap,
     fileName,
+    returnBytes = false,
 }) {
-    const pdfS3Key = template.pdfTemplate?.pdfS3Key;
-    if (!pdfS3Key) throw new Error('PDF template file not found in storage');
+    const pdfS3Key = extractS3Key(template.pdfTemplate?.pdfS3Key || template.pdfTemplate?.pdfUrl);
+    if (!pdfS3Key?.startsWith(`${organizationId}/pdf-templates/`)) throw new Error('PDF template file not found in storage');
 
     // Download template from S3
     const { GetObjectCommand } = await import('@aws-sdk/client-s3');
@@ -295,7 +349,9 @@ async function generateFilledPdfFile({
         mappings,
         placeholderMap,
         extractedTextItems,
+        clearMissing: true,
     });
+    if (returnBytes) return filled;
 
     const safeName = String(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
     const s3Key = buildS3Key('pdf-template', String(organizationId), `generated/${safeName}`);
@@ -408,7 +464,7 @@ export async function getPdfTemplateTextItems(organizationId, templateId) {
     const detection = !pdf?.isVerified && extractedTextItems.length
         ? runFieldDetection(extractedTextItems)
         : null;
-    const detectedFields = detection?.detectedFields || pdf?.detectedFields || [];
+    const detectedFields = detection?.detectedFields || (pdf?.detectedFields || []).filter(field => !isFinancialToken(field.placeholderToken));
     return {
         templateId: template._id,
         templateName: template.name,
@@ -421,12 +477,13 @@ export async function getPdfTemplateTextItems(organizationId, templateId) {
         detectedFields,
         verificationFields: buildVerificationFieldList(detectedFields),
         fieldMappings: template.pdfTemplate?.fieldMappings || [],
+        customFields: pdf?.customFields || [],
         pdfUrl: template.pdfTemplate?.pdfUrl,
         lastDetectionAt: template.pdfTemplate?.lastDetectionAt,
     };
 }
 
-export async function savePdfTemplateMappings(organizationId, templateId, mappings, actor, req) {
+export async function savePdfTemplateMappings(organizationId, templateId, mappings, actor, req, customFields) {
     await assertFeatureEnabled(organizationId, 'offerLetter', 'Offer letter');
     const template = await OfferLetterTemplate.findOne({
         _id: templateId,
@@ -442,10 +499,26 @@ export async function savePdfTemplateMappings(organizationId, templateId, mappin
     }
 
     const labelByToken = new Map(OFFER_PLACEHOLDER_DEFINITIONS.map((d) => [d.token, d.label]));
+    const definitions = customFields ?? template.pdfTemplate.customFields ?? [];
+    if (!Array.isArray(definitions) || definitions.length > 40) throw new Error('Invalid custom field definitions');
+    const normalizedFields = definitions.map(({ token, label, type }) => {
+        if (!/^custom_[a-z0-9_]{1,60}$/.test(token) || typeof label !== 'string' || !label.trim()
+            || label.length > 80 || !['text', 'date', 'number', 'currency'].includes(type) || labelByToken.has(token)) {
+            throw new Error('Each custom field needs a unique name and a valid type');
+        }
+        labelByToken.set(token, label.trim());
+        return { token, label: label.trim(), type };
+    });
+    const supported = new Set([...listPdfTemplateFieldOptions().flatMap(group => group.fields.map(field => field.token)),
+        ...OFFER_PLACEHOLDER_DEFINITIONS.map(field => field.token), ...normalizedFields.map(field => field.token)]);
     const extractedItems = template.pdfTemplate.extractedTextItems || [];
     const normalized = (mappings || [])
         .map((m) => normalizeSavedMapping(m, extractedItems, labelByToken))
         .filter(Boolean);
+    if (normalized.some(field => !supported.has(field.placeholderToken))
+        || normalizedFields.some(field => !normalized.some(mapping => mapping.placeholderToken === field.token))) {
+        throw new Error('Map each custom field to text in the PDF before saving');
+    }
 
     const configCheck = validatePdfMappingConfig(normalized, extractedItems);
     if (!configCheck.ok) {
@@ -461,6 +534,7 @@ export async function savePdfTemplateMappings(organizationId, templateId, mappin
         template.pdfTemplate.detectionStatus = detection.detectionStatus;
         template.pdfTemplate.lastDetectionAt = new Date();
     }
+    template.pdfTemplate.customFields = normalizedFields;
     template.pdfTemplate.fieldMappings = normalized;
     template.pdfTemplate.mappingsConfigured = true;
     template.pdfTemplate.isVerified = true;
@@ -526,17 +600,22 @@ export async function previewPdfOfferLetter({
         settings,
     });
 
+    const { missing } = resolvePdfOfferInputs(template, payload, placeholderMap);
     const validation = validatePdfTemplateMappings(template, placeholderMap);
-    if (!validation.ok) {
+    const missingFields = [...new Map([...validation.missing, ...missing].map(field => [field.token.replace(/^\{\{|\}\}$/g, ''), field])).values()];
+    if (payload.livePreview) {
+        const pdf = await generateFilledPdfFile({ organizationId, template, placeholderMap, returnBytes: true });
         return {
-            templateType: 'pdf',
-            templateId: template._id,
-            templateName: template.name,
-            isValid: false,
-            missingFields: validation.missing,
-            previewPdfUrl: null,
+            templateType: 'pdf', isValid: missingFields.length === 0, missingFields,
+            previewPdfBase64: Buffer.from(pdf).toString('base64'),
+            automaticFields: [
+                ['Candidate', 'candidateName'], ['Email', 'candidateEmail'], ['Phone', 'phone'],
+                ['Company', 'companyName'],
+            ].map(([label, token]) => ({ label, value: placeholderMap[`{{${token}}}`] || '' })),
+
         };
     }
+    if (missingFields.length) return { templateType: 'pdf', isValid: false, missingFields, previewPdfUrl: null };
 
     const pdf = await generateFilledPdfFile({
         organizationId,
@@ -579,6 +658,14 @@ export async function createOfferLetterFromPdfTemplate({
     if (!template) throw new Error('PDF offer template not found');
     assertPdfMappingsConfigured(template);
 
+    const source = payload.sourceOfferId ? await OfferLetter.findOne({
+        _id: payload.sourceOfferId, organizationId, candidateId, templateType: 'pdf',
+    }).lean() : null;
+    if (payload.sourceOfferId && (!source || !['Draft', 'Sent', 'Viewed', 'Countered', 'Declined', 'Expired'].includes(source.status))) {
+        throw new Error('This offer cannot be edited or revised');
+    }
+    const editDraft = source?.status === 'Draft';
+
     const defaultExpiryDays = settings.offerPolicy?.defaultExpiryDays ?? 7;
     const expiryDate = payload.expiryDate
         ? new Date(payload.expiryDate)
@@ -598,7 +685,9 @@ export async function createOfferLetterFromPdfTemplate({
         startDate: payload.startDate ? new Date(payload.startDate) : candidate.offerDetails?.startDate,
         expiryDate,
         status: 'Draft',
-        createdBy: actor?._id,
+        workingHours: payload.workingHours,
+        revisesOfferId: editDraft ? source.revisesOfferId : source?._id,
+        createdBy: editDraft ? source.createdBy : actor?._id,
         bodyHtml: '',
         // Carried on draft for placeholder resolution only (schema may strip unknown fields)
         noticePeriod: payload.noticePeriod,
@@ -606,9 +695,9 @@ export async function createOfferLetterFromPdfTemplate({
     };
 
     const lastVersion = await OfferLetter.findOne({ organizationId, candidateId }).sort({ version: -1 }).lean();
-    offerData.version = (lastVersion?.version || 0) + 1;
+    offerData.version = editDraft ? source.version : (lastVersion?.version || 0) + 1;
 
-    const draft = new OfferLetter(offerData);
+    let draft = new OfferLetter(offerData);
 
     const { placeholderMap } = await resolvePdfOfferContext({
         organizationId,
@@ -619,11 +708,15 @@ export async function createOfferLetterFromPdfTemplate({
         settings,
     });
 
+    const { values, missing } = resolvePdfOfferInputs(template, payload, placeholderMap);
+    draft.pdfFieldValues = values;
+    const annualCtc = values.annualCTC ?? values.salary ?? values.totalCTC;
+    if (annualCtc != null) draft.salary = Number(annualCtc);
     const validation = validatePdfTemplateMappings(template, placeholderMap);
-    if (!validation.ok) {
+    if (!validation.ok || missing.length) {
         const err = new Error('Missing offer information required by the PDF template');
         err.code = 'OFFER_PLACEHOLDER_MISSING';
-        err.missingFields = validation.missing;
+        err.missingFields = [...validation.missing, ...missing];
         throw err;
     }
 
@@ -631,7 +724,7 @@ export async function createOfferLetterFromPdfTemplate({
         organizationId,
         template,
         placeholderMap,
-        fileName: `offer-${candidateId}-v${draft.version}.pdf`,
+        fileName: `offer-${candidateId}-v${draft.version}-${randomUUID()}.pdf`,
     });
 
     draft.pdfUrl = pdf.pdfUrl;
@@ -642,21 +735,42 @@ export async function createOfferLetterFromPdfTemplate({
         actor: actor?._id,
     });
 
-    await draft.save();
+    if (editDraft) {
+        const updated = await OfferLetter.findOneAndUpdate(
+            { _id: source._id, organizationId, candidateId, status: 'Draft', updatedAt: source.updatedAt },
+            {
+                $set: {
+                    ...offerData,
+                    pdfFieldValues: draft.pdfFieldValues,
+                    pdfUrl: draft.pdfUrl,
+                    pdfFileName: draft.pdfFileName,
+                },
+                $push: { activityFeed: { action: 'offer_revised', description: 'Draft PDF regenerated', actor: actor?._id } },
+            },
+            { new: true, runValidators: true },
+        );
+        if (!updated) throw new Error('The draft changed while editing. Reopen the offer and try again.');
+        draft = updated;
+    } else {
+        await draft.save();
+    }
 
-    candidate.offerDetails = {
-        ...(candidate.offerDetails?.toObject?.() || candidate.offerDetails || {}),
-        position: draft.position,
-        startDate: draft.startDate,
-        salary: draft.salary,
-        benefits: draft.benefits,
-        offerLetter: { url: draft.pdfUrl, sentDate: null, expiryDate: draft.expiryDate },
-        status: 'Draft',
-    };
-    await candidate.save();
+    // A revision draft must not replace the candidate’s currently issued offer.
+    if (source?.status === 'Draft' ? !source.revisesOfferId : !source) {
+        candidate.offerDetails = {
+            ...(candidate.offerDetails?.toObject?.() || candidate.offerDetails || {}),
+            position: draft.position,
+            startDate: draft.startDate,
+            salary: draft.salary,
+            benefits: draft.benefits,
+            offerLetter: { url: draft.pdfUrl, sentDate: null, expiryDate: draft.expiryDate },
+            status: 'Draft',
+        };
+        await candidate.save();
+    }
 
     await logLifecycleAudit({
-        action: 'Create',
+        action: editDraft ? 'Update' : 'Create',
         entityType: 'Offer',
         entityId: draft._id,
         entityName: `Offer v${draft.version}`,

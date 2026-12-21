@@ -62,6 +62,7 @@ describe('pdfFieldDetector', () => {
             ['candidateName', '[YOUR FULL NAME]', 'high'],
             ['position', '[Target Job Title]', 'high'],
             ['phone', '[Phone Number]', 'high'],
+            ['candidateEmail', '[Professional Email]', 'high'],
             ['department', '{{department}}', 'high'],
         ]);
     });

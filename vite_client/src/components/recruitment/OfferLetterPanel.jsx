@@ -12,11 +12,7 @@ import LoadingSpinner from '../LoadingSpinner';
 import { CmBadge, CmButton, CmStat, statusTone } from '../corporateModern';
 import OfferLetterHtmlPreview, { OfferMissingFieldsAlert } from './OfferLetterHtmlPreview';
 
-/**
- * Offer Management — Corporate-Modern HR/recruitment view. Admin/HR-only
- * (never rendered on the public candidate portal). UI-only restyle; all
- * data loading and action handlers are unchanged.
- */
+/** Admin and HR offer management for a candidate. */
 const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
@@ -25,6 +21,7 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
     const [settings, setSettings] = useState(null);
     const [auditLogs, setAuditLogs] = useState([]);
     const [showCreate, setShowCreate] = useState(false);
+    const [sourceOffer, setSourceOffer] = useState(null);
     const [previewOffer, setPreviewOffer] = useState(null);
     const [createPreview, setCreatePreview] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
@@ -55,7 +52,10 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
         () => templates.filter((t) => t.isActive !== false && t.templateType === 'pdf'),
         [templates],
     );
-    const filteredTemplates = form.templateType === 'pdf' ? pdfTemplates : htmlTemplates;
+    const isPdf = form.templateType === 'pdf';
+    const filteredTemplates = isPdf ? pdfTemplates : htmlTemplates;
+    const selectedTemplate = filteredTemplates.find(template => template._id === form.templateId);
+    const pdfInputFields = selectedTemplate?.offerInputFields || [];
 
     const defaultExpiryDays = settings?.offerPolicy?.defaultExpiryDays ?? 7;
 
@@ -101,26 +101,27 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
         const expiry = new Date();
         expiry.setDate(expiry.getDate() + Number(defaultExpiryDays || 7));
         setForm({
-            templateType: 'html',
-            templateId: htmlTemplates.find((t) => t.isDefault)?._id || htmlTemplates[0]?._id || '',
-            position: candidate?.offerDetails?.position || candidate?.jobPostingId?.jobTitle || '',
-            department: candidate?.jobPostingId?.department || '',
-            salary: candidate?.offerDetails?.salary || '',
-            startDate: candidate?.offerDetails?.startDate
-                ? format(new Date(candidate.offerDetails.startDate), 'yyyy-MM-dd') : '',
-            expiryDate: format(expiry, 'yyyy-MM-dd'),
-            benefits: (candidate?.offerDetails?.benefits || []).join(', '),
+            templateType: sourceOffer?.templateType || 'html',
+            templateId: sourceOffer?.templateId || htmlTemplates.find((t) => t.isDefault)?._id || htmlTemplates[0]?._id || '',
+            position: sourceOffer?.position || candidate?.offerDetails?.position || candidate?.jobPostingId?.jobTitle || '',
+            department: sourceOffer?.department || candidate?.jobPostingId?.department || '',
+            salary: sourceOffer?.salary ?? candidate?.offerDetails?.salary ?? '',
+            startDate: (sourceOffer?.startDate || candidate?.offerDetails?.startDate)
+                ? format(new Date(sourceOffer?.startDate || candidate.offerDetails.startDate), 'yyyy-MM-dd') : '',
+            expiryDate: format(sourceOffer?.status === 'Draft' && sourceOffer?.expiryDate ? new Date(sourceOffer.expiryDate) : expiry, 'yyyy-MM-dd'),
+            benefits: (sourceOffer?.benefits || candidate?.offerDetails?.benefits || []).join(', '),
+            pdfFieldValues: sourceOffer?.pdfFieldValues || {},
             probationPeriod: candidate?.offerDetails?.probationPeriod || '',
             noticePeriod: '',
-            workingHours: '',
+            workingHours: sourceOffer?.workingHours || '',
             annualCTCInWords: '',
             employeeESI: '',
             gratuity: '',
         });
         setCreatePreview(null);
-    }, [showCreate, htmlTemplates, candidate, defaultExpiryDays]);
+    }, [showCreate, htmlTemplates, candidate, defaultExpiryDays, sourceOffer]);
 
-    const buildOfferPayload = () => ({
+    const offerPayload = useMemo(() => ({
         candidateId,
         templateId: form.templateId || undefined,
         position: form.position,
@@ -136,14 +137,55 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
         salaryWords: form.annualCTCInWords || undefined,
         employeeESI: form.employeeESI || undefined,
         gratuity: form.gratuity || undefined,
-    });
+        sourceOfferId: sourceOffer?._id,
+        pdfFieldValues: isPdf ? Object.fromEntries(
+            (selectedTemplate?.offerInputFields || []).map(({ token }) => [token, form.pdfFieldValues?.[token] ?? '']),
+        ) : undefined,
+    }), [candidateId, form, isPdf, selectedTemplate, sourceOffer]);
+
+    useEffect(() => {
+        if (!showCreate || !isPdf || !form.templateId) {
+            setPreviewLoading(false);
+            return;
+        }
+        const controller = new AbortController();
+        let objectUrl;
+        setPreviewLoading(true);
+        const timeout = window.setTimeout(async () => {
+            try {
+                const { data } = await axios.post(
+                    `${ADMIN_LIFECYCLE_ENDPOINT}/offers/preview`,
+                    { ...offerPayload, livePreview: true },
+                    { withCredentials: true, signal: controller.signal },
+                );
+                if (controller.signal.aborted) return;
+                const preview = data.data;
+                if (preview.previewPdfBase64) {
+                    const bytes = Uint8Array.from(atob(preview.previewPdfBase64), char => char.charCodeAt(0));
+                    objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+                }
+                setCreatePreview({ ...preview, previewPdfUrl: objectUrl });
+            } catch (error) {
+                if (!controller.signal.aborted) {
+                    setCreatePreview({ error: error.response?.data?.message || 'PDF preview could not be loaded.' });
+                }
+            } finally {
+                if (!controller.signal.aborted) setPreviewLoading(false);
+            }
+        }, 500);
+        return () => {
+            window.clearTimeout(timeout);
+            controller.abort();
+            if (objectUrl) URL.revokeObjectURL(objectUrl);
+        };
+    }, [showCreate, isPdf, form.templateId, offerPayload]);
 
     const previewCreateOffer = async () => {
         try {
             setPreviewLoading(true);
             const { data } = await axios.post(
                 `${ADMIN_LIFECYCLE_ENDPOINT}/offers/preview`,
-                buildOfferPayload(),
+                offerPayload,
                 { withCredentials: true },
             );
             if (!data.success) throw new Error(data.message);
@@ -186,11 +228,12 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
     const createOffer = async (event) => {
         event.preventDefault();
         const created = await runAction(
-            () => axios.post(`${ADMIN_LIFECYCLE_ENDPOINT}/offers`, buildOfferPayload(), { withCredentials: true }),
-            'Offer letter generated',
+            () => axios.post(`${ADMIN_LIFECYCLE_ENDPOINT}/offers`, offerPayload, { withCredentials: true }),
+            sourceOffer?.status === 'Draft' ? 'Draft PDF regenerated' : 'Offer letter generated',
         );
         if (created) {
             setShowCreate(false);
+            setSourceOffer(null);
             setCreatePreview(null);
         }
     };
@@ -250,7 +293,7 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                         <h2 className="mt-1 text-xl font-bold text-gray-800 sm:text-2xl">Candidate Offers</h2>
                         <p className="mt-1 text-sm text-gray-500">Generate, approve, and send offers to this candidate</p>
                     </div>
-                    <CmButton onClick={() => setShowCreate(true)} disabled={submitting}>
+                    <CmButton onClick={() => { setSourceOffer(null); setShowCreate(true); }} disabled={submitting}>
                         + New Offer
                     </CmButton>
                 </div>
@@ -307,8 +350,8 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                             <CmButton variant="outline" size="sm" onClick={() => setPreviewOffer((current) => (current?._id === offer._id ? null : offer))}>
                                                 <FaEye className="text-xs" /> {previewOffer?._id === offer._id ? 'Hide preview' : 'Preview'}
                                             </CmButton>
-                                            {offer.pdfUrl && (
-                                                <a href={offer.pdfUrl} target="_blank" rel="noopener noreferrer" className="cm-btn cm-btn--outline cm-btn--sm">
+                                            {(offer.pdfViewUrl || (offer.templateType !== 'pdf' && offer.pdfUrl)) && (
+                                                <a href={offer.pdfViewUrl || (offer.templateType !== 'pdf' ? offer.pdfUrl : undefined)} target="_blank" rel="noopener noreferrer" className="cm-btn cm-btn--outline cm-btn--sm">
                                                     <FaFilePdf className="text-xs" /> PDF
                                                 </a>
                                             )}
@@ -331,7 +374,15 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                                     {offer.status === 'Sent' || offer.status === 'Viewed' ? <><FaRedo className="text-xs" /> Resend</> : <><FaPaperPlane className="text-xs" /> Send</>}
                                                 </CmButton>
                                             )}
-                                            {offer.status === 'Countered' && (
+                                            {offer.templateType === 'pdf' && ['Draft', 'Sent', 'Viewed', 'Countered', 'Declined', 'Expired'].includes(offer.status) && (
+                                                <CmButton variant="outline" size="sm" disabled={submitting} onClick={() => {
+                                                    setSourceOffer(offer);
+                                                    setShowCreate(true);
+                                                }}>
+                                                    {offer.status === 'Draft' ? 'Edit draft' : 'Create revision'}
+                                                </CmButton>
+                                            )}
+                                            {offer.status === 'Countered' && offer.templateType !== 'pdf' && (
                                                 <CmButton
                                                     variant="outline"
                                                     size="sm"
@@ -390,7 +441,9 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                             >
                                                 <p className="cm-label mb-2">Offer preview — v{offer.version}</p>
                                                 {(offer.templateType === 'pdf' || (!offer.bodyHtml && offer.pdfUrl)) ? (
-                                                    <iframe title="Offer PDF preview" src={offer.pdfUrl} className="h-[420px] w-full rounded-lg border bg-white" />
+                                                    (offer.pdfViewUrl || (offer.templateType !== 'pdf' && offer.pdfUrl)) ? (
+                                                        <iframe title="Offer PDF preview" src={offer.pdfViewUrl || offer.pdfUrl} className="h-[420px] w-full rounded-lg border bg-white" />
+                                                    ) : <p className="text-sm text-slate-600">PDF preview unavailable.</p>
                                                 ) : (
                                                     <OfferLetterHtmlPreview html={offer.bodyHtml} />
                                                 )}
@@ -470,13 +523,14 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                             onClick={(e) => e.stopPropagation()}
                         >
                             <h2 id="generate-offer-title" className="shrink-0 border-b border-slate-100 px-5 py-3 text-lg font-semibold text-gray-800 sm:px-6">
-                                Generate Offer Letter
+                                {sourceOffer?.status === 'Draft' ? 'Edit offer draft' : sourceOffer ? 'Revise offer letter' : 'Generate Offer Letter'}
                             </h2>
                             <form onSubmit={createOffer} className="min-h-0 space-y-3.5 overflow-y-auto overscroll-contain p-5 sm:p-6">
                                 <label className="block text-sm">
                                     <span className="cm-label mb-1 block">Template type</span>
                                     <select
                                         value={form.templateType}
+                                        disabled={Boolean(sourceOffer)}
                                         onChange={(e) => {
                                             const templateType = e.target.value;
                                             const pool = templateType === 'pdf' ? pdfTemplates : htmlTemplates;
@@ -484,6 +538,7 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                                 ...p,
                                                 templateType,
                                                 templateId: pool.find((t) => t.isDefault)?._id || pool[0]?._id || '',
+                                                pdfFieldValues: {},
                                             }));
                                             setCreatePreview(null);
                                         }}
@@ -495,7 +550,7 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                 </label>
                                 <label className="block text-sm">
                                     <span className="cm-label mb-1 block">Template</span>
-                                    <select value={form.templateId} onChange={(e) => { setForm((p) => ({ ...p, templateId: e.target.value })); setCreatePreview(null); }} className="cm-select w-full">
+                                    <select value={form.templateId} onChange={(e) => { setForm((p) => ({ ...p, templateId: e.target.value, pdfFieldValues: {} })); setCreatePreview(null); }} className="cm-select w-full">
                                         {filteredTemplates.length === 0 ? (
                                             <option value="">No {form.templateType === 'pdf' ? 'PDF' : 'HTML'} templates available</option>
                                         ) : filteredTemplates.map((t) => (
@@ -511,39 +566,74 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                     <span className="cm-label mb-1 block">Department</span>
                                     <input value={form.department} onChange={(e) => setForm((p) => ({ ...p, department: e.target.value }))} className="cm-input w-full" />
                                 </label>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Annual CTC (INR)</span>
-                                    <input type="number" min="0" value={form.salary} onChange={(e) => setForm((p) => ({ ...p, salary: e.target.value }))} className="cm-input w-full" />
-                                </label>
-                                <label className="block text-sm">
-                                    <span className="cm-label mb-1 block">Annual CTC in words</span>
-                                    <input
-                                        value={form.annualCTCInWords}
-                                        onChange={(e) => setForm((p) => ({ ...p, annualCTCInWords: e.target.value }))}
-                                        className="cm-input w-full"
-                                        placeholder="Auto from CTC if blank (e.g. Five Lakh Rupees Only)"
-                                    />
-                                </label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Employee ESI</span>
-                                        <input
-                                            value={form.employeeESI}
-                                            onChange={(e) => setForm((p) => ({ ...p, employeeESI: e.target.value }))}
-                                            className="cm-input w-full"
-                                            placeholder="Auto from CTC if blank"
-                                        />
-                                    </label>
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Gratuity</span>
-                                        <input
-                                            value={form.gratuity}
-                                            onChange={(e) => setForm((p) => ({ ...p, gratuity: e.target.value }))}
-                                            className="cm-input w-full"
-                                            placeholder="Auto from CTC if blank"
-                                        />
-                                    </label>
-                                </div>
+                                {isPdf ? (
+                                    <div className="space-y-3">
+                                        {['financial', 'custom'].map(kind => {
+                                            const fields = pdfInputFields.filter(field => field.kind === kind);
+                                            if (!fields.length) return null;
+                                            return (
+                                                <fieldset key={kind} className="grid gap-3 rounded-xl border border-slate-200 p-3 sm:grid-cols-2">
+                                                    <legend className="px-1 text-sm font-semibold">
+                                                        {kind === 'financial' ? 'Compensation (INR)' : 'Template fields'}
+                                                    </legend>
+                                                    {fields.map(field => (
+                                                        <label key={field.token} className="block text-sm">
+                                                            <span className="cm-label mb-1 block">{field.label}</span>
+                                                            <input
+                                                                type={field.type === 'currency' ? 'number' : field.type}
+                                                                min={['currency', 'number'].includes(field.type) ? '0' : undefined}
+                                                                step={['currency', 'number'].includes(field.type) ? 'any' : undefined}
+                                                                value={form.pdfFieldValues?.[field.token] ?? ''}
+                                                                onChange={event => setForm(previous => ({
+                                                                    ...previous,
+                                                                    pdfFieldValues: { ...previous.pdfFieldValues, [field.token]: event.target.value },
+                                                                }))}
+                                                                className="cm-input w-full"
+                                                                required
+                                                            />
+                                                        </label>
+                                                    ))}
+                                                </fieldset>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Annual CTC (INR)</span>
+                                            <input type="number" min="0" value={form.salary} onChange={(e) => setForm((p) => ({ ...p, salary: e.target.value }))} className="cm-input w-full" />
+                                        </label>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Annual CTC in words</span>
+                                            <input
+                                                value={form.annualCTCInWords}
+                                                onChange={(e) => setForm((p) => ({ ...p, annualCTCInWords: e.target.value }))}
+                                                className="cm-input w-full"
+                                                placeholder="Auto from CTC if blank (e.g. Five Lakh Rupees Only)"
+                                            />
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <label className="block text-sm">
+                                                <span className="cm-label mb-1 block">Employee ESI</span>
+                                                <input
+                                                    value={form.employeeESI}
+                                                    onChange={(e) => setForm((p) => ({ ...p, employeeESI: e.target.value }))}
+                                                    className="cm-input w-full"
+                                                    placeholder="Auto from CTC if blank"
+                                                />
+                                            </label>
+                                            <label className="block text-sm">
+                                                <span className="cm-label mb-1 block">Gratuity</span>
+                                                <input
+                                                    value={form.gratuity}
+                                                    onChange={(e) => setForm((p) => ({ ...p, gratuity: e.target.value }))}
+                                                    className="cm-input w-full"
+                                                    placeholder="Auto from CTC if blank"
+                                                />
+                                            </label>
+                                        </div>
+                                    </>
+                                )}
                                 <div className="grid grid-cols-2 gap-3">
                                     <label className="block text-sm">
                                         <span className="cm-label mb-1 block">Start date</span>
@@ -558,22 +648,36 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                     <span className="cm-label mb-1 block">Benefits (comma-separated)</span>
                                     <input value={form.benefits} onChange={(e) => setForm((p) => ({ ...p, benefits: e.target.value }))} className="cm-input w-full" />
                                 </label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Probation period</span>
-                                        <input value={form.probationPeriod} onChange={(e) => setForm((p) => ({ ...p, probationPeriod: e.target.value }))} className="cm-input w-full" placeholder="e.g. 6 months" />
-                                    </label>
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Notice period</span>
-                                        <input value={form.noticePeriod} onChange={(e) => setForm((p) => ({ ...p, noticePeriod: e.target.value }))} className="cm-input w-full" placeholder="From policy if blank" />
-                                    </label>
-                                    <label className="block text-sm">
-                                        <span className="cm-label mb-1 block">Working hours</span>
-                                        <input value={form.workingHours} onChange={(e) => setForm((p) => ({ ...p, workingHours: e.target.value }))} className="cm-input w-full" placeholder="From org if blank" />
-                                    </label>
-                                </div>
-                                {createPreview && (
+                                {!isPdf && (
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Probation period</span>
+                                            <input value={form.probationPeriod} onChange={(e) => setForm((p) => ({ ...p, probationPeriod: e.target.value }))} className="cm-input w-full" placeholder="e.g. 6 months" />
+                                        </label>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Notice period</span>
+                                            <input value={form.noticePeriod} onChange={(e) => setForm((p) => ({ ...p, noticePeriod: e.target.value }))} className="cm-input w-full" placeholder="From policy if blank" />
+                                        </label>
+                                        <label className="block text-sm">
+                                            <span className="cm-label mb-1 block">Working hours</span>
+                                            <input value={form.workingHours} onChange={(e) => setForm((p) => ({ ...p, workingHours: e.target.value }))} className="cm-input w-full" placeholder="From org if blank" />
+                                        </label>
+                                    </div>
+                                )}
+                                {isPdf && previewLoading && <p role="status" className="text-sm text-slate-600">Updating PDF preview…</p>}
+                                {isPdf && createPreview?.error && <p role="alert" className="text-sm text-red-700">{createPreview.error}</p>}
+                                {createPreview && !createPreview.error && (
                                     <div className="space-y-3 rounded-xl p-4" style={{ background: 'var(--cm-surface-low)', border: '1px solid rgba(113,121,116,0.12)' }}>
+                                        {isPdf && createPreview.automaticFields?.some(field => field.value) && (
+                                            <dl className="grid gap-2 text-xs sm:grid-cols-2">
+                                                {createPreview.automaticFields.filter(field => field.value).map(field => (
+                                                    <div key={field.label} className="min-w-0">
+                                                        <dt className="font-semibold text-slate-700">{field.label}</dt>
+                                                        <dd className="break-all text-slate-600">{field.value}</dd>
+                                                    </div>
+                                                ))}
+                                            </dl>
+                                        )}
                                         <OfferMissingFieldsAlert missingFields={createPreview.missingFields} />
                                         {(createPreview.templateType === 'pdf' || form.templateType === 'pdf') && createPreview.previewPdfUrl ? (
                                             <iframe title="Offer PDF preview" src={createPreview.previewPdfUrl} className="h-[480px] w-full rounded-lg border bg-white" />
@@ -584,11 +688,11 @@ const OfferLetterPanel = ({ candidateId, candidate, onRefresh }) => {
                                 )}
                                 <div className="flex justify-end gap-2 pt-2" style={{ borderTop: '1px solid rgba(113,121,116,0.12)' }}>
                                     <CmButton variant="secondary" type="button" onClick={() => setShowCreate(false)}>Cancel</CmButton>
-                                    <CmButton variant="outline" type="button" disabled={previewLoading || submitting} onClick={previewCreateOffer}>
+                                    {!isPdf && <CmButton variant="outline" type="button" disabled={previewLoading || submitting} onClick={previewCreateOffer}>
                                         {previewLoading ? 'Previewing...' : 'Preview'}
-                                    </CmButton>
-                                    <CmButton type="submit" disabled={submitting || (createPreview && !createPreview.isValid)}>
-                                        {submitting ? 'Generating...' : 'Generate'}
+                                    </CmButton>}
+                                    <CmButton type="submit" disabled={submitting || (isPdf && (!createPreview?.isValid || previewLoading)) || (!isPdf && createPreview && !createPreview.isValid)}>
+                                        {submitting ? 'Generating...' : sourceOffer?.status === 'Draft' ? 'Save draft' : 'Generate'}
                                     </CmButton>
                                 </div>
                             </form>

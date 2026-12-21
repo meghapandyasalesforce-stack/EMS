@@ -18,7 +18,6 @@ export const REQUIRED_PDF_MAPPING_TOKENS = Object.freeze([
 /** Tokens that must never be auto-detected or replaced in PDF templates (e.g. company letterhead). */
 export const PDF_EXCLUDED_MAPPING_TOKENS = Object.freeze([
     'email',
-    'candidateEmail',
 ]);
 
 export function isPdfExcludedMappingToken(token) {

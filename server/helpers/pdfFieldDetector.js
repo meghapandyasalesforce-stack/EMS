@@ -361,6 +361,12 @@ const EXPLICIT_PLACEHOLDER_TOKENS = new Map([
     ]),
     ['your full name', 'candidateName'],
     ['your name', 'candidateName'],
+    ['email', 'candidateEmail'],
+    ['candidate email', 'candidateEmail'],
+    ['candidateemail', 'candidateEmail'],
+    ['applicant email', 'candidateEmail'],
+    ['professional email', 'candidateEmail'],
+    ['your email', 'candidateEmail'],
     ['target job title', 'position'],
     ['offered position', 'position'],
 ]);
@@ -941,7 +947,7 @@ export function buildVerificationFieldList(detections = []) {
     });
 
     for (const detection of sorted) {
-        if (detection.placeholderToken === 'email' || detection.placeholderToken === 'candidateEmail') continue;
+        if (detection.placeholderToken === 'email') continue;
         const key = detection.itemKey
             || `${detection.placeholderToken}|${detection.page}|${detection.x}|${detection.y}|${detection.sourceText}`;
         if (seenKeys.has(key)) continue;

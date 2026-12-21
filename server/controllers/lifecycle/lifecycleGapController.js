@@ -1,3 +1,4 @@
+import { getPdfOfferInputFields } from '../../services/offerPdfTemplateService.js';
 import { getOrganizationId } from '../../helpers/organizationHelper.js';
 import { OffboardingWorkflow, OnboardingWorkflow } from '../../models/onboarding.model.js';
 import {
@@ -85,7 +86,9 @@ async function loadOffboardingWorkflow(organizationId, workflowId) {
 export const getOfferTemplates = async (req, res) => {
     try {
         const templates = await listOfferTemplates(orgId(req));
-        return res.json({ success: true, data: templates });
+        return res.json({ success: true, data: templates.map(template => (
+            template.templateType === 'pdf' ? { ...template, offerInputFields: getPdfOfferInputFields(template) } : template
+        )) });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }

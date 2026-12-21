@@ -23,6 +23,7 @@ import { getOrCreateLifecycleSettings, isFeatureEnabled, assertFeatureEnabled } 
 import { logLifecycleAudit } from './lifecycleAuditService.js';
 import { notify } from '../helpers/notificationManager.js';
 import logger from '../helpers/logger.js';
+import { getSignedUrl, extractS3Key } from '../helpers/storageHelper.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LIFECYCLE_LETTERS_DIR = path.join(__dirname, '../uploads/lifecycle-letters');
@@ -232,6 +233,8 @@ export async function createOfferLetter({
         });
     }
 
+    if (payload.sourceOfferId) throw new Error('A PDF revision requires a PDF template');
+
     const defaultExpiryDays = settings.offerPolicy?.defaultExpiryDays ?? 7;
     const expiryDate = payload.expiryDate
         ? new Date(payload.expiryDate)
@@ -372,6 +375,12 @@ export async function sendOfferToCandidate(organizationId, offerId, actor) {
         candidate.status = 'Offer Extended';
         candidate.stage = 'Offer';
         candidate.offerDetails = candidate.offerDetails || {};
+        if (offer.revisesOfferId) {
+            candidate.offerDetails.position = offer.position;
+            candidate.offerDetails.salary = offer.salary;
+            candidate.offerDetails.startDate = offer.startDate;
+            candidate.offerDetails.benefits = offer.benefits;
+        }
         candidate.offerDetails.status = 'Sent';
         candidate.offerDetails.offerLetter = {
             url: offer.pdfUrl,
@@ -419,7 +428,14 @@ export async function getOfferByPortalToken(token) {
         offer.viewedAt = new Date();
         await offer.save();
     }
-    return normalizeRichHtmlFields(offer.toObject?.() || offer);
+    const result = normalizeRichHtmlFields(offer.toObject?.() || offer);
+    if (offer.templateType === 'pdf') {
+        const key = extractS3Key(offer.pdfUrl);
+        result.pdfUrl = key?.startsWith(`${offer.organizationId}/pdf-templates/generated/`)
+            ? await getSignedUrl(key)
+            : null;
+    }
+    return result;
 }
 
 export async function respondToOfferPortal({ token, action, signatureData, ipAddress, notes, counterOffer }) {
@@ -443,9 +459,11 @@ export async function respondToOfferPortal({ token, action, signatureData, ipAdd
             changedAt: new Date(),
             changeNotes: 'Candidate counter-offer',
         });
-        if (counterOffer?.salary != null) offer.salary = Number(counterOffer.salary);
-        if (counterOffer?.startDate) offer.startDate = new Date(counterOffer.startDate);
-        if (counterOffer?.benefits) offer.benefits = counterOffer.benefits;
+        if (offer.templateType !== 'pdf') {
+            if (counterOffer?.salary != null) offer.salary = Number(counterOffer.salary);
+            if (counterOffer?.startDate) offer.startDate = new Date(counterOffer.startDate);
+            if (counterOffer?.benefits) offer.benefits = counterOffer.benefits;
+        }
         offer.status = 'Countered';
         offer.respondedAt = new Date();
         offer.responseNotes = notes || counterOffer?.notes || 'Candidate submitted a counter-offer';
@@ -520,6 +538,9 @@ export async function respondToOfferPortal({ token, action, signatureData, ipAdd
 export async function reviseCounteredOffer(organizationId, offerId, payload, actor) {
     const offer = await OfferLetter.findOne({ _id: offerId, organizationId });
     if (!offer) throw new Error('Offer not found');
+    if (offer.templateType === 'pdf') {
+        throw new Error('Open the PDF offer editor to revise and regenerate this offer');
+    }
     if (offer.status !== 'Countered' && offer.status !== 'Draft') {
         throw new Error('Only Countered or Draft offers can be revised this way');
     }
@@ -554,7 +575,18 @@ export async function reviseCounteredOffer(organizationId, offerId, payload, act
 
 export async function listOffersForCandidate(organizationId, candidateId) {
     const offers = await OfferLetter.find({ organizationId, candidateId }).sort({ version: -1 }).lean();
-    return offers.map((offer) => normalizeRichHtmlFields(offer));
+    return Promise.all(offers.map(async (offer) => {
+        const result = normalizeRichHtmlFields(offer);
+        const key = extractS3Key(offer.pdfUrl);
+        if (offer.templateType === 'pdf' && key?.startsWith(`${organizationId}/pdf-templates/generated/`)) {
+            try {
+                result.pdfViewUrl = await getSignedUrl(key);
+            } catch (error) {
+                logger.warn('Could not prepare an offer PDF link', { offerId: offer._id, error: error.message });
+            }
+        }
+        return result;
+    }));
 }
 
 export async function deleteOfferLetter(organizationId, offerId, actor, req) {

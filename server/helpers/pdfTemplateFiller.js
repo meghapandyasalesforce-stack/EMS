@@ -392,6 +392,7 @@ export async function fillPdfTemplateMappings({
     mappings = [],
     placeholderMap = {},
     extractedTextItems = [],
+    clearMissing = false,
 }) {
     const pdfDoc = await PDFDocument.load(templatePdfBytes, { ignoreEncryption: true });
     const fonts = {
@@ -437,7 +438,7 @@ export async function fillPdfTemplateMappings({
 
         const sourceText = String(mapping.sourceText || mapping.searchText || '').trim();
         const value = resolveMappingValue(mapping, placeholderMap);
-        if (!value) continue;
+        if (!value && !clearMissing) continue;
 
         const sourceNorm = adaptReplacementToSource(sourceText, sourceText);
         if (sourceText && (value === sourceText || value === sourceNorm)) continue;
@@ -518,7 +519,7 @@ export async function fillPdfTemplateMappings({
             });
         }
 
-        page.drawText(plan.value, {
+        if (plan.value) page.drawText(plan.value, {
             x: plan.drawX,
             y: plan.drawY,
             size: plan.fontSize,

@@ -101,6 +101,7 @@ export const putPdfTemplateMappings = async (req, res) => {
             req.body.mappings,
             actor(req),
             req,
+            req.body.customFields,
         );
         return res.json({ success: true, data: template, message: 'Template confirmed' });
     } catch (error) {

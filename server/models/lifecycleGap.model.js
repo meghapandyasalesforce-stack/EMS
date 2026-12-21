@@ -96,6 +96,13 @@ const offerLetterTemplateSchema = new mongoose.Schema({
         required() { return this.templateType !== 'pdf'; },
     },
     pdfTemplate: {
+        pdfS3Key: String,
+        customFields: [{
+            _id: false,
+            token: String,
+            label: String,
+            type: { type: String, enum: ['text', 'date', 'number', 'currency'] },
+        }],
         pdfUrl: String,
         pdfFileName: String,
         originalFileName: String,
@@ -145,6 +152,9 @@ const offerLetterSchema = new mongoose.Schema({
     position: String,
     department: String,
     salary: Number,
+    pdfFieldValues: { type: Map, of: String },
+    revisesOfferId: { type: mongoose.Schema.Types.ObjectId, ref: 'OfferLetter' },
+    workingHours: String,
     currency: { type: String, default: 'INR' },
     benefits: [String],
     startDate: Date,
