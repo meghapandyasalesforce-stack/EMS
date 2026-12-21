@@ -455,26 +455,6 @@ const DocumentsAndIdPage = () => {
                 </div>
               )}
             </div>
-            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm min-w-0">
-              <h3 className="mb-2 border-l-4 border-[#20C997] pl-3 text-2xl font-semibold text-slate-900">Data Privacy & Security</h3>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div>
-                  <FaShieldAlt className="mb-2 text-[#20C997]" />
-                  <p className="font-semibold text-slate-800">AES-256 Encryption</p>
-                  <p className="text-sm text-slate-500">All uploaded files are encrypted using enterprise-grade standards.</p>
-                </div>
-                <div>
-                  <FaClock className="mb-2 text-[#20C997]" />
-                  <p className="font-semibold text-slate-800">Retention Policy</p>
-                  <p className="text-sm text-slate-500">Documents are retained based on compliance and policy timelines.</p>
-                </div>
-                <div>
-                  <FaClipboardList className="mb-2 text-[#20C997]" />
-                  <p className="font-semibold text-slate-800">Access Logs</p>
-                  <p className="text-sm text-slate-500">Every preview/download is logged in your security audit trail.</p>
-                </div>
-              </div>
-            </div>
           </div>
 
           <aside className="grid min-w-0 content-start gap-2">
@@ -482,19 +462,22 @@ const DocumentsAndIdPage = () => {
               <h2 className="mb-2 text-xl font-semibold text-slate-900">Digital Employee ID</h2>
               {idCard ? (
                 <>
-                  <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-2">
-                    <PaarsivIdCard
-                      size="mini"
-                      name={idCard.employeeId?.name}
-                      lastName={idCard.employeeId?.lastName}
-                      jobTitle={idCard.employeeId?.jobTitle || idCard.employeeId?.position || 'Employee'}
-                      employeeId={idCard.employeeId?.employeeId}
-                      cardNumber={idCard.cardNumber}
-                      photoUrl={idCardProfilePhoto}
-                      profilePhoto={idCard.employeeId?.profilePhoto || idCard.employeeId?.profilePicture}
-                      userId={idCard.employeeId?._id || idCard.employeeId?.id}
-                    />
-                  </div>
+                  <details className="rounded-xl bg-slate-50 px-3 py-2">
+                    <summary className="cursor-pointer text-sm font-semibold text-[#08785e]">Preview ID card</summary>
+                    <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-2">
+                      <PaarsivIdCard
+                        size="mini"
+                        name={idCard.employeeId?.name}
+                        lastName={idCard.employeeId?.lastName}
+                        jobTitle={idCard.employeeId?.jobTitle || idCard.employeeId?.position || 'Employee'}
+                        employeeId={idCard.employeeId?.employeeId}
+                        cardNumber={idCard.cardNumber}
+                        photoUrl={idCardProfilePhoto}
+                        profilePhoto={idCard.employeeId?.profilePhoto || idCard.employeeId?.profilePicture}
+                        userId={idCard.employeeId?._id || idCard.employeeId?.id}
+                      />
+                    </div>
+                  </details>
                   <dl className="mt-2 space-y-1 text-sm">
                     {idCard.employeeId?.department && (
                       <div className="flex justify-between gap-3">
@@ -522,6 +505,29 @@ const DocumentsAndIdPage = () => {
                 <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No ID card found. Please contact HR.</p>
               )}
             </section>
+          </aside>
+        </div>
+        <div className="hrms-main-rail items-stretch! gap-2!">
+            <div className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm min-w-0">
+              <h3 className="mb-2 border-l-4 border-[#20C997] pl-3 text-2xl font-semibold text-slate-900">Data Privacy & Security</h3>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div>
+                  <FaShieldAlt className="mb-2 text-[#20C997]" />
+                  <p className="font-semibold text-slate-800">AES-256 Encryption</p>
+                  <p className="text-sm text-slate-500">All uploaded files are encrypted using enterprise-grade standards.</p>
+                </div>
+                <div>
+                  <FaClock className="mb-2 text-[#20C997]" />
+                  <p className="font-semibold text-slate-800">Retention Policy</p>
+                  <p className="text-sm text-slate-500">Documents are retained based on compliance and policy timelines.</p>
+                </div>
+                <div>
+                  <FaClipboardList className="mb-2 text-[#20C997]" />
+                  <p className="font-semibold text-slate-800">Access Logs</p>
+                  <p className="text-sm text-slate-500">Every preview/download is logged in your security audit trail.</p>
+                </div>
+              </div>
+            </div>
             <div className="rounded-2xl bg-gradient-to-br from-[#0a8f6c] to-[#006D4E] p-3 text-white shadow-sm">
               <p className="text-lg font-semibold leading-tight">Need help with your documents?</p>
               <p className="mt-2 text-sm text-white/85">
@@ -535,7 +541,6 @@ const DocumentsAndIdPage = () => {
                 <FaHeadset /> Chat with HR
               </button>
             </div>
-          </aside>
         </div>
       </div>
 
