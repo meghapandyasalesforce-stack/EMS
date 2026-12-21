@@ -162,6 +162,32 @@
   }
 }
 
+@media (max-width: 767px) {
+  .ats-ui.ats-inbox-page .ats-page {
+    padding-top: 0.5rem;
+  }
+
+  .ats-ui.ats-inbox-page .ats-page-inner,
+  .ats-ui.ats-inbox-page .ats-page-header {
+    gap: 0.5rem;
+  }
+
+  .ats-ui.ats-inbox-page .rec-hub__crumb,
+  .ats-ui.ats-inbox-page .ats-eyebrow {
+    display: none;
+  }
+
+  .ats-ui.ats-inbox-page .ats-back {
+    align-self: flex-start;
+    min-height: 2.75rem;
+    margin-bottom: 0;
+  }
+
+  .ats-ui.ats-inbox-page .ats-page-subtitle {
+    margin-top: 0.25rem;
+  }
+}
+
 .ats-ui .ats-page-inner--narrow {
   max-width: 960px;
 }
