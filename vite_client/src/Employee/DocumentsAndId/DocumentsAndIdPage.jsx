@@ -5,7 +5,6 @@ import {
   FaSearch,
   FaDownload,
   FaShareAlt,
-  FaExclamationTriangle,
   FaEye,
   FaShieldAlt,
   FaClock,
@@ -48,6 +47,7 @@ const DocumentsAndIdPage = () => {
 
   const [loading, setLoading] = useState(true);
   const [documents, setDocuments] = useState([]);
+  const [search, setSearch] = useState('');
   const [idCard, setIdCard] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [deleteDoc, setDeleteDoc] = useState(null);
@@ -120,19 +120,24 @@ const DocumentsAndIdPage = () => {
 
   const isHrPolicyDocument = isHrSharedDocument;
 
+  const searchTerm = search.trim().toLowerCase();
+  const matchesSearch = useCallback((doc) => (
+    [doc.name, doc.category].some((value) => String(value || '').toLowerCase().includes(searchTerm))
+  ), [searchTerm]);
+
   const myUploadedDocs = useMemo(() => {
     return (documents || [])
-      .filter((doc) => isOwnDocument(doc))
+      .filter((doc) => isOwnDocument(doc) && matchesSearch(doc))
       // Hide superseded/replaced files; keep Rejected so status is still visible
       .filter((doc) => doc.isActive !== false || doc.approvalStatus === 'Rejected')
       .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  }, [documents, isOwnDocument]);
+  }, [documents, isOwnDocument, matchesSearch]);
 
   const policyDocs = useMemo(() => {
     return (documents || [])
-      .filter((doc) => isHrSharedDocument(doc))
+      .filter((doc) => isHrSharedDocument(doc) && matchesSearch(doc))
       .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
-  }, [documents, isHrSharedDocument]);
+  }, [documents, isHrSharedDocument, matchesSearch]);
 
   const recentlyUpdatedDocs = useMemo(() => {
     return [...myUploadedDocs, ...policyDocs]
@@ -299,7 +304,10 @@ const DocumentsAndIdPage = () => {
             <div className="relative w-full lg:max-w-sm lg:shrink-0">
               <FaSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
-                type="text"
+                type="search"
+                aria-label="Search documents"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search documents..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 text-sm outline-none transition focus:border-[#20C997]/40 focus:ring-2 focus:ring-[#20C997]/20"
               />
@@ -308,94 +316,15 @@ const DocumentsAndIdPage = () => {
         </div>
 
         <div className="hrms-main-rail">
-          <div className="contents min-w-0 lg:block lg:space-y-6">
-            <div className="order-1 grid min-w-0 grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-2">
-              <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-                <span className="inline-flex rounded-full bg-[#20C997]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#0a8f6c]">
-                  Company Identity
-                </span>
-                <h2 className="mt-2 text-3xl font-semibold text-slate-900">Digital Employee ID</h2>
-                {idCard ? (
-                  <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4">
-                    <div className="mb-3 flex items-center gap-3">
-                      {idCardProfilePhoto ? (
-                        <img
-                          src={idCardProfilePhoto}
-                          alt="Employee"
-                          className="h-16 w-16 rounded-lg object-cover"
-                        />
-                      ) : (
-                        <div className="h-16 w-16 rounded-lg bg-slate-200" />
-                      )}
-                      <div>
-                        <p className="font-semibold text-slate-900">
-                          {idCard.employeeId?.name} {idCard.employeeId?.lastName}
-                        </p>
-                        <p className="text-sm text-slate-500">{idCard.employeeId?.employeeId || '--'}</p>
-                        <p className="text-xs text-slate-400">{idCard.employeeId?.department || '--'}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="text-slate-500">Valid until</span>
-                      <span className="font-semibold text-slate-700">
-                        {idCard.expiresAt ? new Date(idCard.expiresAt).toLocaleDateString() : 'N/A'}
-                      </span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-600">
-                    No ID card found. Please contact HR/admin.
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-2xl font-semibold text-slate-900">Recently Updated</h2>
-                  <button
-                    type="button"
-                    onClick={() => companyDocsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                    className="text-sm font-semibold text-[#0a8f6c] hover:text-[#086d56]"
-                  >
-                    View Company Docs
-                  </button>
-                </div>
-                {recentlyUpdatedDocs.length === 0 ? (
-                  <p className="text-sm text-slate-500">No documents available.</p>
-                ) : (
-                  <div className="space-y-3">
-                    {recentlyUpdatedDocs.map((doc) => (
-                      <div key={doc._id} className="rounded-xl border border-slate-100 p-3">
-                        <p className="truncate font-semibold text-slate-800">{doc.name}</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {formatBytes(doc.fileSize)} • Updated {new Date(doc.updatedAt || doc.createdAt).toLocaleDateString()}
-                        </p>
-                        <div className="mt-3 flex gap-1 justify-end">
-                          <button type="button" onClick={() => handlePreviewDocument(doc)} title="Preview" className="p-2 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-[#0a8f6c] transition">
-                            <FaEye className="w-4 h-4" />
-                          </button>
-                          <button type="button" onClick={() => handleDownloadDocument(doc)} title="Download" className="p-2 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-[#0a8f6c] transition">
-                            <FaDownload className="w-4 h-4" />
-                          </button>
-                          {isOwnDocument(doc) && canEmployeeDeleteOwnDocument(doc) && (
-                            <button type="button" onClick={() => setDeleteDoc(doc)} title="Delete" className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
-                              <FaTrash className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="order-2 min-w-0 rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-center shadow-sm">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[#20C997]/15 text-[#0a8f6c]">
+          <div className="min-w-0 space-y-4 sm:space-y-6">
+            <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-dashed border-slate-300 bg-white p-4 shadow-sm">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#20C997]/15 text-[#0a8f6c]">
                 <FaUpload />
               </div>
-              <h3 className="text-xl font-semibold text-slate-900">Upload New Document</h3>
-              <p className="mt-1 text-sm text-slate-500">Drag & drop or click to browse (PDF, PNG, JPG up to 10MB)</p>
+              <div className="min-w-0 flex-1 basis-40">
+                <h2 className="text-base font-semibold text-slate-900">Upload New Document</h2>
+                <p className="text-sm text-slate-600">PDF, PNG, JPG, or Word up to 10 MB</p>
+              </div>
               <input
                 ref={uploadInputRef}
                 type="file"
@@ -407,17 +336,56 @@ const DocumentsAndIdPage = () => {
                 type="button"
                 disabled={uploading}
                 onClick={() => uploadInputRef.current?.click()}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#20C997] to-[#0a8f6c] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                className="inline-flex w-full justify-center sm:w-auto items-center gap-2 rounded-lg bg-[#08785e] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {uploading ? 'Uploading...' : 'Upload Document'}
               </button>
             </div>
-            <div ref={companyDocsRef} className="order-4 min-w-0 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+            <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-semibold text-slate-900">Recently Updated</h2>
+                <button
+                  type="button"
+                  onClick={() => companyDocsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                  className="text-sm font-semibold text-[#0a8f6c] hover:text-[#086d56]"
+                >
+                  View Company Docs
+                </button>
+              </div>
+              {recentlyUpdatedDocs.length === 0 ? (
+                <p className="text-sm text-slate-500">{searchTerm ? 'No matching documents.' : 'No documents available.'}</p>
+              ) : (
+                <div className="space-y-3">
+                  {recentlyUpdatedDocs.map((doc) => (
+                    <div key={doc._id} className="rounded-xl border border-slate-100 p-3">
+                      <p className="truncate font-semibold text-slate-800">{doc.name}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {formatBytes(doc.fileSize)} • Updated {new Date(doc.updatedAt || doc.createdAt).toLocaleDateString()}
+                      </p>
+                      <div className="mt-3 flex gap-1 justify-end">
+                        <button type="button" onClick={() => handlePreviewDocument(doc)} title="Preview" className="p-2 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-[#0a8f6c] transition">
+                          <FaEye className="w-4 h-4" />
+                        </button>
+                        <button type="button" onClick={() => handleDownloadDocument(doc)} title="Download" className="p-2 rounded-lg text-slate-500 hover:bg-slate-200 hover:text-[#0a8f6c] transition">
+                          <FaDownload className="w-4 h-4" />
+                        </button>
+                        {isOwnDocument(doc) && canEmployeeDeleteOwnDocument(doc) && (
+                          <button type="button" onClick={() => setDeleteDoc(doc)} title="Delete" className="p-2 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
+                            <FaTrash className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div ref={companyDocsRef} className="min-w-0 rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="text-xl font-semibold text-slate-900">HR Policies & Company Docs</h2>
               </div>
               {policyDocs.length === 0 ? (
-                <p className="text-sm text-slate-500">No HR policy documents available yet.</p>
+                <p className="text-sm text-slate-500">{searchTerm ? 'No matching documents.' : 'No HR policy documents available yet.'}</p>
               ) : (
                 <div className="space-y-3">
                   {policyDocs.map((doc) => (
@@ -446,11 +414,11 @@ const DocumentsAndIdPage = () => {
             </div>
           </div>
 
-          <div className="order-3 min-w-0 w-full space-y-4 xl:sticky xl:top-6 xl:self-start">
-            <div className="w-full rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-              <h2 className="mb-4 text-xl font-semibold text-slate-800">Digital ID Card</h2>
-              {idCard ? (
-                <div className="flex justify-center rounded-2xl bg-slate-50 px-4 py-6">
+          <aside className="min-w-0 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm sm:p-5">
+            <h2 className="mb-4 text-xl font-semibold text-slate-900">Digital Employee ID</h2>
+            {idCard ? (
+              <>
+                <div className="flex justify-center rounded-xl bg-slate-50 px-2 py-4">
                   <PaarsivIdCard
                     size="preview"
                     name={idCard.employeeId?.name}
@@ -463,44 +431,39 @@ const DocumentsAndIdPage = () => {
                     userId={idCard.employeeId?._id || idCard.employeeId?.id}
                   />
                 </div>
-              ) : (
-                <div className="rounded-lg border p-4 text-sm text-slate-600">
-                  No ID card found. Please contact HR/admin.
+                <dl className="mt-4 space-y-2 text-sm">
+                  {idCard.employeeId?.department && (
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-slate-600">Department</dt>
+                      <dd className="text-right font-medium text-slate-900">{idCard.employeeId.department}</dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-slate-600">Valid until</dt>
+                    <dd className="text-right font-medium text-slate-900">
+                      {idCard.expiresAt ? new Date(idCard.expiresAt).toLocaleDateString() : 'N/A'}
+                    </dd>
+                  </div>
+                </dl>
+                <div className="mt-4 grid gap-2 border-t border-slate-100 pt-4">
+                  <button type="button" onClick={handleDownloadIdCard} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#08785e] px-3 py-2 text-sm font-semibold text-white hover:bg-[#066750]">
+                    <FaDownload aria-hidden="true" /> Download ID PDF
+                  </button>
+                  <button type="button" onClick={handleShareCard} className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                    <FaShareAlt aria-hidden="true" /> Share Digital Card
+                  </button>
                 </div>
-              )}
-            </div>
-
-            <button
-              onClick={handleDownloadIdCard}
-              className="flex w-full items-center gap-2 rounded-xl border bg-white p-3 text-left transition hover:bg-gray-50"
-            >
-              <FaDownload className="text-slate-600" />
-              <span className="font-medium text-slate-800">Download ID PDF</span>
-            </button>
-
-            <button
-              onClick={handleShareCard}
-              className="flex w-full items-center gap-2 rounded-xl border bg-white p-3 text-left transition hover:bg-gray-50"
-            >
-              <FaShareAlt className="text-slate-600" />
-              <span className="font-medium text-slate-800">Share Digital Card</span>
-            </button>
-
-            {/* <button
-              onClick={() => toast.info('Lost card reporting will be enabled soon.')}
-              className="flex w-full items-center gap-2 rounded-xl border bg-white p-3 text-left transition hover:bg-gray-50"
-            >
-              <FaExclamationTriangle className="text-red-500" />
-              <span className="font-medium text-slate-800">Report Lost Card</span>
-            </button> */}
-          </div>
-
+              </>
+            ) : (
+              <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No ID card found. Please contact HR.</p>
+            )}
+          </aside>
         </div>
 
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
           <h2 className="mb-4 text-xl font-semibold text-slate-900">My Uploaded Documents</h2>
           {myUploadedDocs.length === 0 ? (
-            <p className="text-sm text-slate-500">You have not uploaded any documents yet.</p>
+            <p className="text-sm text-slate-500">{searchTerm ? 'No matching documents.' : 'You have not uploaded any documents yet.'}</p>
           ) : (
             <div className="space-y-3">
               {myUploadedDocs.map((doc) => (
