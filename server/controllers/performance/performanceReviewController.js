@@ -3,6 +3,13 @@ import Employee from '../../models/employee.model.js';
 import { getOrganizationId, addOrganizationFilter } from '../../helpers/organizationHelper.js';
 import logger from '../../helpers/logger.js';
 
+async function isDirectReportingManager(req, organizationId, employeeId) {
+    const managerId = req.employee?._id;
+    if (!organizationId || !employeeId || !managerId || req.employee.active === false
+        || String(employeeId) === String(managerId)) return false;
+    return Boolean(await Employee.exists({ _id: employeeId, organizationId, managerId }));
+}
+
 /**
  * Create a new performance review
  */
@@ -116,7 +123,8 @@ export const getPerformanceReviewById = async (req, res) => {
         }
 
         // Check access
-        if (req.employee?._id && review.employeeId._id.toString() !== req.employee._id.toString()) {
+        if (req.employee?._id && String(review.employeeId?._id) !== String(req.employee._id)
+            && !await isDirectReportingManager(req, organizationId, review.employeeId?._id)) {
             return res.status(403).json({
                 success: false,
                 message: 'Access denied'
@@ -202,13 +210,18 @@ export const submitManagerEvaluation = async (req, res) => {
     try {
         const { id } = req.params;
         const organizationId = getOrganizationId(req);
-        const managerId = req.user?._id || req.employee?._id;
+        const canRateAcrossOrganization = req.authContext?.isOrgOwner || req.authContext?.isHrManager;
+        const managerId = (canRateAcrossOrganization ? req.user?._id : undefined) || req.employee?._id;
 
         if (!managerId) {
             return res.status(401).json({
                 success: false,
                 message: 'Manager authentication required'
             });
+        }
+
+        if (!organizationId) {
+            return res.status(403).json({ success: false, message: 'Organization access required' });
         }
 
         const review = await PerformanceReview.findOne({
@@ -220,6 +233,13 @@ export const submitManagerEvaluation = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: 'Performance review not found'
+            });
+        }
+
+        if (!canRateAcrossOrganization && !await isDirectReportingManager(req, organizationId, review.employeeId)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Only the reporting manager, organization owner, or HR manager can submit this rating'
             });
         }
 

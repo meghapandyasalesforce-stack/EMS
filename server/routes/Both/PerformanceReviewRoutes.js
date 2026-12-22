@@ -13,6 +13,7 @@ import {
 } from '../../controllers/performance/performanceReviewController.js';
 import isAuthenticated from '../../middlewares/isAuthenticated.js';
 import isAdminAuthenticated from '../../middlewares/isAdminAuthenticated.js';
+import { attachAuthContext } from '../../middlewares/requirePermission.js';
 
 const router = express.Router();
 
@@ -26,7 +27,7 @@ router.post('/:id/peer-review', isAuthenticated, addPeerReview);
 
 // Admin/Manager routes
 router.post('/', isAdminAuthenticated, createPerformanceReview);
-router.post('/:id/manager-evaluation', isAdminAuthenticated, submitManagerEvaluation);
+router.post('/:id/manager-evaluation', attachAuthContext, submitManagerEvaluation);
 router.put('/:id', isAdminAuthenticated, updatePerformanceReview);
 router.delete('/:id', isAdminAuthenticated, deletePerformanceReview);
 
