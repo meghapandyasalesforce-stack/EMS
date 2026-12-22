@@ -128,6 +128,7 @@ const EmployeeDetailsPage = () => {
   const [draftWorkRole, setDraftWorkRole] = useState('');
   const [confirmWorkRole, setConfirmWorkRole] = useState(false);
   const [openEditNameDialog, setOpenEditNameDialog] = useState(false);
+  const [savingPerformanceScore, setSavingPerformanceScore] = useState(false);
   const [openEditPerformanceDialog, setOpenEditPerformanceDialog] = useState(false);
   const [openEditPayrollSettingsDialog, setOpenEditPayrollSettingsDialog] = useState(false);
   const [terminatingEmployee, setTerminatingEmployee] = useState(false);
@@ -242,6 +243,11 @@ const EmployeeDetailsPage = () => {
       isHrExecutive ||
       hasAnyPermission([PERMISSIONS.EMPLOYEE_EDIT, PERMISSIONS.EMPLOYEE_DELETE]));
   const canEditEmployeeName = canManageEmployeeActions;
+  const profileManagerId = employee?.managerId?._id || employee?.managerId?.id || employee?.managerId;
+  const viewerEmployeeId = currentUser?.employeeProfileId || currentUser?._id;
+  const canEditPerformanceScore = isOrgOwner || isHrManager || isHrExecutive ||
+    Boolean(profileManagerId && viewerEmployeeId && String(profileManagerId) === String(viewerEmployeeId)
+      && String(viewerEmployeeId) !== String(employeeId));
   const visibleTabs = DETAIL_TABS.filter(
     (tab) =>
       (!tab.permissionGated || canManageAccess) &&
@@ -647,21 +653,26 @@ const EmployeeDetailsPage = () => {
   };
 
   const handleSavePerformanceScore = async () => {
-    const resultAction = await dispatch(
-      updateEmployeeWorkInfo({
-        employeeId,
-        workData: { performanceScore: parseFloat(editPerformanceForm.performanceScore) || 0 },
-      })
-    );
-    if (updateEmployeeWorkInfo.fulfilled.match(resultAction)) {
-      setSnackbar({ open: true, message: 'Performance score updated.', severity: 'success' });
+    const score = Number(editPerformanceForm.performanceScore);
+    if (!canEditPerformanceScore || editPerformanceForm.performanceScore === ''
+        || !Number.isFinite(score) || score < 0 || score > 100) {
+      setSnackbar({ open: true, message: 'Enter a performance score from 0 to 100.', severity: 'error' });
+      return;
+    }
+    setSavingPerformanceScore(true);
+    try {
+      await axiosInstance.patch(`/v1/admin/employee/${employeeId}/performance-score`, { performanceScore: score });
       setOpenEditPerformanceDialog(false);
-    } else {
+      await dispatch(fetchEmployeeDetails(employeeId));
+      setSnackbar({ open: true, message: 'Performance score updated.', severity: 'success' });
+    } catch (error) {
       setSnackbar({
         open: true,
-        message: resultAction.payload || 'Failed to update score',
+        message: error.response?.data?.message || 'Failed to update score',
         severity: 'error',
       });
+    } finally {
+      setSavingPerformanceScore(false);
     }
   };
 
@@ -750,8 +761,7 @@ const EmployeeDetailsPage = () => {
           <PerformanceTab
             employee={employee}
             managerPreview={managerPreview}
-            isManagerReadOnly={isManagerReadOnly}
-            onEditPerformance={handleEditPerformanceClick}
+            onEditPerformance={canEditPerformanceScore ? handleEditPerformanceClick : undefined}
             yearsExperience={calculateYearsOfExperience(employee.joiningDate)}
             attendanceRate={getAttendanceRate(employee)}
           />
@@ -1450,7 +1460,7 @@ const EmployeeDetailsPage = () => {
 
       <Dialog
         open={openEditPerformanceDialog}
-        onClose={() => setOpenEditPerformanceDialog(false)}
+        onClose={() => { if (!savingPerformanceScore) setOpenEditPerformanceDialog(false); }}
         maxWidth="sm"
         fullWidth
       >
@@ -1475,10 +1485,10 @@ const EmployeeDetailsPage = () => {
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOpenEditPerformanceDialog(false)} disabled={updatingWorkInfo}>
+          <Button onClick={() => setOpenEditPerformanceDialog(false)} disabled={savingPerformanceScore}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleSavePerformanceScore} disabled={updatingWorkInfo}>
+          <Button variant="contained" onClick={handleSavePerformanceScore} disabled={savingPerformanceScore}>
             Save
           </Button>
         </DialogActions>

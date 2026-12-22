@@ -13,7 +13,6 @@ const display = (value) => {
 const PerformanceTab = ({
   employee,
   managerPreview = null,
-  isManagerReadOnly,
   onEditPerformance,
   yearsExperience,
   attendanceRate,
@@ -30,7 +29,7 @@ const PerformanceTab = ({
       key: 'score',
       label: 'Performance Score',
       value: employee?.performanceScore ?? 'N/A',
-      hint: 'Set by admin / manager',
+      hint: 'Set by reporting manager, owner, or HR',
       tone: 'primary',
     },
     {
@@ -63,7 +62,7 @@ const PerformanceTab = ({
           <div className="perf-panel__title-row">
             <FiTrendingUp className="perf-panel__icon" aria-hidden="true" />
             <h2 className="perf-panel__title">Performance Snapshot</h2>
-            {!isManagerReadOnly && onEditPerformance ? (
+            {onEditPerformance ? (
               <button type="button" onClick={onEditPerformance} className="perf-panel__edit">
                 <FiEdit className="h-3.5 w-3.5" aria-hidden="true" />
                 Edit score

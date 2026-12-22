@@ -3,6 +3,7 @@ import { requireFeature } from '../../middlewares/tenantMiddleware.js';
 import { SAAS_FEATURES } from '../../constants/saasFeatures.js';
 import {
   updateEmployeeWorkInfo,
+  updateEmployeePerformanceScore,
   listHrRepresentatives,
   getEmployeeWorkInfo,
   calculateEmployeeStats,
@@ -17,7 +18,7 @@ import {
   linkEmployeeAsOrgOwnerMeProfile,
 } from '../../controllers/admin/employeeManagementController.js';
 import isAdminAuthenticated from '../../middlewares/isAdminAuthenticated.js';
-import { requireOrgOwnerOnly, composeMiddleware, requireAnyPermission } from '../../middlewares/requirePermission.js';
+import { attachAuthContext, requireOrgOwnerOnly, composeMiddleware, requireAnyPermission } from '../../middlewares/requirePermission.js';
 import { PERMISSIONS } from '../../config/permissions.constants.js';
 import isAdminOrHROrExecutiveAuthenticated from '../../middlewares/isAdminOrHROrExecutiveAuthenticated.js';
 import isProjectWorkspaceAuthenticated from '../../middlewares/isProjectWorkspaceAuthenticated.js';
@@ -65,6 +66,8 @@ router.get('/hr-representatives', isAdminOrHROrExecutiveAuthenticated, employeeL
 router.route('/:employeeId/work-info')
   .put(isAdminOrHROrExecutiveAuthenticated, generalWriteLimiter, updateEmployeeWorkInfo)
   .get(isAdminAuthenticated, employeeListLimiter, getEmployeeWorkInfo);
+
+router.patch('/:employeeId/performance-score', attachAuthContext, generalWriteLimiter, updateEmployeePerformanceScore);
 
 // PF/ESI statutory deduction flags — same access as payroll edit
 router.route('/:employeeId/payroll-settings')

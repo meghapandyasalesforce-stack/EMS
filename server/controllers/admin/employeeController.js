@@ -104,6 +104,44 @@ export const listHrRepresentatives = async (req, res, next) => {
   }
 };
 
+export const updateEmployeePerformanceScore = async (req, res, next) => {
+  try {
+    const { employeeId } = req.params;
+    const { performanceScore } = req.body || {};
+    const organizationId = getOrganizationId(req);
+    if (!organizationId) {
+      return res.status(403).json({ success: false, message: 'Organization access required.' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(employeeId) || !Number.isFinite(performanceScore)
+        || performanceScore < 0 || performanceScore > 100) {
+      return res.status(400).json({ success: false, message: 'Enter a valid employee and a score from 0 to 100.' });
+    }
+
+    const { isOrgOwner, isHrManager, isHrExecutive } = req.authContext || {};
+    const filter = { _id: employeeId, organizationId };
+    if (!isOrgOwner && !isHrManager && !isHrExecutive) {
+      const managerId = req.employee?._id;
+      if (!managerId || req.employee.active === false || String(managerId) === employeeId) {
+        return res.status(403).json({ success: false, message: 'Only a reporting manager, owner, or HR can update this score.' });
+      }
+      filter.managerId = managerId;
+    }
+
+    const employee = await Employee.findOneAndUpdate(
+      filter,
+      { $set: { performanceScore } },
+      { new: true, runValidators: true, projection: { performanceScore: 1 } }
+    );
+    if (!employee) {
+      return res.status(404).json({ success: false, message: 'Employee not found or outside your reporting team.' });
+    }
+    await invalidateEmployeesCache(organizationId);
+    return res.json({ success: true, data: employee });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const updateEmployeeWorkInfo = async (req, res) => {
   try {
     const { employeeId } = req.params;
