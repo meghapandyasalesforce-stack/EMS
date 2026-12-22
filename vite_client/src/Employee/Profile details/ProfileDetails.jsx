@@ -17,6 +17,12 @@ import { toast } from 'react-toastify';
 import { FiUser, FiEdit2, FiCalendar, FiX, FiPhone, FiBookOpen, FiBriefcase, FiUsers, FiFileText, FiCreditCard, FiShield } from 'react-icons/fi';
 import ChangePasswordForm from '../../components/ChangePasswordForm';
 
+const RATING_MESSAGES = {
+  reporting_manager: 'Your reporting manager rated you.',
+  owner: 'Your organization owner rated you.',
+  hr: 'HR rated you.',
+};
+
 function ProfileDetails() {
   const [showPhotoUpload, setShowPhotoUpload] = useState(false);
   const [isSavingPersonalDetails, setIsSavingPersonalDetails] = useState(false);
@@ -45,6 +51,11 @@ function ProfileDetails() {
     () => mergeSessionProfile(user, employeeDetails),
     [user, employeeDetails]
   );
+
+  const signedInEmployeeId = user?.employeeProfileId || user?._id || user?.id;
+  const profileEmployeeId = employeeDetails?._id || employeeDetails?.id;
+  const ownRating = signedInEmployeeId && profileEmployeeId && String(signedInEmployeeId) === String(profileEmployeeId)
+    ? employeeDetails : null;
 
   const buildPersonalFormValues = (source) => {
     if (!source) {
@@ -439,6 +450,15 @@ function ProfileDetails() {
                 <div className="employee-profile-content" data-profile-tab={activeTab}>
                 {activeTab === 'personalDetails' && (
                   <div className="space-y-4">
+                    {Number.isFinite(ownRating?.performanceScore) && (
+                      <section aria-label="Performance rating" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+                        <h2 className="text-sm font-semibold text-emerald-950">Performance rating</h2>
+                        <p className="mt-1 text-lg font-bold text-emerald-950">{ownRating.performanceScore} / 100</p>
+                        {RATING_MESSAGES[ownRating.performanceScoreRatedBy] && (
+                          <p className="mt-1 text-sm text-emerald-900">{RATING_MESSAGES[ownRating.performanceScoreRatedBy]}</p>
+                        )}
+                      </section>
+                    )}
                     {isPersonalEditing ? (
                       <div className="space-y-4">
                         <div className="profile-fields grid grid-cols-1 gap-3 md:grid-cols-2">

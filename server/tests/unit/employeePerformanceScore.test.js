@@ -19,11 +19,13 @@ it.each([
   ['owner', undefined, { isOrgOwner: true }, true, 200],
   ['HR manager', undefined, { isHrManager: true }, true, 200],
 ])('checks score access for %s', async (_role, actorId, authContext, matches, status) => {
-  const update = jest.spyOn(Employee, 'findOneAndUpdate').mockResolvedValue(matches ? { performanceScore: 82 } : null);
+  const performanceScoreRatedBy = authContext.isOrgOwner ? 'owner' : (authContext.isHrManager ? 'hr' : 'reporting_manager');
+  const rating = { performanceScore: 82, performanceScoreRatedBy };
+  const update = jest.spyOn(Employee, 'findOneAndUpdate').mockResolvedValue(matches ? rating : null);
   const req = {
     organizationId,
     params: { employeeId },
-    body: { performanceScore: 82, salary: 90000 },
+    body: { performanceScore: 82, salary: 90000, performanceScoreRatedBy: 'owner' },
     employee: actorId ? { _id: actorId, active: true } : undefined,
     authContext,
   };
@@ -36,8 +38,8 @@ it.each([
     expect(update).not.toHaveBeenCalled();
   } else {
     const filter = actorId ? { _id: employeeId, organizationId, managerId } : { _id: employeeId, organizationId };
-    expect(update).toHaveBeenCalledWith(filter, { $set: { performanceScore: 82 } }, expect.any(Object));
+    expect(update).toHaveBeenCalledWith(filter, { $set: rating }, expect.any(Object));
   }
-  if (status === 200) expect(res.json).toHaveBeenCalledWith({ success: true, data: { performanceScore: 82 } });
+  if (status === 200) expect(res.json).toHaveBeenCalledWith({ success: true, data: rating });
   else expect(res.status).toHaveBeenCalledWith(status);
 });

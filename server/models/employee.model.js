@@ -432,6 +432,11 @@ const employeeSchema = new mongoose.Schema({
         max: 100,
         default: null 
     },
+    performanceScoreRatedBy: {
+        type: String,
+        enum: ['reporting_manager', 'owner', 'hr'],
+        default: null,
+    },
     attendanceRate: { 
         type: Number, 
         min: 0, 

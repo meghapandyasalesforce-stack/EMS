@@ -118,6 +118,7 @@ export const updateEmployeePerformanceScore = async (req, res, next) => {
     }
 
     const { isOrgOwner, isHrManager, isHrExecutive } = req.authContext || {};
+    const performanceScoreRatedBy = isOrgOwner ? 'owner' : (isHrManager || isHrExecutive ? 'hr' : 'reporting_manager');
     const filter = { _id: employeeId, organizationId };
     if (!isOrgOwner && !isHrManager && !isHrExecutive) {
       const managerId = req.employee?._id;
@@ -129,8 +130,8 @@ export const updateEmployeePerformanceScore = async (req, res, next) => {
 
     const employee = await Employee.findOneAndUpdate(
       filter,
-      { $set: { performanceScore } },
-      { new: true, runValidators: true, projection: { performanceScore: 1 } }
+      { $set: { performanceScore, performanceScoreRatedBy } },
+      { new: true, runValidators: true, projection: { performanceScore: 1, performanceScoreRatedBy: 1 } }
     );
     if (!employee) {
       return res.status(404).json({ success: false, message: 'Employee not found or outside your reporting team.' });
@@ -345,7 +346,11 @@ export const updateEmployeeWorkInfo = async (req, res) => {
       }
       updateData.joiningDate = parsedJoining;
     }
-    if (performanceScore !== undefined) updateData.performanceScore = performanceScore;
+    if (performanceScore !== undefined) {
+      updateData.performanceScore = performanceScore;
+      const { isOrgOwner, isHrManager, isHrExecutive } = req.authContext || {};
+      updateData.performanceScoreRatedBy = isOrgOwner ? 'owner' : (isHrManager || isHrExecutive ? 'hr' : null);
+    }
     if (shiftId !== undefined || shiftName !== undefined) {
       const rawId = shiftId != null ? String(shiftId).trim() : '';
       const rawName = shiftName != null ? String(shiftName).trim() : '';
