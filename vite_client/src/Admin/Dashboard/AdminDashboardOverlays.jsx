@@ -11,10 +11,9 @@ import {
 
 const Attendance = lazy(() => import('../Attendance/TodayStatusComponent'));
 const Payroll = lazy(() => import('../Payroll/AdminPayroll'));
-const AddEmployee = lazy(() => import('../Employee/AddEmployee'));
 const Helpdesk = lazy(() => import('../../HR/Helpdesk/HelpdeskPage'));
 const Calendar = lazy(() => import('../Calendar/CalendarManagement'));
-const TITLES = { employees: 'Employee overview', attendance: "Today's Attendance", payroll: 'Payroll', addEmployee: 'Add Employee', helpdesk: 'Helpdesk', calendar: 'Calendar', announcements: 'Announcements', approvals: 'Overdue approvals', leave: 'Pending leave requests' };
+const TITLES = { employees: 'Employee overview', attendance: "Today's Attendance", payroll: 'Payroll', helpdesk: 'Helpdesk', calendar: 'Calendar', announcements: 'Announcements', approvals: 'Overdue approvals', leave: 'Pending leave requests' };
 
 /** Admin adapter for the existing HR overlay chrome and existing authorized workflows. */
 export default function AdminDashboardOverlays({ overlay, onClose, onChanged, employees, leaves, canApproveLeave, celebrations, celebrationEvents, reacting, onReact, onEnsureEvent, announcements, onNewAnnouncement, onEmployee, onFullEmployee }) {
@@ -122,7 +121,7 @@ export default function AdminDashboardOverlays({ overlay, onClose, onChanged, em
       </div>
     </ModalShell>
   );
-  const Workflow = { attendance: Attendance, payroll: Payroll, addEmployee: AddEmployee, helpdesk: Helpdesk, calendar: Calendar }[kind];
+  const Workflow = { attendance: Attendance, payroll: Payroll, helpdesk: Helpdesk, calendar: Calendar }[kind];
   return (
     <ModalShell wide title={TITLES[kind] || 'Dashboard details'} eyebrow="Admin workspace" onClose={requestClose}>
       {loading ? <p role="status" className="hr-ov-empty">Loading details…</p> : error ? <div role="alert"><p>{error}</p><button className="hr-ov-btn hr-ov-btn--primary" onClick={() => setAttempt(value => value + 1)}>Retry</button></div> : Workflow ? (

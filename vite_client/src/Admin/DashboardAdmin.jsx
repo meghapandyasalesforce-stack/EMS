@@ -205,7 +205,6 @@ function DashboardAdmin() {
       employee: can([PERMISSIONS.EMPLOYEE_VIEW_ALL, PERMISSIONS.EMPLOYEE_VIEW_TEAM]),
       attendance: can([PERMISSIONS.ATTENDANCE_VIEW_ALL, PERMISSIONS.ATTENDANCE_VIEW_TEAM]),
       payroll: can([PERMISSIONS.PAYROLL_VIEW_ALL]),
-      addEmployee: !!permissionFlags.isOrgOwner,
       leave: can([PERMISSIONS.LEAVE_VIEW_ALL, PERMISSIONS.LEAVE_VIEW_TEAM]),
       approvals: canApproveLeave,
       calendar: can([PERMISSIONS.LEAVE_POLICY_MANAGE, PERMISSIONS.ORG_SETTINGS_MANAGE]),
@@ -451,7 +450,7 @@ function DashboardAdmin() {
         </Button>
       </PermissionGate>
       {permissionFlags.isOrgOwner ? (
-        <Button type="button" variant="primary" onClick={() => openOverlay("addEmployee")}>
+        <Button type="button" variant="primary" onClick={() => navigate('/add-employee')}>
           <FiPlus className="h-4 w-4" aria-hidden />
           Add Employee
         </Button>

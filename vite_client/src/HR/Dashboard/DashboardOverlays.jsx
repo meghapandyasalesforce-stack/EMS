@@ -7,7 +7,6 @@ import { toast } from 'react-toastify';
 import axios from '../../utils/axios';
 import { updateLeave } from '../../context/leaveSlice';
 import { BOTH_CELEBRATION_ENDPOINT } from '../../utils/constant';
-import AddEmployee from '../../Admin/Employee/AddEmployee';
 import '../../styles/dashboardOverlays.css';
 
 const initials = (name = '') =>
@@ -1094,15 +1093,6 @@ export function AnnouncementsListModal({ open, items = [], onClose, onNew }) {
                     })}
                 </div>
             )}
-        </ModalShell>
-    );
-}
-
-export function AddEmployeeModal({ open, onClose }) {
-    if (!open) return null;
-    return (
-        <ModalShell wide eyebrow="Employee onboarding" title="Add New Employee" onClose={onClose}>
-            <AddEmployee embedded onClose={onClose} onCreated={onClose} />
         </ModalShell>
     );
 }

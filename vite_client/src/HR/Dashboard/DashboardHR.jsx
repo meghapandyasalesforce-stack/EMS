@@ -47,7 +47,6 @@ import AttendanceBox from '../../Employee/Attendance/AttendanceBox';
 import AnnouncementBanner from '../../components/AnnouncementBanner';
 import NotificationSender from '../../Admin/NotificationSender';
 import {
-    AddEmployeeModal,
     AnnouncementsListModal,
     ApprovalsDrawer,
     CelebrationsDrawer,
@@ -411,7 +410,6 @@ const DashboardHR = () => {
     const [showAnnouncementModal, setShowAnnouncementModal] = useState(false);
     const [approvalsDrawer, setApprovalsDrawer] = useState({ open: false, escalatedOnly: false });
     const [leaveDrawerOpen, setLeaveDrawerOpen] = useState(false);
-    const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
     const [wishModal, setWishModal] = useState({ open: false, item: null, eventId: null });
     const [celebrationsDrawer, setCelebrationsDrawer] = useState({ open: false, focusItem: null });
     const [employeeQuickView, setEmployeeQuickView] = useState({ open: false, employee: null });
@@ -952,7 +950,7 @@ const DashboardHR = () => {
             label: 'Add Employee',
             primary: true,
             icon: <FiUserPlus className="h-4 w-4" />,
-            onClick: () => setAddEmployeeOpen(true),
+            onClick: () => navigate('/add-employee'),
         },
         hasAnyPermission(permissions, [PERMISSIONS.LEAVE_VIEW_ALL, PERMISSIONS.LEAVE_VIEW_TEAM], rbacOpts) && {
             label: `Leave Review${pendingLeaves ? ` (${pendingLeaves})` : ''}`,
@@ -1104,7 +1102,7 @@ const DashboardHR = () => {
                             {canAddEmployee ? (
                                 <button
                                     type="button"
-                                    onClick={() => setAddEmployeeOpen(true)}
+                                    onClick={() => navigate('/add-employee')}
                                     className="hr-dash__btn-primary inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2.5 text-sm max-sm:min-h-[44px] sm:px-4"
                                 >
                                     <FiPlus className="h-4 w-4" />
@@ -1711,10 +1709,6 @@ const DashboardHR = () => {
                     setEmployeeQuickView({ open: false, employee: null });
                     if (emp?._id) navigate(`/employees/${emp._id}`);
                 }}
-            />
-            <AddEmployeeModal
-                open={addEmployeeOpen}
-                onClose={() => setAddEmployeeOpen(false)}
             />
             <JobsDrawer
                 open={jobsDrawerOpen}
