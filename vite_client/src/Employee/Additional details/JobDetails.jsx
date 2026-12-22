@@ -99,7 +99,7 @@ const JobDetails = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [loadingDocs, setLoadingDocs] = useState(true);
     const [uploadedByType, setUploadedByType] = useState({});
-    const [highlightOfferLetter, setHighlightOfferLetter] = useState(false);
+    const [offerLetterOnly, setOfferLetterOnly] = useState(() => sessionStorage.getItem('redirectToOfferLetterOnLogin') === '1');
     const fileRefs = useRef({});
     const offerLetterRef = useRef(null);
 
@@ -151,27 +151,19 @@ const JobDetails = () => {
     }, [loadUploadedDocuments]);
 
     useEffect(() => {
-        const fromFirstLogin = sessionStorage.getItem('redirectToOfferLetterOnLogin') === '1';
-        let stopHighlightTimer;
+        if (sessionStorage.getItem('redirectToOfferLetterOnLogin') !== '1') return undefined;
 
-        if (fromFirstLogin) {
-            setHighlightOfferLetter(true);
-            stopHighlightTimer = window.setTimeout(() => setHighlightOfferLetter(false), 6200);
-            requestAnimationFrame(() => {
-                offerLetterRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            });
-        }
+        const frame = requestAnimationFrame(() => {
+            offerLetterRef.current?.focus({ preventScroll: true });
+            offerLetterRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        });
 
         axios
             .post(`${BOTH_PROFILE_ENDPOINT}/ack-offer-letter-login-redirect`, {}, { withCredentials: true })
-            .then(() => {
-                sessionStorage.removeItem('redirectToOfferLetterOnLogin');
-            })
+            .then(() => sessionStorage.removeItem('redirectToOfferLetterOnLogin'))
             .catch(() => {});
 
-        return () => {
-            if (stopHighlightTimer) window.clearTimeout(stopHighlightTimer);
-        };
+        return () => cancelAnimationFrame(frame);
     }, []);
 
     const handleAdditionalInfoChange = (type, field, value) => {
@@ -443,19 +435,25 @@ const JobDetails = () => {
                     <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-50">
                         <FiFolder className="h-4.5 w-4.5 text-blue-600" />
                     </div>
-                    <h2 className="text-base font-semibold text-gray-900">Documents</h2>
+                    <h2 className="flex-1 text-base font-semibold text-gray-900">Documents</h2>
+                    {offerLetterOnly && (
+                        <button type="button" className="text-sm font-semibold text-blue-700" onClick={() => setOfferLetterOnly(false)}>
+                            Show all documents
+                        </button>
+                    )}
                 </div>
             </div>
 
-            {DOCUMENT_SECTIONS.map((section) => {
+            {DOCUMENT_SECTIONS.filter(section => !offerLetterOnly || section.type === 'OFFER_LETTER').map((section) => {
                 const uploadedDoc = uploadedByType[section.type];
                 const isReplace = Boolean(uploadedDoc);
                 return (
                     <div
                         key={section.type}
                         ref={section.type === 'OFFER_LETTER' ? offerLetterRef : undefined}
+                        tabIndex={section.type === 'OFFER_LETTER' && offerLetterOnly ? -1 : undefined}
                         className={`rounded-xl border border-gray-200 bg-white ${
-                            section.type === 'OFFER_LETTER' && highlightOfferLetter
+                            section.type === 'OFFER_LETTER' && offerLetterOnly
                                 ? 'job-details-offer-letter-highlight'
                                 : ''
                         }`}
@@ -477,7 +475,7 @@ const JobDetails = () => {
                 );
             })}
 
-            {renderMarksheetSection()}
+            {!offerLetterOnly && renderMarksheetSection()}
         </div>
     );
 };

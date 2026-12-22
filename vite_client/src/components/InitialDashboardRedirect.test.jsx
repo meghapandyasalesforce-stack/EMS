@@ -168,8 +168,11 @@ describe('first dashboard navigation', () => {
     expect(screen.queryByRole('heading', { name: 'Dashboard' })).not.toBeInTheDocument();
     expect(hasInitialDashboardRedirect(employee)).toBe(false); loading.unmount();
     sessionStorage.setItem('redirectToOfferLetterOnLogin', '1');
+    const onboarding = mount('/job-details');
+    await screen.findByRole('heading', { name: 'Required onboarding' });
+    sessionStorage.removeItem('redirectToOfferLetterOnLogin');
+    onboarding.unmount();
     mount('/job-details');
     await screen.findByRole('heading', { name: 'Required onboarding' });
-    expect(hasInitialDashboardRedirect(employee)).toBe(false);
   });
 });

@@ -78,7 +78,7 @@ function Login() {
     }, [searchParams]);
 
     useEffect(() => {
-        if (authChecked && user) {
+        if (authChecked && user && !showReset) {
             // Preserve one-time Job Details redirect for newly created employees
             if (sessionStorage.getItem('redirectToOfferLetterOnLogin') === '1') {
                 navigate('/job-details', { replace: true });
@@ -93,7 +93,7 @@ function Login() {
             // based on Position and Department via RoleBasedDashboard component
             navigate('/dashboard');
         }
-    }, [authChecked, user, navigate, searchParams]);
+    }, [authChecked, user, navigate, searchParams, showReset]);
 
     // Debounced email domain check for smart login routing
     useEffect(() => {
@@ -174,6 +174,16 @@ function Login() {
                 !!data.employee
             );
             const isOrganizationLogin = !!data.isOrganizationLogin;
+
+            const mustReset = Boolean(data.employee?.mustResetPassword && userRole === 'employee' && !data.user);
+            const needsOfferLetterRedirect = Boolean(data.redirectToJobDetails) && !mustReset;
+            // Publish the destination before updating Redux, which can trigger navigation.
+            if (needsOfferLetterRedirect) {
+                sessionStorage.setItem('redirectToOfferLetterOnLogin', '1');
+            } else {
+                sessionStorage.removeItem('redirectToOfferLetterOnLogin');
+            }
+            if (mustReset) setShowReset(true);
 
             const orgId =
                 data.organization?.id ||
@@ -288,24 +298,14 @@ function Login() {
                 saveOrgAdminCredentials(form.email, form.password);
             }
 
-            const mustReset =
-                data.employee?.mustResetPassword &&
-                userRole === 'employee' &&
-                !data.user;
             if (mustReset) {
                 toast.info('Please reset your password to continue.');
-                setShowReset(true);
                 return;
             }
 
             toast.success('Login successful!');
             const homeRoute =
                 portals.find((p) => p.id === activePortal)?.home || dashboardRoute;
-
-            const needsOfferLetterRedirect = Boolean(data.redirectToJobDetails);
-            if (needsOfferLetterRedirect) {
-                sessionStorage.setItem('redirectToOfferLetterOnLogin', '1');
-            }
 
             // Hydrate full profile (name, jobTitle, etc.) before dashboard renders
             try {

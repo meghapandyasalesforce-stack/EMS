@@ -33,6 +33,10 @@ export default function InitialDashboardRedirect({ children }) {
     && location.pathname !== '/dashboard' && location.pathname !== dashboard && !completingOnboarding);
 
   useEffect(() => {
+    if (completingOnboarding && location.pathname === '/job-details') {
+      markInitialDashboardRedirect(user, portalId);
+      return;
+    }
     if (!needsRedirect && !wrongDashboard) return;
     // Record the attempt before navigating, so remounts, StrictMode and permission
     // fallback redirects cannot loop. This flag is navigation state, never authorization.
@@ -40,7 +44,7 @@ export default function InitialDashboardRedirect({ children }) {
     if (location.pathname !== dashboard) {
       navigate(dashboard, { replace: true });
     }
-  }, [needsRedirect, wrongDashboard, user, portalId, dashboard, location.pathname, navigate]);
+  }, [completingOnboarding, needsRedirect, wrongDashboard, user, portalId, dashboard, location.pathname, navigate]);
 
   if ((needsRedirect || wrongDashboard) && location.pathname !== dashboard) {
     return <LoadingSpinner message="Opening your dashboard..." />;
