@@ -362,7 +362,13 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
     const unconfiguredCustomTokens = [...new Set(verificationFields
         .filter(field => field.placeholderToken.startsWith('custom_') && !customFields.some(custom => custom.token === field.placeholderToken))
         .map(field => field.placeholderToken))];
-    const isOfferInput = token => token.startsWith('custom_') || allFieldOptions.some(field => field.token === token && field.kind === 'financial');
+    const mappingCounts = new Map();
+    for (const { placeholderToken } of currentMappings) {
+        mappingCounts.set(placeholderToken, (mappingCounts.get(placeholderToken) || 0) + 1);
+    }
+    const offerFields = allFieldOptions.filter(field => field.kind === 'financial' || field.token.startsWith('custom_'));
+    const configuredOfferFields = offerFields.filter(field => mappingCounts.has(field.token) || field.token.startsWith('custom_'));
+    const unusedOfferFields = offerFields.filter(field => field.kind === 'financial' && !mappingCounts.has(field.token));
     const removeCustomField = (token) => {
         currentMappings.filter(mapping => mapping.placeholderToken === token).forEach(ignoreField);
         setCustomFields(previous => previous.filter(field => field.token !== token));
@@ -592,14 +598,17 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                 {customSuffix && (
                                     <p className="mt-2 text-xs text-gray-600">Custom placeholder: <code>{`{{${customToken}}}`}</code></p>
                                 )}
+                                {configuredOfferFields.length === 0 && (
+                                    <p className="mt-3 text-sm text-slate-600">No salary or custom fields are configured for this template.</p>
+                                )}
                                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                                    {allFieldOptions.filter(field => isOfferInput(field.token)).map(field => {
-                                        const count = currentMappings.filter(mapping => mapping.placeholderToken === field.token).length;
+                                    {configuredOfferFields.map(field => {
+                                        const count = mappingCounts.get(field.token);
                                         return (
                                             <div key={field.token} className="rounded-lg border border-slate-200 bg-white p-2.5 text-sm">
                                                 <p className="font-medium text-slate-800">{field.label}</p>
                                                 <code className="break-all text-xs text-slate-600">{`{{${field.token}}}`}</code>
-                                                <p className="text-xs text-slate-600">{count ? `Mapped in ${count} place${count === 1 ? '' : 's'}` : 'Placeholder missing from this PDF'}</p>
+                                                <p className="text-xs text-slate-600">{count ? `Mapped in ${count} place${count === 1 ? '' : 's'}` : 'Matching custom placeholder required'}</p>
                                                 {field.token.startsWith('custom_') && (
                                                     <button type="button" className="mt-1 text-xs text-red-700" onClick={() => removeCustomField(field.token)}>Remove custom field</button>
                                                 )}
@@ -607,6 +616,21 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                                         );
                                     })}
                                 </div>
+                                {unusedOfferFields.length > 0 && (
+                                    <details className="mt-3 rounded-lg border border-slate-200 px-3 py-2">
+                                        <summary className="cursor-pointer text-sm font-medium text-slate-700">
+                                            Optional placeholders not used in this template ({unusedOfferFields.length})
+                                        </summary>
+                                        <ul className="mt-2 grid gap-x-4 divide-y divide-slate-100 sm:grid-cols-2 sm:divide-y-0">
+                                            {unusedOfferFields.map(field => (
+                                                <li key={field.token} className="flex flex-wrap items-baseline gap-x-2 py-1.5 text-sm">
+                                                    <span className="text-slate-700">{field.label}</span>
+                                                    <code className="break-all text-xs text-slate-600">{`{{${field.token}}}`}</code>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </details>
+                                )}
                             </details>
 
                             {missingRequired.length > 0 && (

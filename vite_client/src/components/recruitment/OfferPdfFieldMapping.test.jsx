@@ -16,7 +16,7 @@ it('saves detected salary positions and a typed custom definition without openin
         data: {
             success: true,
             data: url.endsWith('/fields')
-                ? [{ fields: [{ token: 'annualCTC', label: 'Annual CTC', kind: 'financial' }] }]
+                ? [{ fields: [{ token: 'annualCTC', label: 'Annual CTC', kind: 'financial' }, { token: 'hra', label: 'HRA', kind: 'financial' }] }]
                 : { verificationFields: [
                     detection('candidateName', 'Candidate Name', 700),
                     detection('position', 'Position', 675),
@@ -31,6 +31,10 @@ it('saves detected salary positions and a typed custom definition without openin
 
     const summary = await screen.findByText(/Offer inputs and custom fields/);
     summary.parentElement.open = true;
+    const unused = screen.getByText('Optional placeholders not used in this template (1)').parentElement;
+    expect(unused.open).toBe(false);
+    expect(unused.textContent).toContain('{{hra}}');
+    expect(unused.textContent).not.toContain('Annual CTC');
     expect(screen.getByText('Needs confirmation')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save Template' }).disabled).toBe(true);
     fireEvent.change(screen.getByRole('textbox', { name: 'Custom field name' }), { target: { value: 'Bond duration' } });
