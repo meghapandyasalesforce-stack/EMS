@@ -1277,9 +1277,14 @@ const CandidateDetailPage = () => {
             />
 
             {emailPrep && (
-                <FormDialogOverlay recruitment className="bg-black/40">
-                    <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
-                        <div className="flex items-start justify-between gap-3">
+                <FormDialogOverlay
+                    recruitment
+                    className="bg-black/40"
+                    label={EMAIL_TYPE_LABELS[emailPrep.type] || 'Send email'}
+                    onDismiss={() => { if (!busy) setEmailPrep(null); }}
+                >
+                    <div className="flex max-h-full min-h-0 w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
+                        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 p-5">
                             <div>
                                 <h3 className="text-lg font-semibold" style={{ color: 'var(--ats-secondary)' }}>
                                     {EMAIL_TYPE_LABELS[emailPrep.type] || 'Send email'}
@@ -1289,12 +1294,12 @@ const CandidateDetailPage = () => {
                                     <span className="font-medium" style={{ color: 'var(--ats-secondary)' }}>{candidate.email}</span>.
                                 </p>
                             </div>
-                            <button type="button" onClick={() => setEmailPrep(null)} className="ats-back !mb-0">
+                            <button type="button" disabled={busy} onClick={() => setEmailPrep(null)} className="ats-back !mb-0">
                                 <FaTimes className="h-3.5 w-3.5" /> Close
                             </button>
                         </div>
 
-                        <form onSubmit={submitEmailPrep} className="mt-4 space-y-3 text-sm">
+                        <form onSubmit={submitEmailPrep} className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-5 text-sm">
                             <div>
                                 <label className="ats-form-label">Job / Role *</label>
                                 <select

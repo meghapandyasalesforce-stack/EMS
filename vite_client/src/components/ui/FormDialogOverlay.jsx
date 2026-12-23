@@ -17,8 +17,11 @@ export default function FormDialogOverlay({ children, className = '', recruitmen
   }, [useNativeDialog]);
 
   const rootClass = `cm-hrms hrms-form-dialog-root${recruitment ? ' ats-ui' : ''}`;
+  const nativeLayout = useNativeDialog
+    ? 'fixed inset-0 box-border flex items-center justify-center px-4 pt-[max(4.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]'
+    : '';
   const overlay = (
-    <div className={`hrms-form-dialog-overlay ${className}`} {...props}>
+    <div className={`hrms-form-dialog-overlay ${nativeLayout} ${className}`} {...props}>
       {children}
     </div>
   );
