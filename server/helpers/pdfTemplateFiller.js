@@ -384,7 +384,7 @@ function standardReplacementFont(item) {
     return item.fontItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
 }
 
-function planInlinePlaceholder(mapping, value, item, font, fontSize, mappings) {
+function planPlaceholderText(mapping, value, item, font, fontSize, mappings, row, pageWidth) {
     const source = String(mapping.sourceText || '');
     const pattern = /\[[^\[\]]+\]|\{\{[^{}]+\}\}/g;
     if (!value || !item) return null;
@@ -392,7 +392,6 @@ function planInlinePlaceholder(mapping, value, item, font, fontSize, mappings) {
     if (matches.length !== 1) return null;
 
     const index = matches[0].index;
-    if (index === 0 && source.length === item.text.length) return null;
     const itemEnd = item.x + item.width;
     if (mappings.some(other => other !== mapping && other.page === mapping.page
         && Math.abs(other.y - item.y) < 2
@@ -401,26 +400,16 @@ function planInlinePlaceholder(mapping, value, item, font, fontSize, mappings) {
     const text = `${item.text.slice(0, index)}${value}${item.text.slice(index + source.length)}`;
     const characters = new Set(font.getCharacterSet());
     if ([...text].some(character => !characters.has(character.codePointAt(0)))) return null;
-    const size = fitFontSize(font, text, item.width, fontSize);
-    if (font.widthOfTextAtSize(text, size) > item.width) return null;
-    const plan = boundingBoxForMapping(item, text, font, size, item.width);
-    return { ...plan, value: text };
-}
-
-function planStandalonePlaceholder(mapping, value, item, font, fontSize, row, pageWidth) {
-    if (!value || !item || item.text.toLowerCase() !== String(mapping.sourceText || '').toLowerCase()
-        || !/^(?:\[[^\[\]]+\]|\{\{[^{}]+\}\})$/.test(item.text)) return null;
-
-    const itemEnd = item.x + item.width;
     const nextItem = row.find(other => other !== item && other.x >= itemEnd - 0.5);
     const rightEdge = Math.min(nextItem ? nextItem.x - 3 : pageWidth - 24, item.x + item.width * 2);
     const availableWidth = Math.max(item.width, rightEdge - item.x);
-    const size = fitFontSize(font, value, availableWidth, fontSize);
-    if (font.widthOfTextAtSize(value, size) > availableWidth) return null;
+    const size = fitFontSize(font, text, availableWidth, fontSize);
+    const textWidth = font.widthOfTextAtSize(text, size);
+    if (textWidth > availableWidth) return null;
 
     // Only cover the original placeholder. Extra space is used for text on a blank part of the row.
     const plan = boundingBoxForMapping(item, '', font, size, item.width);
-    return { ...plan, textWidth: font.widthOfTextAtSize(value, size) };
+    return { ...plan, value: text, textWidth };
 }
 
 function mappingColorKey(mapping) {
@@ -506,12 +495,12 @@ export async function fillPdfTemplateMappings({
         if (!embeddedFonts.has(fontName)) embeddedFonts.set(fontName, await pdfDoc.embedFont(fontName));
         const renderFont = embeddedFonts.get(fontName);
 
-        const inlinePlan = planInlinePlaceholder(mapping, value, sourceItem, renderFont, baseFontSize, safeMappings);
         const pageWidth = pages[mapping.page]?.getWidth();
-        const standalonePlan = pageWidth && planStandalonePlaceholder(
-            mapping, value, sourceItem, renderFont, baseFontSize, rowItemsForMapping(mapping, extractedTextItems), pageWidth,
+        const placeholderPlan = pageWidth && planPlaceholderText(
+            mapping, value, sourceItem, renderFont, baseFontSize, safeMappings,
+            rowItemsForMapping(mapping, extractedTextItems), pageWidth,
         );
-        const plan = inlinePlan || standalonePlan || (NEIGHBOR_PROSE_TOKENS.has(token) && !/^\{\{[^{}]+\}\}$/.test(sourceText)
+        const plan = placeholderPlan || (NEIGHBOR_PROSE_TOKENS.has(token) && !/^\{\{[^{}]+\}\}$/.test(sourceText)
             ? resolveProseDrawPlan(mapping, value, renderFont, baseFontSize, extractedTextItems, fonts)
             : boundingBoxForMapping(mapping, value, renderFont, baseFontSize));
 

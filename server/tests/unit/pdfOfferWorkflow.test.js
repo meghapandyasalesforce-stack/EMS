@@ -96,7 +96,7 @@ beforeEach(async () => {
 afterEach(() => jest.restoreAllMocks());
 
 const payload = (fields = values) => ({
-    templateId, position: 'Software Engineer', department: 'Engineering', startDate: '2027-01-05', expiryDate: '2027-01-01', pdfFieldValues: fields,
+    templateId, position: 'Software Engineer', department: 'Customer Support', startDate: '2027-01-05', expiryDate: '2027-01-01', pdfFieldValues: fields,
 });
 const renderText = async preview => (await extractPdfTextItems(Buffer.from(preview.previewPdfBase64, 'base64')))
     .map(item => item.text);
@@ -110,7 +110,7 @@ it('previews actual values, updates on change, and reports missing values withou
     expect(await renderText(filled)).toEqual(expect.arrayContaining(['Asha Kumar', 'candidate@example.com', 'Example Company', '12 months']));
     const rendered = await extractPdfTextItems(Buffer.from(filled.previewPdfBase64, 'base64'));
     expect(rendered).toContainEqual(expect.objectContaining({ text: 'Software Engineer', fontSize: 12 }));
-    expect(rendered).toContainEqual(expect.objectContaining({ text: 'Engineering / [Manager Name]', fontSize: 12 }));
+    expect(rendered).toContainEqual(expect.objectContaining({ text: 'Customer Support / [Manager Name]', fontSize: 12 }));
     expect(rendered).toContainEqual(expect.objectContaining({
         text: 'INR 8,00,000 per annum', fontBold: true, fontItalic: true,
     }));
