@@ -1992,6 +1992,20 @@ canvas {
   margin-inline-end: 0.65rem;
 }
 
+.cm-hrms.hrms-native-form-dialog {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  overflow: visible;
+  background: transparent;
+}
+
 /* Give form dialogs clearance from the fixed app header and viewport edges. */
 .cm-hrms.hrms-form-dialog-root > .hrms-form-dialog-overlay {
   position: fixed;

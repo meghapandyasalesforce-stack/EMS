@@ -5,7 +5,6 @@ import { toast } from 'react-toastify';
 import { FaCheckCircle, FaExclamationTriangle, FaRedo, FaTimesCircle } from 'react-icons/fa';
 import axios from '../../utils/axios';
 import { ADMIN_LIFECYCLE_ENDPOINT } from '../../utils/constant';
-import LoadingSpinner from '../LoadingSpinner';
 import { CmButton } from '../corporateModern';
 
 const REQUIRED_TOKENS = ['candidateName', 'position'];
@@ -61,6 +60,7 @@ function initialDecisions(verificationFields = []) {
 
 const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState('');
     const [detecting, setDetecting] = useState(false);
     const [saving, setSaving] = useState(false);
     const [fieldGroups, setFieldGroups] = useState([]);
@@ -99,10 +99,14 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
     const load = useCallback(async () => {
         try {
             setLoading(true);
+            setLoadError('');
             const [fieldsRes, extractRes] = await Promise.all([
                 axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/offers/templates/pdf/fields`, { withCredentials: true }),
                 axios.get(`${ADMIN_LIFECYCLE_ENDPOINT}/offers/templates/${template._id}/pdf/extract`, { withCredentials: true }),
             ]);
+            if (!fieldsRes.data?.success || !extractRes.data?.success || !extractRes.data.data) {
+                throw new Error(extractRes.data?.message || fieldsRes.data?.message || 'Failed to load PDF template');
+            }
             if (fieldsRes.data?.success) setFieldGroups(fieldsRes.data.data || []);
             if (extractRes.data?.success) {
                 const data = extractRes.data.data;
@@ -139,7 +143,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                 }
             }
         } catch (error) {
-            toast.error(error.response?.data?.message || 'Failed to load PDF template');
+            setLoadError(error.response?.data?.message || error.message || 'Failed to load PDF template');
         } finally {
             setLoading(false);
         }
@@ -392,14 +396,29 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
         pending: decisions[fieldDecisionKey(field)] !== 'accepted',
     });
 
-    if (loading) return <LoadingSpinner message="Analyzing PDF template..." />;
+    if (loading || loadError) {
+        return (
+            <FormDialogOverlay recruitment className="bg-black/50" label="Edit PDF template" onDismiss={onClose}>
+                <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+                    <h3 className="font-semibold">Edit PDF template</h3>
+                    <p role={loadError ? 'alert' : 'status'} className="mt-2 text-sm text-slate-700">
+                        {loadError || 'Analyzing PDF template…'}
+                    </p>
+                    <div className="mt-4 flex justify-end gap-2">
+                        {loadError && <CmButton type="button" onClick={load}>Retry</CmButton>}
+                        <CmButton type="button" variant="outline" onClick={onClose}>Close</CmButton>
+                    </div>
+                </div>
+            </FormDialogOverlay>
+        );
+    }
 
     const missingRequired = REQUIRED_TOKENS.filter(token => (
         !currentMappings.some(mapping => mapping.placeholderToken === token)
     ));
 
     return (
-        <FormDialogOverlay recruitment className="bg-black/50">
+        <FormDialogOverlay recruitment className="bg-black/50" label="Edit PDF template" onDismiss={onClose}>
             <div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                 <div className="mb-4 flex items-start justify-between gap-3">
                     <div>

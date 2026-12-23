@@ -39,3 +39,41 @@ it('toggles availability separately and permanently deletes the selected templat
         confirm.mockRestore();
     }
 });
+
+it('opens HTML preview and edit for an inactive template', async () => {
+    axios.get.mockResolvedValue({ data: { success: true, data: [
+        { _id: 'html-a', name: 'Default Offer', bodyHtml: '<p>Original letter</p>', isActive: false },
+    ] } });
+    axios.post.mockResolvedValue({ data: { success: true, data: { renderedHtml: '<p>Preview letter</p>' } } });
+    render(<OfferTemplateManager />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview' }));
+    expect(screen.getByRole('dialog', { name: 'Preview — Default Offer' })).toBeInTheDocument();
+    await waitFor(() => expect(axios.post).toHaveBeenCalledWith(
+        expect.stringMatching(/\/offers\/templates\/preview$/),
+        { templateId: 'html-a', useSampleData: true },
+        expect.any(Object),
+    ));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    expect(screen.getByRole('dialog', { name: 'Edit HTML Template' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Template name' })).toHaveValue('Default Offer');
+});
+
+it('keeps PDF edit open on a request failure and lets HR retry', async () => {
+    let unavailable = true;
+    axios.get.mockImplementation(async url => {
+        if (url.endsWith('/extract') && unavailable) throw new Error('Template data unavailable');
+        if (url.endsWith('/fields')) return { data: { success: true, data: [] } };
+        if (url.endsWith('/extract')) return { data: { success: true, data: { verificationFields: [] } } };
+        return { data: { success: true, data: [{ _id: 'pdf-a', name: 'Engineering Offer', templateType: 'pdf' }] } };
+    });
+    render(<OfferTemplateManager />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Template data unavailable');
+    expect(screen.getByRole('dialog', { name: 'Edit PDF template' })).toBeInTheDocument();
+    unavailable = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('heading', { name: 'PDF Template Fields — Engineering Offer' })).toBeInTheDocument();
+});

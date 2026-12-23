@@ -40,10 +40,16 @@ export default function OfferPdfTemplatePreview({ templateId }) {
         return <p role="status" className="text-sm text-gray-500">PDF preview unavailable.</p>;
     }
     return (
-        <iframe
-            title="PDF template preview"
-            src={preview.url}
-            className="h-[min(65dvh,560px)] min-h-[16rem] w-full rounded-lg border bg-gray-50"
-        />
+        <div className="space-y-2">
+            <div className="flex flex-wrap gap-4 text-sm">
+                <a href={preview.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 underline">Open PDF in new tab</a>
+                <a href={preview.url} download="offer-template.pdf" className="text-slate-700 underline">Download PDF</a>
+            </div>
+            <iframe
+                title="PDF template preview"
+                src={preview.url}
+                className="h-[min(65dvh,560px)] min-h-[16rem] w-full rounded-lg border bg-gray-50"
+            />
+        </div>
     );
 }

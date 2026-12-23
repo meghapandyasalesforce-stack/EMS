@@ -367,7 +367,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
             )}
 
             {editorOpen && (
-                <FormDialogOverlay recruitment className="bg-black/50">
+                <FormDialogOverlay recruitment className="bg-black/50" label={form.id ? 'Edit HTML Template' : 'Create HTML Template'} onDismiss={() => setEditorOpen(false)}>
                     <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                         <h3 className="mb-1 text-lg font-semibold">{form.id ? 'Edit HTML Template' : 'Create HTML Template'}</h3>
                         <p className="mb-4 text-sm text-gray-500">
@@ -413,7 +413,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
                         <>
                             <p className="mb-3 text-xs text-gray-500">Sample data preview — formatting matches generated offer letters.</p>
                             {previewLoading ? (
-                                <LoadingSpinner message="Loading preview..." />
+                                <p role="status" className="text-sm text-gray-600">Loading preview…</p>
                             ) : (
                                 <div className="rounded-lg border bg-gray-50 p-4">
                                     <OfferLetterHtmlPreview html={previewHtml || selected.bodyHtml} />
@@ -469,7 +469,7 @@ const OfferTemplateManager = ({ onCountChange } = {}) => {
 
 function Modal({ title, onClose, children }) {
     return (
-        <FormDialogOverlay recruitment className="bg-black/50">
+        <FormDialogOverlay recruitment className="bg-black/50" label={title} onDismiss={onClose}>
             <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl">
                 <div className="mb-4 flex items-center justify-between">
                     <h3 className="text-lg font-semibold">{title}</h3>
