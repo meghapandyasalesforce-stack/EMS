@@ -37,6 +37,9 @@ beforeEach(async () => {
     ['[YOUR FULL NAME]', '[Target Job Title]', '[Candidate Email]', '[Company Name]', '[Phone Number]', '[Department]', '[Joining Date]', '{{annualCTC}}', '{{custom_bond_duration}} and {{custom_bond_duration}}', 'Net Salary: 500000'].forEach((text, index) => {
         page.drawText(text, { x: 60, y: 700 - 30 * index, size: 12, font });
     });
+    page.drawText('Annual CTC', { x: 60, y: 370, size: 12, font });
+    page.drawText('INR [Amount] per annum', { x: 260, y: 370, size: 12, font });
+    page.drawText('Reimbursement: [Amount]', { x: 60, y: 340, size: 12, font });
     const bytes = Buffer.from(await doc.save());
     const items = await extractPdfTextItems(bytes);
     template = {
@@ -73,7 +76,7 @@ beforeEach(async () => {
         expect.arrayContaining(['candidateName', 'candidateEmail', 'position', 'companyName', 'phone', 'department', 'startDate']),
     );
     const salaryFields = detected.detectedFields.filter(field => ['annualCTC', 'netSalary'].includes(field.placeholderToken));
-    expect(salaryFields.map(field => field.sourceText)).toEqual(['{{annualCTC}}']);
+    expect(salaryFields.map(field => field.sourceText)).toEqual(['{{annualCTC}}', '[Amount]']);
     const custom = detected.detectedFields.filter(field => field.placeholderToken === 'custom_bond_duration');
     expect(custom).toHaveLength(2);
     expect(custom[1].x).toBeGreaterThan(custom[0].x);

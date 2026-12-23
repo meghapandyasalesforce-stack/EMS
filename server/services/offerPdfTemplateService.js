@@ -250,7 +250,8 @@ function runFieldDetection(extractedTextItems) {
     const detectedFields = result.detections.filter(field => {
         if (!isFinancialToken(field.placeholderToken)) return true;
         const marker = /^\{\{\s*(\w+)\s*\}\}$/.exec(field.sourceText);
-        return marker?.[1].toLowerCase() === field.placeholderToken.toLowerCase();
+        return marker?.[1].toLowerCase() === field.placeholderToken.toLowerCase()
+            || (field.placeholderToken === 'annualCTC' && field.detectedLabel === 'Annual CTC' && /^\[amount\]$/i.test(field.sourceText));
     });
     return {
         detectedFields,

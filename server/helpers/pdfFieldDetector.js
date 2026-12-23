@@ -376,12 +376,14 @@ const EXPLICIT_PLACEHOLDER_TOKENS = new Map([
 
 function detectExplicitPlaceholders(line, explicitTokens) {
     const detections = [];
+    const annualCtcRow = /^annual\s+ctc\s*[:–-]?\s*(?:INR\s+|Rs\.?\s+|₹\s*)?\[amount\](?:\s+per\s+annum)?$/i.test(line.text);
     for (const match of line.text.matchAll(/\[([^\[\]{}]+)\]|\{\{([^{}\[\]]+)\}\}/g)) {
         const [sourceText, bracket, braces] = match;
         const label = bracket ?? braces;
         const normalized = label.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
         const key = label.trim().toLowerCase();
         const token = (braces && (explicitTokens.get(key) || (/^custom_[a-z0-9_]{1,60}$/.test(key) && key)))
+            || (annualCtcRow && bracket && normalized === 'amount' ? 'annualCTC' : null)
             || EXPLICIT_PLACEHOLDER_TOKENS.get(normalized);
         if (!token) continue;
         const detection = makeDetection({
@@ -389,7 +391,7 @@ function detectExplicitPlaceholders(line, explicitTokens) {
             sourceText,
             sourceIndex: match.index,
             line,
-            detectedLabel: label,
+            detectedLabel: annualCtcRow && bracket && normalized === 'amount' ? 'Annual CTC' : label,
             baseScore: 40,
         });
         if (detection) detections.push(detection);

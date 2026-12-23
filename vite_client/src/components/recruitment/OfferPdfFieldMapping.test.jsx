@@ -50,3 +50,37 @@ it('saves detected salary positions and a typed custom definition without openin
     ]);
     expect(payload.customFields).toEqual([{ token: 'custom_bond_duration', label: 'Bond duration', type: 'number' }]);
 });
+
+it('offers the detected Annual CTC mapping when editing a verified template', async () => {
+    const savedMapping = (placeholderToken, y) => ({
+        placeholderToken, label: placeholderToken, sourceText: `{{${placeholderToken}}}`,
+        itemKey: `0|80|${y}|${placeholderToken}`, page: 0, x: 80, y, width: 70, height: 11,
+    });
+    axios.get.mockImplementation(async url => ({
+        data: {
+            success: true,
+            data: url.endsWith('/fields')
+                ? [{ fields: [{ token: 'annualCTC', label: 'Annual CTC', kind: 'financial' }] }]
+                : {
+                    isVerified: true,
+                    fieldMappings: [savedMapping('candidateName', 700), savedMapping('position', 675)],
+                    verificationFields: [{
+                        ...savedMapping('annualCTC', 650), label: 'Annual CTC', sourceText: '[Amount]',
+                        detectedLabel: 'Annual CTC', confidenceLevel: 'high', hasSuggestion: true,
+                    }],
+                },
+        },
+    }));
+    axios.put.mockClear().mockResolvedValue({ data: { success: true } });
+
+    render(<OfferPdfFieldMapping template={{ _id: 'existing', name: 'Existing offer' }} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Update Mappings' }));
+
+    await waitFor(() => expect(axios.put).toHaveBeenCalledWith(
+        expect.stringMatching(/\/existing\/pdf\/mappings$/),
+        expect.objectContaining({ mappings: expect.arrayContaining([
+            expect.objectContaining({ placeholderToken: 'annualCTC', sourceText: '[Amount]' }),
+        ]) }),
+        expect.any(Object),
+    ));
+});
