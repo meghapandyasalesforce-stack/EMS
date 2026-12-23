@@ -388,8 +388,8 @@ function planInlinePlaceholder(mapping, value, item, font, fontSize, mappings) {
     const source = String(mapping.sourceText || '');
     const pattern = /\[[^\[\]]+\]|\{\{[^{}]+\}\}/g;
     if (!value || !item) return null;
-    const matches = [...item.text.matchAll(pattern)];
-    if (matches.length !== 1 || matches[0][0].toLowerCase() !== source.toLowerCase()) return null;
+    const matches = [...item.text.matchAll(pattern)].filter(match => match[0].toLowerCase() === source.toLowerCase());
+    if (matches.length !== 1) return null;
 
     const index = matches[0].index;
     if (index === 0 && source.length === item.text.length) return null;
@@ -405,6 +405,22 @@ function planInlinePlaceholder(mapping, value, item, font, fontSize, mappings) {
     if (font.widthOfTextAtSize(text, size) > item.width) return null;
     const plan = boundingBoxForMapping(item, text, font, size, item.width);
     return { ...plan, value: text };
+}
+
+function planStandalonePlaceholder(mapping, value, item, font, fontSize, row, pageWidth) {
+    if (!value || !item || item.text.toLowerCase() !== String(mapping.sourceText || '').toLowerCase()
+        || !/^(?:\[[^\[\]]+\]|\{\{[^{}]+\}\})$/.test(item.text)) return null;
+
+    const itemEnd = item.x + item.width;
+    const nextItem = row.find(other => other !== item && other.x >= itemEnd - 0.5);
+    const rightEdge = Math.min(nextItem ? nextItem.x - 3 : pageWidth - 24, item.x + item.width * 2);
+    const availableWidth = Math.max(item.width, rightEdge - item.x);
+    const size = fitFontSize(font, value, availableWidth, fontSize);
+    if (font.widthOfTextAtSize(value, size) > availableWidth) return null;
+
+    // Only cover the original placeholder. Extra space is used for text on a blank part of the row.
+    const plan = boundingBoxForMapping(item, '', font, size, item.width);
+    return { ...plan, textWidth: font.widthOfTextAtSize(value, size) };
 }
 
 function mappingColorKey(mapping) {
@@ -491,7 +507,11 @@ export async function fillPdfTemplateMappings({
         const renderFont = embeddedFonts.get(fontName);
 
         const inlinePlan = planInlinePlaceholder(mapping, value, sourceItem, renderFont, baseFontSize, safeMappings);
-        const plan = inlinePlan || (NEIGHBOR_PROSE_TOKENS.has(token) && !/^\{\{[^{}]+\}\}$/.test(sourceText)
+        const pageWidth = pages[mapping.page]?.getWidth();
+        const standalonePlan = pageWidth && planStandalonePlaceholder(
+            mapping, value, sourceItem, renderFont, baseFontSize, rowItemsForMapping(mapping, extractedTextItems), pageWidth,
+        );
+        const plan = inlinePlan || standalonePlan || (NEIGHBOR_PROSE_TOKENS.has(token) && !/^\{\{[^{}]+\}\}$/.test(sourceText)
             ? resolveProseDrawPlan(mapping, value, renderFont, baseFontSize, extractedTextItems, fonts)
             : boundingBoxForMapping(mapping, value, renderFont, baseFontSize));
 
