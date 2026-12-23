@@ -131,8 +131,7 @@ const OfferPdfFieldMapping = ({ template, onClose, onSaved }) => {
                         if (field.hasSuggestion && !fromSaved[key]) {
                             const hasSavedPosition = data.fieldMappings.some(mapping =>
                                 mapping.page === field.page && Math.abs(mapping.x - field.x) < 2 && Math.abs(mapping.y - field.y) < 2);
-                            const recognizedAmount = field.placeholderToken === 'annualCTC'
-                                && field.detectedLabel === 'Annual CTC' && /^\[amount\]$/i.test(field.sourceText);
+                            const recognizedAmount = field.confidenceLevel === 'high' && /^\[amount\]$/i.test(field.sourceText);
                             fromSaved[key] = (/^\{\{[^{}]+\}\}$/.test(field.sourceText || '') || recognizedAmount)
                                 && !hasSavedPosition ? 'accepted' : 'ignored';
                         }

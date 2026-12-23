@@ -23,6 +23,11 @@ export async function extractPdfTextItems(buffer) {
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
         const page = await pdf.getPage(pageNum);
         const textContent = await page.getTextContent();
+        try {
+            await page.getOperatorList();
+        } catch {
+            // Text extraction can still succeed when font details are unavailable.
+        }
         for (const item of textContent.items) {
             const str = String(item.str || '').trim();
             if (!str) continue;
@@ -31,6 +36,9 @@ export async function extractPdfTextItems(buffer) {
             const x = transform[4];
             const y = transform[5];
             const width = item.width || str.length * fontSize * 0.45;
+            const style = textContent.styles[item.fontName];
+            const font = page.commonObjs.has(item.fontName) ? page.commonObjs.get(item.fontName) : null;
+            const fontFamily = font?.systemFontInfo?.baseFontName || font?.name || style?.fontFamily;
             items.push({
                 text: str,
                 page: pageNum - 1,
@@ -39,6 +47,9 @@ export async function extractPdfTextItems(buffer) {
                 width: Math.round(width * 100) / 100,
                 height: Math.round(fontSize * 100) / 100,
                 fontSize: Math.round(fontSize * 100) / 100,
+                fontFamily,
+                fontBold: Boolean(font?.bold || /bold|black|demi/i.test(fontFamily || '')),
+                fontItalic: Boolean(font?.italic || /italic|oblique/i.test(fontFamily || '')),
             });
         }
         page.cleanup();

@@ -77,6 +77,9 @@ const pdfExtractedTextSchema = new mongoose.Schema({
     width: { type: Number, default: 0 },
     height: { type: Number, default: 0 },
     fontSize: { type: Number, default: 11 },
+    fontFamily: String,
+    fontBold: Boolean,
+    fontItalic: Boolean,
 }, { _id: false });
 
 const offerLetterTemplateSchema = new mongoose.Schema({

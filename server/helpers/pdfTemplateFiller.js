@@ -197,7 +197,7 @@ export function resolveProseDrawPlan(mapping, value, font, baseFontSize, extract
         if (dearItem) {
             const itemEnd = dearItem.x + (dearItem.width || 0);
             const dearPrefix = (String(dearItem.text).match(/^(Dear\s+)/i) || ['Dear ', 'Dear '])[1];
-            const boldFont = fonts?.timesBold || font;
+            const boldFont = dearItem.fontFamily ? font : (fonts?.timesBold || font);
             prefixText = dearPrefix;
             prefixFont = boldFont;
             prefixX = dearItem.x;
@@ -363,14 +363,48 @@ function boundingBoxForMapping(mapping, text, font, baseFontSize, slotWidthOverr
     };
 }
 
-function pickReplacementFont(token, fonts) {
-    if (SALARY_LIKE_TOKENS.has(token) && token !== 'salaryWords') {
-        return fonts.helvetica;
+function sourceTextItem(mapping, extractedItems) {
+    return rowItemsForMapping(mapping, extractedItems).find(item =>
+        item.x <= mapping.x + 1.5 && item.x + item.width >= mapping.x
+        && item.text.toLowerCase().includes(String(mapping.sourceText || '').toLowerCase()));
+}
+
+function standardReplacementFont(item) {
+    const family = (item?.fontFamily || '').toLowerCase();
+    if (!family) return null;
+    if (/courier|mono|consolas/.test(family)) {
+        if (item.fontBold) return item.fontItalic ? StandardFonts.CourierBoldOblique : StandardFonts.CourierBold;
+        return item.fontItalic ? StandardFonts.CourierOblique : StandardFonts.Courier;
     }
-    if (SERIF_PROSE_TOKENS.has(token)) {
-        return fonts.times;
+    if (!/sans|arial|helvetica|calibri|aptos/.test(family) && /times|serif|cambria|georgia|garamond/.test(family)) {
+        if (item.fontBold) return item.fontItalic ? StandardFonts.TimesRomanBoldItalic : StandardFonts.TimesRomanBold;
+        return item.fontItalic ? StandardFonts.TimesRomanItalic : StandardFonts.TimesRoman;
     }
-    return fonts.helvetica;
+    if (item.fontBold) return item.fontItalic ? StandardFonts.HelveticaBoldOblique : StandardFonts.HelveticaBold;
+    return item.fontItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
+}
+
+function planInlinePlaceholder(mapping, value, item, font, fontSize, mappings) {
+    const source = String(mapping.sourceText || '');
+    const pattern = /\[[^\[\]]+\]|\{\{[^{}]+\}\}/g;
+    if (!value || !item) return null;
+    const matches = [...item.text.matchAll(pattern)];
+    if (matches.length !== 1 || matches[0][0].toLowerCase() !== source.toLowerCase()) return null;
+
+    const index = matches[0].index;
+    if (index === 0 && source.length === item.text.length) return null;
+    const itemEnd = item.x + item.width;
+    if (mappings.some(other => other !== mapping && other.page === mapping.page
+        && Math.abs(other.y - item.y) < 2
+        && other.x < itemEnd && other.x + other.width > item.x)) return null;
+
+    const text = `${item.text.slice(0, index)}${value}${item.text.slice(index + source.length)}`;
+    const characters = new Set(font.getCharacterSet());
+    if ([...text].some(character => !characters.has(character.codePointAt(0)))) return null;
+    const size = fitFontSize(font, text, item.width, fontSize);
+    if (font.widthOfTextAtSize(text, size) > item.width) return null;
+    const plan = boundingBoxForMapping(item, text, font, size, item.width);
+    return { ...plan, value: text };
 }
 
 function mappingColorKey(mapping) {
@@ -400,6 +434,11 @@ export async function fillPdfTemplateMappings({
         times: await pdfDoc.embedFont(StandardFonts.TimesRoman),
         timesBold: await pdfDoc.embedFont(StandardFonts.TimesRomanBold),
     };
+    const embeddedFonts = new Map([
+        [StandardFonts.Helvetica, fonts.helvetica],
+        [StandardFonts.TimesRoman, fonts.times],
+        [StandardFonts.TimesRomanBold, fonts.timesBold],
+    ]);
     const pages = pdfDoc.getPages();
 
     const seen = new Set();
@@ -444,12 +483,17 @@ export async function fillPdfTemplateMappings({
         if (sourceText && (value === sourceText || value === sourceNorm)) continue;
 
         const token = mappingTokenBare(mapping);
-        const baseFontSize = Math.max(MIN_FONT_SIZE, Number(mapping.fontSize) || 11);
-        const renderFont = pickReplacementFont(token, fonts);
+        const sourceItem = sourceTextItem(mapping, extractedTextItems);
+        const baseFontSize = Math.max(MIN_FONT_SIZE, Number(sourceItem?.fontSize || mapping.fontSize) || 11);
+        const fontName = standardReplacementFont(sourceItem)
+            || (SERIF_PROSE_TOKENS.has(token) ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
+        if (!embeddedFonts.has(fontName)) embeddedFonts.set(fontName, await pdfDoc.embedFont(fontName));
+        const renderFont = embeddedFonts.get(fontName);
 
-        const plan = NEIGHBOR_PROSE_TOKENS.has(token) && !/^\{\{[^{}]+\}\}$/.test(sourceText)
+        const inlinePlan = planInlinePlaceholder(mapping, value, sourceItem, renderFont, baseFontSize, safeMappings);
+        const plan = inlinePlan || (NEIGHBOR_PROSE_TOKENS.has(token) && !/^\{\{[^{}]+\}\}$/.test(sourceText)
             ? resolveProseDrawPlan(mapping, value, renderFont, baseFontSize, extractedTextItems, fonts)
-            : boundingBoxForMapping(mapping, value, renderFont, baseFontSize);
+            : boundingBoxForMapping(mapping, value, renderFont, baseFontSize));
 
         activePlans.push({
             mapping,

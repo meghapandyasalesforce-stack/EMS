@@ -25,7 +25,7 @@ const templateId = new Types.ObjectId();
 const first = new Types.ObjectId();
 const second = new Types.ObjectId();
 const key = `${organizationId}/pdf-templates/template.pdf`;
-const values = { annualCTC: '800000', custom_bond_duration: '12 months' };
+const values = { annualCTC: '800000', hra: '8000', netSalary: '50000', custom_bond_duration: '12 months' };
 let template;
 let source;
 let uploads;
@@ -38,7 +38,11 @@ beforeEach(async () => {
         page.drawText(text, { x: 60, y: 700 - 30 * index, size: 12, font });
     });
     page.drawText('Annual CTC', { x: 60, y: 370, size: 12, font });
-    page.drawText('INR [Amount] per annum', { x: 260, y: 370, size: 12, font });
+    const styledFont = await doc.embedFont(StandardFonts.HelveticaBoldOblique);
+    page.drawText('INR [Amount] per annum', { x: 260, y: 370, size: 12, font: styledFont });
+    page.drawText('HRA: [Amount]', { x: 60, y: 310, size: 12, font });
+    page.drawText('Net Pay: [Amount]', { x: 60, y: 280, size: 12, font });
+    page.drawText('PF: [Amount]', { x: 60, y: 250, size: 12, font });
     page.drawText('Reimbursement: [Amount]', { x: 60, y: 340, size: 12, font });
     const bytes = Buffer.from(await doc.save());
     const items = await extractPdfTextItems(bytes);
@@ -75,8 +79,11 @@ beforeEach(async () => {
     expect(detected.detectedFields.map(field => field.placeholderToken)).toEqual(
         expect.arrayContaining(['candidateName', 'candidateEmail', 'position', 'companyName', 'phone', 'department', 'startDate']),
     );
-    const salaryFields = detected.detectedFields.filter(field => ['annualCTC', 'netSalary'].includes(field.placeholderToken));
-    expect(salaryFields.map(field => field.sourceText)).toEqual(['{{annualCTC}}', '[Amount]']);
+    const salaryFields = detected.detectedFields.filter(field => ['annualCTC', 'netSalary', 'hra'].includes(field.placeholderToken));
+    expect(salaryFields.map(({ placeholderToken, sourceText }) => [placeholderToken, sourceText])).toEqual([
+        ['annualCTC', '{{annualCTC}}'], ['annualCTC', '[Amount]'], ['hra', '[Amount]'], ['netSalary', '[Amount]'],
+    ]);
+    expect(detected.detectedFields.some(field => field.placeholderToken === 'employeePF')).toBe(false);
     const custom = detected.detectedFields.filter(field => field.placeholderToken === 'custom_bond_duration');
     expect(custom).toHaveLength(2);
     expect(custom[1].x).toBeGreaterThan(custom[0].x);
@@ -101,7 +108,12 @@ it('previews actual values, updates on change, and reports missing values withou
     const filled = await preview(values);
     expect(filled.isValid).toBe(true);
     expect(await renderText(filled)).toEqual(expect.arrayContaining(['Asha Kumar', 'candidate@example.com', 'Example Company', '12 months']));
-    const changed = await preview({ annualCTC: '920000', custom_bond_duration: '18 months' });
+    const rendered = await extractPdfTextItems(Buffer.from(filled.previewPdfBase64, 'base64'));
+    expect(rendered).toContainEqual(expect.objectContaining({
+        text: 'INR 8,00,000 per annum', fontBold: true, fontItalic: true,
+    }));
+    expect(rendered.map(item => item.text)).toEqual(expect.arrayContaining(['HRA: 8,000', 'Net Pay: 50,000']));
+    const changed = await preview({ ...values, annualCTC: '920000', custom_bond_duration: '18 months' });
     expect(await renderText(changed)).toContain('18 months');
     const empty = await preview({});
     expect(empty.isValid).toBe(false);
@@ -114,7 +126,7 @@ it('reuses one template for two candidates and keeps their salary and custom val
         organizationId, candidateId, payload: payload(fields),
     });
     const a = await generate(first, values);
-    const b = await generate(second, { annualCTC: '900000', custom_bond_duration: '6 months' });
+    const b = await generate(second, { ...values, annualCTC: '900000', custom_bond_duration: '6 months' });
 
     expect(a.salary).toBe(800000);
     expect(b.salary).toBe(900000);

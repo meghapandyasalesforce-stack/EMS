@@ -251,7 +251,7 @@ function runFieldDetection(extractedTextItems) {
         if (!isFinancialToken(field.placeholderToken)) return true;
         const marker = /^\{\{\s*(\w+)\s*\}\}$/.exec(field.sourceText);
         return marker?.[1].toLowerCase() === field.placeholderToken.toLowerCase()
-            || (field.placeholderToken === 'annualCTC' && field.detectedLabel === 'Annual CTC' && /^\[amount\]$/i.test(field.sourceText));
+            || (field.confidenceLevel === 'high' && /^\[amount\]$/i.test(field.sourceText));
     });
     return {
         detectedFields,
@@ -342,7 +342,14 @@ async function generateFilledPdfFile({
     for await (const chunk of response.Body) chunks.push(chunk);
     const templateBytes = Buffer.concat(chunks);
 
-    const extractedTextItems = template.pdfTemplate?.extractedTextItems || [];
+    let extractedTextItems = template.pdfTemplate?.extractedTextItems || [];
+    if (extractedTextItems.length && !extractedTextItems.some(item => item.fontFamily)) {
+        try {
+            extractedTextItems = await extractPdfTextItems(templateBytes);
+        } catch {
+            // Keep saved geometry if the original fonts cannot be inspected.
+        }
+    }
     const mappings = filterSafePdfMappings(
         stripExcludedPdfMappings(template.pdfTemplate?.fieldMappings || []),
         extractedTextItems,

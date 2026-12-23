@@ -374,16 +374,36 @@ const EXPLICIT_PLACEHOLDER_TOKENS = new Map([
     ['offered position', 'position'],
 ]);
 
+const AMOUNT_ROW_TOKENS = new Map([
+    ['annual ctc', 'annualCTC'], ['monthly ctc', 'totalCTCMonthly'], ['total ctc', 'totalCTC'],
+    ['salary', 'salary'], ['basic salary', 'basicSalary'], ['basic salary annual', 'basicSalaryAnnual'],
+    ['hra', 'hra'], ['hra annual', 'hraAnnual'], ['house rent allowance', 'hra'],
+    ['special allowance', 'specialAllowance'], ['special allowance annual', 'specialAllowanceAnnual'],
+    ['other allowance', 'otherAllowance'], ['gross salary', 'grossSalary'], ['gross salary annual', 'grossSalaryAnnual'],
+    ['employee pf', 'employeePF'], ['employee pf annual', 'employeePFAnnual'],
+    ['employer pf', 'employerPF'], ['employer pf annual', 'employerPFAnnual'],
+    ['employee esi', 'employeeESI'], ['employee esi annual', 'employeeESIAnnual'],
+    ['employer esi', 'employerESI'], ['employer esi annual', 'employerESIAnnual'],
+    ['gratuity', 'gratuity'], ['gratuity annual', 'gratuityAnnual'],
+    ['deductions', 'totalDeductions'], ['total deductions', 'totalDeductions'],
+    ['total deductions annual', 'totalDeductionsAnnual'], ['professional tax', 'professionalTax'],
+    ['tds', 'tds'], ['bonus', 'bonus'], ['net salary', 'netSalary'], ['net pay', 'netSalary'],
+]);
+
 function detectExplicitPlaceholders(line, explicitTokens) {
     const detections = [];
-    const annualCtcRow = /^annual\s+ctc\s*[:–-]?\s*(?:INR\s+|Rs\.?\s+|₹\s*)?\[amount\](?:\s+per\s+annum)?$/i.test(line.text);
+    const amountRow = /^([a-z][a-z .()/-]*?)\s*[:–-]?\s*(?:INR\s+|Rs\.?\s+|₹\s*)?\[amount\](?:\s+per\s+(?:annum|month))?$/i.exec(line.text);
+    const rowLabel = amountRow?.[1].trim().toLowerCase().replace(/[()]/g, '').replace(/\s+/g, ' ');
+    const baseAmountToken = AMOUNT_ROW_TOKENS.get(rowLabel);
+    const annualToken = AMOUNT_ROW_TOKENS.get(`${rowLabel} annual`);
+    const amountToken = /per\s+annum$/i.test(line.text) ? annualToken || baseAmountToken : baseAmountToken;
     for (const match of line.text.matchAll(/\[([^\[\]{}]+)\]|\{\{([^{}\[\]]+)\}\}/g)) {
         const [sourceText, bracket, braces] = match;
         const label = bracket ?? braces;
         const normalized = label.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ');
         const key = label.trim().toLowerCase();
         const token = (braces && (explicitTokens.get(key) || (/^custom_[a-z0-9_]{1,60}$/.test(key) && key)))
-            || (annualCtcRow && bracket && normalized === 'amount' ? 'annualCTC' : null)
+            || (bracket && normalized === 'amount' ? amountToken : null)
             || EXPLICIT_PLACEHOLDER_TOKENS.get(normalized);
         if (!token) continue;
         const detection = makeDetection({
@@ -391,7 +411,7 @@ function detectExplicitPlaceholders(line, explicitTokens) {
             sourceText,
             sourceIndex: match.index,
             line,
-            detectedLabel: annualCtcRow && bracket && normalized === 'amount' ? 'Annual CTC' : label,
+            detectedLabel: amountToken && bracket && normalized === 'amount' ? amountRow[1].trim() : label,
             baseScore: 40,
         });
         if (detection) detections.push(detection);
