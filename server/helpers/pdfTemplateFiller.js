@@ -393,22 +393,41 @@ function planPlaceholderText(mapping, value, item, font, fontSize, mappings, row
 
     const index = matches[0].index;
     const itemEnd = item.x + item.width;
-    if (mappings.some(other => other !== mapping && other.page === mapping.page
-        && Math.abs(other.y - item.y) < 2
-        && other.x < itemEnd && other.x + other.width > item.x)) return null;
+    const following = row.filter(other => other !== item && other.x >= itemEnd - 0.5);
+    const [next, after] = following;
+    let tail = [];
+    // PDF exporters can split a single cell into separate runs around a slash.
+    // Move an adjacent, unmapped suffix with the value to preserve the cell's type size.
+    if (next && next.x - itemEnd <= fontSize
+        && Math.abs(next.fontSize - fontSize) <= 0.5) {
+        if (/^\/\s*\[[^\[\]]+\]$/.test(next.text)) {
+            tail = [next];
+        } else if (next.text === '/' && after && /^\[[^\[\]]+\]$/.test(after.text)
+            && after.x - (next.x + next.width) <= fontSize && Math.abs(after.fontSize - fontSize) <= 0.5) {
+            tail = [next, after];
+        }
+    }
+    const hasOtherMapping = right => mappings.some(other => other !== mapping && other.page === mapping.page
+        && Math.abs(other.y - item.y) < 2 && other.x < right && other.x + other.width > item.x);
+    if (hasOtherMapping(itemEnd)) return null;
+    const tailEnd = tail.at(-1);
+    if (tailEnd && hasOtherMapping(tailEnd.x + tailEnd.width)) tail = [];
 
-    const text = `${item.text.slice(0, index)}${value}${item.text.slice(index + source.length)}`;
+    const last = tail.at(-1) || item;
+    const coverWidth = last.x + last.width - item.x;
+    const text = `${item.text.slice(0, index)}${value}${item.text.slice(index + source.length)}`
+        + (tail.length ? ` ${tail.map(part => part.text).join(' ')}` : '');
     const characters = new Set(font.getCharacterSet());
     if ([...text].some(character => !characters.has(character.codePointAt(0)))) return null;
-    const nextItem = row.find(other => other !== item && other.x >= itemEnd - 0.5);
-    const rightEdge = Math.min(nextItem ? nextItem.x - 3 : pageWidth - 24, item.x + item.width * 2);
-    const availableWidth = Math.max(item.width, rightEdge - item.x);
+    const nextItem = following[tail.length];
+    const rightEdge = Math.min(nextItem ? nextItem.x - 3 : pageWidth - 24, item.x + coverWidth * 2);
+    const availableWidth = Math.max(coverWidth, rightEdge - item.x);
     const size = fitFontSize(font, text, availableWidth, fontSize);
     const textWidth = font.widthOfTextAtSize(text, size);
     if (textWidth > availableWidth) return null;
 
-    // Only cover the original placeholder. Extra space is used for text on a blank part of the row.
-    const plan = boundingBoxForMapping(item, '', font, size, item.width);
+    // Extend the drawing area into blank space while masking only the original text.
+    const plan = boundingBoxForMapping(item, '', font, size, coverWidth);
     return { ...plan, value: text, textWidth };
 }
 
