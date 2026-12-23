@@ -34,11 +34,17 @@ beforeEach(async () => {
     const doc = await PDFDocument.create();
     const page = doc.addPage();
     const font = await doc.embedFont(StandardFonts.Helvetica);
-    ['[YOUR FULL NAME]', '[Job Title]', '[Candidate Email]', '[Company Name]', '[Phone Number]', '[Department]', '[Joining Date]', '{{annualCTC}}', '{{custom_bond_duration}} and {{custom_bond_duration}}', 'Net Salary: 500000'].forEach((text, index) => {
+    ['[YOUR FULL NAME]', '[Candidate Email]', '[Company Name]', '[Phone Number]', '[Joining Date]', '{{annualCTC}}', '{{custom_bond_duration}} and {{custom_bond_duration}}', 'Net Salary: 500000'].forEach((text, index) => {
         page.drawText(text, { x: 60, y: 700 - 30 * index, size: 12, font });
     });
-    const departmentEnd = 60 + font.widthOfTextAtSize('[Department]', 12);
-    page.drawText('/ [Manager Name]', { x: departmentEnd + 4, y: 550, size: 12, font });
+    page.drawText('Designation', { x: 60, y: 430, size: 12, font });
+    page.drawText('[Job Title]', { x: 260, y: 430, size: 12, font });
+    page.drawText('Department / Manager', { x: 60, y: 400, size: 12, font });
+    page.drawText('[Department]', { x: 260, y: 400, size: 10, font });
+    const departmentEnd = 260 + font.widthOfTextAtSize('[Department]', 10);
+    page.drawText('/ [Manager Name]', { x: departmentEnd + 4, y: 400, size: 10, font });
+    page.drawText('Employment Type', { x: 60, y: 385, size: 12, font });
+    page.drawText('[Full-time / Contract]', { x: 260, y: 385, size: 12, font });
     page.drawText('Annual CTC', { x: 60, y: 370, size: 12, font });
     const styledFont = await doc.embedFont(StandardFonts.HelveticaBoldOblique);
     page.drawText('INR [Amount] per annum', { x: 260, y: 370, size: 12, font: styledFont });

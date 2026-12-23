@@ -384,6 +384,29 @@ function standardReplacementFont(item) {
     return item.fontItalic ? StandardFonts.HelveticaOblique : StandardFonts.Helvetica;
 }
 
+function tableValueFontSize(item, extractedItems) {
+    if (!item || !/^(?:\[[^\]]+\]|\{\{[^{}]+\}\})/.test(item.text)) return null;
+    const rowLabels = extractedItems.filter(label => label.page === item.page
+        && label.x + label.width < item.x - 8 && !/[{}\[\]]/.test(label.text));
+    const label = rowLabels.find(candidate => Math.abs(candidate.y - item.y) < 2);
+    if (!label) return null;
+
+    const counts = new Map();
+    const baselines = new Set();
+    for (const peer of extractedItems) {
+        if (peer.page !== item.page || Math.abs(peer.x - item.x) > 2 || Math.abs(peer.y - item.y) > 100
+            || !/^(?:\[[^\]]+\]|\{\{[^{}]+\}\})/.test(peer.text) || !peer.fontSize
+            || !rowLabels.some(left => Math.abs(left.x - label.x) < 2 && Math.abs(left.y - peer.y) < 2)) continue;
+        const baseline = Math.round(peer.y);
+        if (baselines.has(baseline)) continue;
+        baselines.add(baseline);
+        counts.set(peer.fontSize, (counts.get(peer.fontSize) || 0) + 1);
+    }
+    if (baselines.size < 3) return null;
+    const [size, count] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return count > baselines.size / 2 ? size : null;
+}
+
 function planPlaceholderText(mapping, value, item, font, fontSize, mappings, row, pageWidth) {
     const source = String(mapping.sourceText || '');
     const pattern = /\[[^\[\]]+\]|\{\{[^{}]+\}\}/g;
@@ -399,11 +422,11 @@ function planPlaceholderText(mapping, value, item, font, fontSize, mappings, row
     // PDF exporters can split a single cell into separate runs around a slash.
     // Move an adjacent, unmapped suffix with the value to preserve the cell's type size.
     if (next && next.x - itemEnd <= fontSize
-        && Math.abs(next.fontSize - fontSize) <= 0.5) {
+        && Math.abs(next.fontSize - item.fontSize) <= 0.5) {
         if (/^\/\s*\[[^\[\]]+\]$/.test(next.text)) {
             tail = [next];
         } else if (next.text === '/' && after && /^\[[^\[\]]+\]$/.test(after.text)
-            && after.x - (next.x + next.width) <= fontSize && Math.abs(after.fontSize - fontSize) <= 0.5) {
+            && after.x - (next.x + next.width) <= fontSize && Math.abs(after.fontSize - item.fontSize) <= 0.5) {
             tail = [next, after];
         }
     }
@@ -508,7 +531,8 @@ export async function fillPdfTemplateMappings({
 
         const token = mappingTokenBare(mapping);
         const sourceItem = sourceTextItem(mapping, extractedTextItems);
-        const baseFontSize = Math.max(MIN_FONT_SIZE, Number(sourceItem?.fontSize || mapping.fontSize) || 11);
+        const tableFontSize = tableValueFontSize(sourceItem, extractedTextItems);
+        const baseFontSize = Math.max(MIN_FONT_SIZE, Number(tableFontSize || sourceItem?.fontSize || mapping.fontSize) || 11);
         const fontName = standardReplacementFont(sourceItem)
             || (SERIF_PROSE_TOKENS.has(token) ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
         if (!embeddedFonts.has(fontName)) embeddedFonts.set(fontName, await pdfDoc.embedFont(fontName));
