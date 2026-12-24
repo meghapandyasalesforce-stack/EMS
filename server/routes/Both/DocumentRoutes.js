@@ -14,6 +14,7 @@ import {
     replaceMyDocumentFile,
     deleteMyDocument,
 } from '../../controllers/document/documentController.js';
+import { extractToken } from '../../middlewares/authHelpers.js';
 import { isAuthenticatedBoth } from '../../middlewares/isAuthenticatedBoth.js';
 import isAuthenticated from '../../middlewares/isAuthenticated.js';
 import { writeLimiter, readLimiter } from '../../middlewares/rateLimiter.js';
@@ -21,7 +22,21 @@ import { upload } from '../../controllers/fileUpload/uploadConfigController.js';
 
 const router = express.Router();
 
-router.use(requireFeature(SAAS_FEATURES.DOCUMENTS));
+const requireDocuments = requireFeature(SAAS_FEATURES.DOCUMENTS);
+
+router.get('/:id/download', (req, res, next) => {
+    res.set('Cache-Control', 'private, no-store');
+    if (!extractToken(req)) {
+        return res.status(401).json({
+            success: false,
+            message: 'Sign in to EMS to access this document.',
+            code: 'NO_TOKEN',
+        });
+    }
+    return next();
+}, isAuthenticatedBoth, requireDocuments, readLimiter, downloadDocumentById);
+
+router.use(requireDocuments);
 
 // Documents (route is already mounted at /api/v1/both/documents, so use / here)
 router.route('/')
@@ -30,10 +45,6 @@ router.route('/')
 // Employee — own uploads only
 router.route('/mine')
     .get(isAuthenticated, readLimiter, getMyDocuments);
-
-// Authenticated file download (works when nginx only proxies /api, not /uploads)
-router.route('/:id/download')
-    .get(isAuthenticatedBoth, readLimiter, downloadDocumentById);
 
 // Get shared documents (for employees)
 router.route('/shared')

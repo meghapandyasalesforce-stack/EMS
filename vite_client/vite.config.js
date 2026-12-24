@@ -290,6 +290,10 @@ export default defineConfig(({ mode }) => {
         clientsClaim: true,
         runtimeCaching: [
           {
+            urlPattern: ({ url }) => /^\/api\/v1\/(?:both|admin)\/documents\/[^/]+\/download\/?$/i.test(url.pathname),
+            handler: 'NetworkOnly'
+          },
+          {
             urlPattern: /^https:\/\/api\./i,
             handler: 'NetworkFirst',
             options: {
