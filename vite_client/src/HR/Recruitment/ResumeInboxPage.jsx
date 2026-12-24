@@ -397,7 +397,7 @@ const ResumeInboxPage = () => {
             </div>
 
             <div className="ats-filter-pills">
-                {['', 'imported', 'duplicate', 'failed'].map((s) => (
+                {['', 'imported', 'duplicate', 'failed', 'skipped'].map((s) => (
                     <button
                         key={s || 'all'}
                         type="button"
@@ -454,7 +454,7 @@ const ResumeInboxPage = () => {
                                             {' · '}
                                             Source: Email
                                             {' · '}
-                                            {isHolding ? 'Unassigned' : jobTitle}
+                                            {item.status === 'skipped' ? 'No candidate created' : isHolding ? 'Unassigned' : jobTitle}
                                         </p>
                                         {item.failureReason && (
                                             <p className="mt-1 flex items-center gap-1 text-xs" style={{ color: 'var(--ats-error)' }}>

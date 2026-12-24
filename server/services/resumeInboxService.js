@@ -258,6 +258,36 @@ async function extractTextFromResume(buffer, fileName) {
     }
 }
 
+const RESUME_SECTIONS = [
+    /\b(?:work experience|professional experience|employment history|work history|career history|experience)\b/i,
+    /\b(?:education|academic qualifications|certifications|qualifications)\b/i,
+    /\b(?:technical skills|core skills|skills|competencies|technologies)\b/i,
+    /\b(?:professional summary|career objective|projects|portfolio)\b/i,
+];
+const STATEMENT_TEXT = /\b(?:account statement|statement of account|consolidated account statement|contract note|trade confirmation|demat statement|opening balance|closing balance|transaction statement|invoice number|tax invoice|market alert|bse alerts)\b/i;
+const RESUME_FILE_LABEL = /(?:^|[^a-z])(?:resume|résumé|cv)(?:[^a-z]|$)|curriculum[ _-]+vitae/i;
+const SKIPPED_ATTACHMENT_REASON = 'No recognizable resume attachment. Review the original email if you expected an application.';
+
+export async function selectResumeAttachment(attachments = []) {
+    let best = null;
+    for (const attachment of attachments) {
+        if (!attachment?.buffer?.length || attachment.buffer.length > MAX_ATTACHMENT_BYTES) continue;
+        const fileName = attachment.fileName || '';
+        if (STATEMENT_TEXT.test(fileName.replace(/[_-]/g, ' '))) continue;
+
+        const resumeText = await extractTextFromResume(attachment.buffer, fileName);
+        const text = resumeText.replace(/\s+/g, ' ').trim();
+        if (text.length < 60 || STATEMENT_TEXT.test(text.slice(0, 180))) continue;
+
+        const sections = RESUME_SECTIONS.filter(pattern => pattern.test(text)).length;
+        const namedResume = RESUME_FILE_LABEL.test(fileName);
+        if (sections < 2 && !(namedResume && sections === 1)) continue;
+        const score = sections * 2 + Number(namedResume);
+        if (!best || score > best.score) best = { attachment, resumeText, score };
+    }
+    return best;
+}
+
 function escapeRegexToken(value = '') {
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -583,30 +613,34 @@ export async function processInboxMessage(organizationId, message, imapSettings)
         return { skipped: true, reason: 'already_imported', import: existingImport };
     }
 
-    const attachment = message.attachments?.[0];
-    if (!attachment?.buffer) {
+    if (existingImport?.status === 'skipped' && existingImport.failureReason === SKIPPED_ATTACHMENT_REASON) {
+        return { skipped: true, reason: 'not_a_resume', import: existingImport };
+    }
+    if (!message.attachments?.some(attachment => attachment?.buffer?.length)) {
         return { skipped: true, reason: 'no_attachment' };
     }
-    if (attachment.size > MAX_ATTACHMENT_BYTES) {
-        const failed = await ResumeInboxImport.findOneAndUpdate(
+
+    const selected = await selectResumeAttachment(message.attachments);
+    if (!selected) {
+        const skippedImport = await ResumeInboxImport.findOneAndUpdate(
             { organizationId, messageId: message.messageId },
             {
                 organizationId,
                 messageId: message.messageId,
                 uid: message.uid,
-                fromAddress: message.fromAddress,
+                fromAddress: message.fromAddress || 'unknown',
                 fromName: message.fromName,
                 subject: message.subject,
-                bodyPreview: (message.bodyText || '').slice(0, 500),
                 receivedAt: message.date,
-                status: 'failed',
-                failureReason: 'Attachment exceeds 5MB limit',
-                isUnread: true,
+                status: 'skipped',
+                failureReason: SKIPPED_ATTACHMENT_REASON,
+                isUnread: false,
             },
             { upsert: true, new: true }
         );
-        return { failed: true, import: failed };
+        return { skipped: true, reason: 'not_a_resume', import: skippedImport };
     }
+    const { attachment, resumeText } = selected;
 
     let resumeFile;
     try {
@@ -631,7 +665,6 @@ export async function processInboxMessage(organizationId, message, imapSettings)
         return { failed: true, import: failed };
     }
 
-    const resumeText = await extractTextFromResume(attachment.buffer, attachment.fileName);
     const combinedText = `${message.bodyText || ''}\n${resumeText}`;
     // Name: resume letterhead first → sender display → email local-part
     // Email/Phone: resume+body, preferring candidate contact over mailbox sender
@@ -1237,6 +1270,7 @@ export async function retryFailedImport(organizationId, importId) {
 
     // Allow re-process by using a new messageId for retry attempt; keep link to original via notes
     const result = await processInboxMessage(organizationId, fakeMessage, null);
+    if (result.skipped) throw Object.assign(new Error('Re-poll the mailbox to download the original attachment again'), { status: 400 });
     imp.status = result.failed ? 'failed' : (result.wasDuplicate ? 'duplicate' : 'imported');
     imp.failureReason = result.failed ? (result.import?.failureReason || 'Retry failed') : null;
     if (result.candidate) imp.candidateId = result.candidate._id;
