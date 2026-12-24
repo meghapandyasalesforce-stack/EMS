@@ -884,9 +884,10 @@ export async function fetchDocumentBlob(documentId, { version, inline = false, s
   throw lastError || new Error('Failed to load document');
 }
 
-/** Fetch document bytes — API first, then employee upload route, then direct /uploads. */
+/** Fetch document bytes — Use authenticated EMS routes for both current and legacy employee documents. */
 export async function fetchDocumentWithFallback(documentId, options = {}) {
-  const { fileUrl, employeeId, ...fetchOptions } = options;
+  const { employeeId, version, inline, scope } = options;
+  const fetchOptions = { version, inline, scope };
   const params = {};
   if (fetchOptions.version != null) params.version = fetchOptions.version;
   if (fetchOptions.inline) params.inline = '1';
@@ -908,25 +909,12 @@ export async function fetchDocumentWithFallback(documentId, options = {}) {
   try {
     return await fetchDocumentBlob(documentId, fetchOptions);
   } catch (apiError) {
-    if (employeeId) {
+    if (employeeId && version == null) {
       try {
         return await tryBlob(`/v1/both/document/${employeeId}/documents/${documentId}/download`);
       } catch {
         try {
           return await tryBlob(`/v1/upload/${employeeId}/documents/${documentId}/download`);
-        } catch {
-          /* try next */
-        }
-      }
-    }
-    if (fileUrl) {
-      const direct = getUploadUrl(fileUrl);
-      if (direct) {
-        try {
-          const response = await fetch(direct, { credentials: 'include' });
-          if (response.ok) {
-            return await response.blob();
-          }
         } catch {
           /* try next */
         }

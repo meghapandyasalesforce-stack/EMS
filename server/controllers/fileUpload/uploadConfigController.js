@@ -7,7 +7,7 @@ import {
     createEmployeeJobOrGenericDocument,
     JOB_DOCUMENT_TYPES,
 } from '../../helpers/employeeDocumentUploadHelper.js';
-import { resolveDocumentSignedUrl } from '../../helpers/documentFileStorageHelper.js';
+import { sendDocumentFile } from '../../helpers/documentFileStorageHelper.js';
 
 export const upload = multer({
     storage: multer.memoryStorage(),
@@ -67,8 +67,8 @@ export const downloadDocument = async (req, res) => {
         if (!employee) return res.status(404).json({ message: 'Employee not found' });
 
         const requesterOrgId = getOrganizationId(req);
-        if (requesterOrgId && employee.organizationId &&
-            employee.organizationId.toString() !== requesterOrgId.toString()) {
+        if (!requesterOrgId || !employee.organizationId ||
+            String(employee.organizationId) !== String(requesterOrgId)) {
             return res.status(403).json({ message: 'Access denied.' });
         }
 
@@ -76,16 +76,18 @@ export const downloadDocument = async (req, res) => {
         const document = await Document.findOne({
             _id: documentId,
             uploadedBy: employeeId,
-            ...(employee.organizationId && { organizationId: employee.organizationId }),
+            organizationId: employee.organizationId,
         }).lean();
 
         const fileUrl = document?.fileUrl;
         if (!fileUrl) return res.status(404).json({ message: 'Document not found' });
 
-        const signedUrl = await resolveDocumentSignedUrl(fileUrl);
-        if (!signedUrl) return res.status(404).json({ message: 'File not available' });
-
-        return res.redirect(302, signedUrl);
+        return sendDocumentFile(res, {
+            fileUrl,
+            downloadName: document.fileName,
+            mimeType: document.mimeType,
+            inline: req.query.inline === '1' || req.query.inline === 'true',
+        });
     } catch (error) {
         logger.error('Error downloading document', { error: error.message, documentId: req.params.documentId });
         res.status(500).json({ message: 'Failed to download document', error: error.message });

@@ -754,6 +754,9 @@ export const getDocuments = asyncHandler(async (req, res) => {
 export const downloadDocumentById = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const organizationId = getOrganizationId(req);
+    if (!organizationId) {
+        return res.status(403).json({ success: false, message: 'Organization access required' });
+    }
     const docCtx = await loadEmployeeDocumentContext(req);
     const isHr = docCtx.isHr;
     const versionParam = req.query.version != null ? parseInt(String(req.query.version), 10) : null;
@@ -766,16 +769,6 @@ export const downloadDocumentById = asyncHandler(async (req, res) => {
 
     if (isHr) {
         document = await Document.findOne(baseQuery).lean();
-        if (!document) {
-            document = await Document.findOne({ _id: id }).lean();
-            if (
-                document?.organizationId &&
-                organizationId &&
-                String(document.organizationId) !== String(organizationId)
-            ) {
-                document = null;
-            }
-        }
         if (!document) {
             legacyDoc = await findLegacyEmbeddedDocument(req, id);
         }
