@@ -27,6 +27,13 @@ const requireDocuments = requireFeature(SAAS_FEATURES.DOCUMENTS);
 router.get('/:id/download', (req, res, next) => {
     res.set('Cache-Control', 'private, no-store');
     if (!extractToken(req)) {
+        if (req.method === 'GET' && req.get('Sec-Fetch-Mode') === 'navigate'
+            && /^[a-f0-9]{24}$/i.test(req.params.id)) {
+            const query = new URLSearchParams();
+            if (req.query.inline === '1' || req.query.inline === 'true') query.set('inline', '1');
+            if (/^\d+$/.test(req.query.version ?? '')) query.set('version', req.query.version);
+            return res.redirect(303, `/document-access/${req.params.id}?${query}`);
+        }
         return res.status(401).json({
             success: false,
             message: 'Sign in to EMS to access this document.',

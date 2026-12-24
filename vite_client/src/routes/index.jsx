@@ -63,6 +63,11 @@ const createProtectedLazyRoute = (route) => {
 // Authentication routes
 export const authRoutes = [
   {
+    path: '/document-access/:documentId',
+    component: lazy(() => import('../Both/DocumentAccess')),
+    message: 'Loading document access...'
+  },
+  {
     path: '/',
     component: lazy(() => import('../Auth/Login')),
     message: 'Loading login...'
