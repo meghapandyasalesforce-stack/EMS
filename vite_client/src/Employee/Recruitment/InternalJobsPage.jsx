@@ -175,10 +175,10 @@ const formatPostedAgo = (job) => {
     const d = new Date(posted);
     if (Number.isNaN(d.getTime())) return null;
     const days = Math.floor((Date.now() - d.getTime()) / (24 * 60 * 60 * 1000));
-    if (days <= 0) return 'Posted today';
-    if (days === 1) return 'Posted 1 day ago';
-    if (days < 30) return `Posted ${days} days ago`;
-    return formatJobPostedLabel(job);
+    if (days <= 0) return 'Today';
+    if (days === 1) return '1 day ago';
+    if (days < 30) return `${days} days ago`;
+    return formatJobPostedLabel(job).replace(/^Posted\s+/i, '');
 };
 
 const formatClosesMeta = (job) => {
@@ -223,63 +223,48 @@ const OpenJobCard = ({ job, saved, onToggleSave, onOpen }) => {
     const posted = formatPostedAgo(job);
 
     return (
-        <article className="ats-open-card">
-            <div className="ats-open-card__top">
-                <div className="ats-internal-jobs__card-heading">
-                    <span className={`ats-open-card__icon ats-open-card__icon--${visual.tone}`} aria-hidden>
-                        <DeptIcon />
-                    </span>
-                    <div className="min-w-0">
-                        <h2 className="ats-open-card__title">{job.jobTitle}</h2>
-                        {job.department && (
-                            <p className={`ats-open-card__dept ats-open-card__dept--${visual.tone}`}>{job.department}</p>
-                        )}
-                    </div>
+        <article className="ats-interview-card">
+            <div className="ats-interview-card__head !cursor-default">
+                <span className={`ats-open-card__icon ats-open-card__icon--${visual.tone}`} aria-hidden>
+                    <DeptIcon />
+                </span>
+                <div className="ats-interview-card__identity">
+                    <h2 className="ats-interview-card__name" title={job.jobTitle}>{job.jobTitle}</h2>
+                    {job.department && <p className="ats-interview-card__role">{job.department}</p>}
                 </div>
                 <button
                     type="button"
                     className={`ats-open-card__save ${saved ? 'ats-open-card__save--on' : ''}`}
                     aria-label={saved ? 'Remove from saved jobs' : 'Save job'}
                     aria-pressed={saved}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleSave(job._id);
-                    }}
+                    onClick={() => onToggleSave(job._id)}
                 >
                     {saved ? <FaBookmark /> : <FaRegBookmark />}
                 </button>
             </div>
 
-            <div className="ats-open-card__tags">
-                {job.location ? (
-                    <span className="ats-open-card__tag">
-                        <FaMapMarkerAlt aria-hidden /> {job.location}
-                    </span>
-                ) : null}
-                {job.employmentType ? (
-                    <span className="ats-open-card__tag">
-                        <FaClock aria-hidden /> {job.employmentType}
-                    </span>
-                ) : null}
+            <div className="ats-interview-card__meta">
+                {[
+                    { label: 'Location', value: job.location, Icon: FaMapMarkerAlt },
+                    { label: 'Employment type', value: job.employmentType, Icon: FaClock },
+                    { label: 'Posted', value: posted, Icon: FaCalendarAlt },
+                ].filter(({ value }) => value).map(({ label, value, Icon }) => (
+                    <div key={label} className="ats-interview-card__meta-row">
+                        <Icon className="ats-interview-card__meta-icon" aria-hidden />
+                        <div className="ats-interview-card__meta-text">
+                            <span className="ats-interview-card__meta-label">{label}</span>
+                            <span className="ats-interview-card__meta-value">{value}</span>
+                        </div>
+                    </div>
+                ))}
             </div>
 
-            <div className="ats-open-card__meta">
-                <span>{posted || 'Posted date TBD'}</span>
-                {closes ? (
-                    <span className={closes.urgent ? 'ats-open-card__closes--urgent' : ''}>
-                        {closes.urgent ? <FaClock aria-hidden /> : null}
-                        {closes.label}
-                    </span>
-                ) : null}
+            <div className="ats-interview-card__footer">
+                <button type="button" className="ats-interview-card__cta" onClick={() => onOpen(job._id)}>
+                    View Job <FaArrowRight aria-hidden />
+                </button>
+                {closes && <AtsBadge tone={closes.urgent ? 'danger' : 'neutral'}>{closes.label}</AtsBadge>}
             </div>
-
-            <button
-                type="button"
-                className="ats-open-card__cta"
-                onClick={() => onOpen(job._id)}
-            >
-                View Job <FaArrowRight aria-hidden />
-            </button>
         </article>
     );
 };
@@ -320,6 +305,7 @@ const isOwnHireRequest = (requisition, employee) => {
 const TAB_COPY = {
     jobs: {
         title: 'Internal Jobs',
+        subtitle: 'Browse and save roles across your organization.',
     },
     interviews: {
         title: 'My Interviews',
@@ -737,15 +723,16 @@ const InternalJobsPage = () => {
     return (
         <AtsPage className={tab === 'jobs' ? 'ats-internal-jobs' : tab === 'hire' ? 'ats-hire-page' : ''}>
             <AtsPageHeader
-                eyebrow={tab === 'jobs' ? 'Careers' : 'Recruitment'}
+                eyebrow="Recruitment"
                 title={copy.title}
                 subtitle={pageSubtitle}
                 actions={
                     tab === 'jobs' ? (
-                        <div className="ats-internal-jobs__toolbar">
-                            <label className="ats-internal-jobs__search">
-                                <FaSearch aria-hidden />
+                        <div className="ats-list-toolbar ats-internal-jobs__toolbar">
+                            <label className="cm-search ats-list-toolbar__search w-full sm:w-64">
+                                <FaSearch className="cm-search__icon" aria-hidden />
                                 <input
+                                    className="cm-input"
                                     type="search"
                                     aria-label="Search internal jobs"
                                     placeholder="Search by role, team, or location"
@@ -954,22 +941,6 @@ const InternalJobsPage = () => {
                 }
             />
 
-            {tab === 'jobs' && !loading && (
-                <dl className="ats-internal-jobs__stats" aria-label="Internal jobs summary">
-                    {[
-                        { label: 'Listed roles', value: jobs.length, icon: FaBriefcase, tone: 'blue' },
-                        { label: 'Showing', value: filteredJobs.length, icon: FaEye, tone: 'violet' },
-                        { label: 'Saved', value: savedJobIds.length, icon: FaRegBookmark, tone: 'amber' },
-                        { label: 'Departments', value: new Set(jobs.map((job) => job.department).filter(Boolean)).size, icon: FaUsers, tone: 'green' },
-                    ].map(({ label, value, icon: Icon, tone }) => (
-                        <div key={label} className={`ats-internal-jobs__stat ats-internal-jobs__stat--${tone}`}>
-                            <Icon aria-hidden />
-                            <div><dt>{label}</dt><dd>{value}</dd></div>
-                        </div>
-                    ))}
-                </dl>
-            )}
-
             <nav className="ats-tabs" aria-label="Hiring sections">
                 {tabs.map((t) => {
                     const Icon = t.icon;
@@ -1018,7 +989,7 @@ const InternalJobsPage = () => {
                             <p className="ats-internal-jobs__count" role="status">
                                 {filteredJobs.length} {filteredJobs.length === 1 ? 'role' : 'roles'}
                             </p>
-                            <div className="ats-open-grid">
+                            <div className="ats-interview-grid">
                                 {filteredJobs.map((job) => (
                                     <OpenJobCard
                                         key={job._id}
